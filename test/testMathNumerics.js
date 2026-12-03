@@ -193,6 +193,37 @@ describe("Test JXG.Math.Numerics", function () {
         expect(lagrange(1.5, false)).toEqual(2.375);
     });
 
+    it("Lagrange polynomial through coincident points", function () {
+        var P = [
+                [1, 1],
+                [2, 3],
+                [2, 3],
+                [3, 2]
+            ],
+            p = P.map(function (c) {
+                return {
+                    elementClass: JXG.OBJECT_CLASS_POINT,
+                    X: function () {
+                        return c[0];
+                    },
+                    Y: function () {
+                        return c[1];
+                    }
+                };
+            }),
+            lagrange = JXG.Math.Numerics.lagrangePolynomial(p);
+
+        expect(lagrange(1.5)).toEqual(2.375);
+        expect(lagrange(1.5, true)).toEqual(2.375);
+        expect(lagrange(2)).toEqual(3);
+        expect(lagrange.getCoefficients()).toEqual(
+            JXG.Math.Numerics.lagrangePolynomial([p[0], p[1], p[3]]).getCoefficients()
+        );
+        expect(lagrange.getTerm(2, "x", "*")).toEqual(
+            JXG.Math.Numerics.lagrangePolynomial([p[0], p[1], p[3]]).getTerm(2, "x", "*")
+        );
+    });
+
     it("Neville", function () {
         var p = [],
             P = [
