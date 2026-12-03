@@ -2140,6 +2140,7 @@ Mat.Numerics = {
      */
     lagrangePolynomial: function (p) {
         var w = [],
+            nodes = [],
             that = this,
             /** @ignore */
             fct = function (x, suspendedUpdate) {
@@ -2147,18 +2148,20 @@ Mat.Numerics = {
                     k,
                     xi,
                     s, //M,
-                    len = p.length,
+                    len,
                     num = 0,
                     denom = 0;
 
                 if (!suspendedUpdate) {
+                    nodes = that._lagrangeNodes(p);
+                    len = nodes.length;
                     for (i = 0; i < len; i++) {
                         w[i] = 1.0;
-                        xi = p[i].X();
+                        xi = nodes[i].X();
 
                         for (k = 0; k < len; k++) {
                             if (k !== i) {
-                                w[i] *= xi - p[k].X();
+                                w[i] *= xi - nodes[k].X();
                             }
                         }
 
@@ -2171,16 +2174,17 @@ Mat.Numerics = {
                     // }
                 }
 
+                len = nodes.length;
                 for (i = 0; i < len; i++) {
-                    xi = p[i].X();
+                    xi = nodes[i].X();
 
                     if (x === xi) {
-                        return p[i].Y();
+                        return nodes[i].Y();
                     }
 
                     s = w[i] / (x - xi);
                     denom += s;
-                    num += s * p[i].Y();
+                    num += s * nodes[i].Y();
                 }
 
                 return num / denom;
@@ -2324,8 +2328,7 @@ Mat.Numerics = {
         var that = this;
 
         return function () {
-            var len = points.length,
-                coeffs = [],
+            var coeffs = [],
                 isLeading = true,
                 n, t, j, c;
 
@@ -2334,8 +2337,8 @@ Mat.Numerics = {
                 dot = " * ";
             }
 
-            n = len - 1; // (Max) degree of the polynomial
             coeffs = that.lagrangePolynomialCoefficients(points)();
+            n = coeffs.length - 1; // (Max) degree of the polynomial
 
             t = "";
             for (j = 0; j < coeffs.length; j++) {
@@ -2407,8 +2410,11 @@ Mat.Numerics = {
      *
      */
     lagrangePolynomialCoefficients: function (points) {
+        var that = this;
+
         return function () {
-            var len = points.length,
+            var nodes = that._lagrangeNodes(points),
+                len = nodes.length,
                 zeroes = [],
                 coeffs = [],
                 coeffs_sum = [],
@@ -2420,13 +2426,13 @@ Mat.Numerics = {
             }
 
             for (i = 0; i < len; i++) {
-                c = points[i].Y();
-                p = points[i].X();
+                c = nodes[i].Y();
+                p = nodes[i].X();
                 zeroes = [];
                 for (j = 0; j < len; j++) {
                     if (j !== i) {
-                        c /= p - points[j].X();
-                        zeroes.push(points[j].X());
+                        c /= p - nodes[j].X();
+                        zeroes.push(nodes[j].X());
                     }
                 }
                 coeffs = [1].concat(Mat.Vieta(zeroes));
@@ -2437,6 +2443,28 @@ Mat.Numerics = {
 
             return coeffs_sum;
         };
+    },
+
+    /** Interpolation nodes for Lagrange polynomials: points equal to an earlier point are left out. @private */
+    _lagrangeNodes: function (points) {
+        var nodes = [],
+            len = points.length,
+            i, k, x, y;
+
+        for (i = 0; i < len; i++) {
+            x = points[i].X();
+            y = points[i].Y();
+            for (k = 0; k < nodes.length; k++) {
+                if (nodes[k].X() === x && nodes[k].Y() === y) {
+                    break;
+                }
+            }
+            if (k === nodes.length) {
+                nodes.push(points[i]);
+            }
+        }
+
+        return nodes;
     },
 
     /**
