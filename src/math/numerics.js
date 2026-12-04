@@ -1912,9 +1912,7 @@ Mat.Numerics = {
      * @memberof JXG.Math.Numerics
      */
     splineDef: function (x, y) {
-        var pair,
-            i,
-            l,
+        var pair, i, l,
             n = Math.min(x.length, y.length),
             diag = [],
             z = [],
@@ -1934,6 +1932,15 @@ Mat.Numerics = {
         data.sort(function (a, b) {
             return a.X - b.X;
         });
+
+        // Ignore points which appear more than once
+        for (i = n - 1; i > 0; i--) {
+            if (data[i].X === data[i - 1].X && data[i].X === data[i - 1].Y) {
+                data.splice(i, 1);
+                n--;
+            }
+        }
+
         for (i = 0; i < n; i++) {
             x[i] = data[i].X;
             y[i] = data[i].Y;
@@ -1987,12 +1994,8 @@ Mat.Numerics = {
      * @memberof JXG.Math.Numerics
      */
     splineEval: function (x0, x, y, F) {
-        var i,
-            j,
-            a,
-            b,
-            c,
-            d,
+        var i, j,
+            a, b, c, d,
             x_,
             n = Math.min(x.length, y.length),
             l = 1,
@@ -2025,14 +2028,13 @@ Mat.Numerics = {
             // we're now in the j-th partial interval, i.e. x[j] < x0[i] <= x[j+1];
             // determine the coefficients of the polynomial in this interval
             a = y[j];
-            b =
-                (y[j + 1] - y[j]) / (x[j + 1] - x[j]) -
+            b = (y[j + 1] - y[j]) / (x[j + 1] - x[j]) -
                 ((x[j + 1] - x[j]) / 6) * (F[j + 1] + 2 * F[j]);
             c = F[j] / 2;
             d = (F[j + 1] - F[j]) / (6 * (x[j + 1] - x[j]));
+
             // evaluate x0[i]
             x_ = x0[i] - x[j];
-            //y0.push(a + b*x_ + c*x_*x_ + d*x_*x_*x_);
             y0.push(a + (b + (c + d * x_) * x_) * x_);
         }
 
@@ -2074,6 +2076,9 @@ Mat.Numerics = {
      * Returns the Lagrange polynomials, see
      * Jean-Paul Berrut, Lloyd N. Trefethen: Barycentric Lagrange Interpolation,
      * SIAM Review, Vol 46, No 3, (2004) 501-517.
+     *
+     * The (multi-)set of coordinates is cleaned beforehand to be a real set, e.g.
+     * every coordinate pair appears exactly once.
      *
      * It possesses the method getTerm() which returns the string containing the function term of the polynomial and
      * the method getCoefficients() which returns an array containing the coefficients of the polynomial.

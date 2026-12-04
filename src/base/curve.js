@@ -1845,6 +1845,10 @@ JXG.registerElement("plot", JXG.createFunctiongraph);
 /**
  * @class The (natural) cubic spline curves (function graph) interpolating a set of points.
  * Create a dynamic spline interpolated curve given by sample points \\(p_1\\) to \\(p_n\\).
+ *
+ * The multi-set of points is cleaned beforehand, such that it is a real set and every point
+ * appears exactly once.
+ *
  * @pseudo
  * @name Spline
  * @elementclass curve
