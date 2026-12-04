@@ -2144,11 +2144,8 @@ Mat.Numerics = {
             that = this,
             /** @ignore */
             fct = function (x, suspendedUpdate) {
-                var i, // j,
-                    k,
-                    xi,
-                    s, //M,
-                    len,
+                var i, k, len,
+                    xi, s,
                     num = 0,
                     denom = 0;
 
@@ -2167,11 +2164,6 @@ Mat.Numerics = {
 
                         w[i] = 1 / w[i];
                     }
-
-                    // M = [];
-                    // for (k = 0; k < len; k++) {
-                    //     M.push([1]);
-                    // }
                 }
 
                 len = nodes.length;
@@ -2200,6 +2192,7 @@ Mat.Numerics = {
          * @param {String} dot Dot symbol
          * @returns {String} containing the term of Lagrange polynomial as string.
          * @see JXG.Math.Numerics.lagrangePolynomialTerm
+         *
          * @example
          * var points = [];
          * points[0] = board.create('point', [-1,2], {size:4});
@@ -2445,7 +2438,13 @@ Mat.Numerics = {
         };
     },
 
-    /** Interpolation nodes for Lagrange polynomials: points equal to an earlier point are left out. @private */
+    /**
+     * Interpolation nodes for Lagrange polynomials: points equal to an earlier point are left out.
+     * @private
+     * @memberof JXG.Math.Numerics
+     * @see JXG.Math.Numerics.lagrangePolynomialCoefficients
+     * @see JXG.Math.Numerics.lagrangePolynomial
+     */
     _lagrangeNodes: function (points) {
         var nodes = [],
             len = points.length,
