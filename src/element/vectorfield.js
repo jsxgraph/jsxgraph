@@ -246,9 +246,10 @@ JXG.createVectorField = function (board, parents, attributes) {
 
                 if (showArrow && Math.abs(v[0]) + Math.abs(v[1]) > 0.0) {
                     // Arrow head
-                    theta = Math.atan2(v[1], v[0]);
+                    theta = Math.atan2(v[1] * board.unitY, v[0] * board.unitX);
                     phi1 = theta + alpha;
                     phi2 = theta - alpha;
+
                     Type.concat(this.dataX, [x + v[0] - Math.cos(phi1) * leg_x, x + v[0], x + v[0] - Math.cos(phi2) * leg_x, NaN]);
                     Type.concat(this.dataY, [y + v[1] - Math.sin(phi1) * leg_y, y + v[1], y + v[1] - Math.sin(phi2) * leg_y, NaN]);
                 }
