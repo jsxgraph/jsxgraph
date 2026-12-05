@@ -6694,7 +6694,8 @@ JXG.extend(
          * @param {Array} domain1
          * @param {Array} [domain2]
          * @param {Object} attributes
-         * @returns JSX.GeometryObject A functiongraph, implicitcurve, or curve element is returned.
+         * @returns {JSX.GeometryObject|Array} A functiongraph, implicitcurve, or curve element is returned. If an
+         * array is supplied, an array of created elements is returned.
          *
          * @example
          * // Function graphs
