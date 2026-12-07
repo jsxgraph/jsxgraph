@@ -292,7 +292,7 @@ JXG.JSXGraph = {
      * @class
      *
      * @pseudo
-     * @name JXG.JSXGraph.initBoard
+     * @name JXG.JSXGraph.initBoard()
      * @elementclass board
      */
     /**

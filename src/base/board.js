@@ -55,7 +55,14 @@ import Env from '../utils/env.js';
 import Composition from './composition.js';
 
 /**
- * Constructs a new Board object.
+ * @class
+ *
+ * @pseudo
+ * @name JXG.Board
+ * @elementclass board
+ */
+/**
+ * Board object class.
  * @class JXG.Board controls all properties and methods used to manage a geonext board like managing geometric
  * elements, managing mouse and touch events, etc. You probably don't want to use this constructor directly.
  * Please use {@link JXG.JSXGraph.initBoard} to initialize a board.

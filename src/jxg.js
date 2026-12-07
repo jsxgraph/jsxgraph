@@ -433,7 +433,7 @@ jxg.extend(
          * @class
          *
          * @pseudo
-         * @name JXG.board
+         * @name JXG.board()
          * @elementclass board
          */
         /**
@@ -644,7 +644,7 @@ jxg.extend(
          * @class
          *
          * @pseudo
-         * @name JXG.appBox
+         * @name JXG.appBox()
          * @elementclass board
          */
         /**
