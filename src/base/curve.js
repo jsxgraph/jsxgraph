@@ -3731,9 +3731,12 @@ JXG.registerElement("implicitcurve", JXG.createImplicitCurve);
 
 /**
  * @class Sketch a curve by dragging the pointer device on the board.
- * If enabled:true, it is always done, even if the curve is invisible.
- * A JSXGraph borad contains a length-two array `board.sketches`
- * with two sketchcurves.
+ * If `enabled:true`, the recording of the sketch is always done, even if the curve is invisible.
+ * A JSXGraph board contains a length-two array `board.sketches` with two sketch curves.
+ *
+ * This element is not used with `board.create()`. It is a private element of the board and
+ * controlled with {@link JXG.Board#sketches}. See {@link JXG.Board.sketches} for a very basic
+ * handling of sketches.
  *
  * @pseudo
  * @name SketchCurve
@@ -3741,9 +3744,38 @@ JXG.registerElement("implicitcurve", JXG.createImplicitCurve);
  * @augments JXG.Curve
  * @constructor
  * @type JXG.Curve
+ * @see JXG.Board.sketches
  * @see JXG.Board#sketches
  * @see JXG.Board#sketch
  * @private
+ *
+ * @example <caption>Sketching without further evaluation</caption>
+ * const board = JXG.JSXGraph.initBoard('jxgbox', {
+ *      boundingbox: [-8, 8, 8,-8],
+ *      axis: true,
+ *      sketches: {
+ *          enabled: true,
+ *          0: {strokeWidth: 3, visible: true},
+ *          1: {strokeWidth: 2, visible: true}
+ *      }
+ *  });
+ *
+ * </pre><div id="JXGad371bf9-c8c8-42c3-881e-fb7442aa86d6" class="jxgbox" style="width: 300px; height: 300px;"></div>
+ * <script type="text/javascript">
+ *     (function() {
+ *         var board = JXG.JSXGraph.initBoard('JXGad371bf9-c8c8-42c3-881e-fb7442aa86d6',
+ *             {boundingbox: [-8, 8, 8,-8], axis: true, showcopyright: false, shownavigation: false,
+ *              sketches: {
+ *                enabled: true,
+ *                0: {strokeWidth: 3, visible: true},
+ *                1: {strokeWidth: 2, visible: true}
+ *          }
+ *         });
+ *
+ *     })();
+ *
+ * </script><pre>
+ *
  */
 JXG.createSketchCurve = function (board, parents, attributes) {
     var c, attr;

@@ -728,6 +728,7 @@ JXG.Board = function (container, renderer, id,
      *
      * </script><pre>
      *
+     * @name JXG.Board.sketches
      * @type Array
      * @see SketchCurve
      * @see JXG.Board#sketch
@@ -737,18 +738,18 @@ JXG.Board = function (container, renderer, id,
     /**
      * Alias for the first sketchcurve, i.e. for board.sketches[0].
      * @type {JXG.Curve}
-     * @see JXG.Board#sketches
+     * @see JXG.Board.sketches
      */
     this.sketch = null; //this.sketches[0];
 
     /**
      * Array of length two of Boolean flags indicating if a pointer device (finger, mouse, pen) is
-     * adding points to board.sketches[i] (i=0,1). i=1 is only used for multi-touch with fingers.
+     * adding points to `board.sketches[i]` (i=0,1). i=1 is only used for multi-touch with fingers.
      *
      * User-supplied events might use this flag to test if sketching is active.
      * Usually, this flag is true starting with a down event and ends with the up event.
      * @type {Array}
-     * @see JXG.Board#sketches
+     * @see JXG.Board.sketches
      *
      */
     this.isSketching = [false, false];
@@ -7841,7 +7842,7 @@ JXG.extend(
         },
 
         /**
-         * Reset the sketchcurves in board.sketches[] to length 0 and add the position
+         * Reset the sketchcurves in `board.sketches[]` to length 0 and add the position
          * of the event as first point of the sketch curve. Called at down events.
          *
          * Sets board.isSketching[i] = true where i depends on the finger (1st or 2nd).
@@ -7868,7 +7869,7 @@ JXG.extend(
         },
 
         /**
-         * Add the position of the event to the sketchcurve i in board.sketches[].
+         * Add the position of the event to the sketch curve `i` in `board.sketches[]`.
          * Called at move events.
          * Point is only added if board.isSketching[i] = true.
          *

@@ -1281,7 +1281,7 @@ JXG.Options = {
         },
 
         /**
-         * Control the sketchcurves for pointer device or first and second finger.
+         * Control the sketch curves for pointer device or first and second finger.
          * @name JXG.Board#sketches
          * @attribute
          * @type Object
