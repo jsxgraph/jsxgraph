@@ -444,9 +444,10 @@ JXG.Options = {
         },
 
         /**
-         * Attribute(s) to control the fullscreen icon. The attribute "showFullscreen"
-         * controls if the icon is shown.
-         * The following attribute(s) can be set:
+         * Attribute(s) to control the fullscreen icon and the fullscreen appearance.
+         *
+         * The attribute {@link JXG.Board#showFullscreen} controls if the icon is shown.
+         * The following attribute(s) can be set here:
          *
          *  - symbol (String): Unicode symbol which is shown in the navigation bar.  Default: svg code for '\u26f6', other
          * possibilities are the unicode symbols '\u26f6' and '\u25a1'. However, '\u26f6' is not supported by MacOS and iOS.
@@ -1195,13 +1196,15 @@ JXG.Options = {
 
         /**
          * Attributes to control the screenshot function.
+         *
+         * The display if the screenshot icon is contolled with {@link JXG.Board#showScreenshot}.
          * The following attributes can be set:
          *
          * - scale: scaling factor (default=1.0)
-         * - type: format of the screenshot image. Default: png
-         * - symbol: Unicode symbol which is shown in the navigation bar. Default: '\u2318'
-         * - css: CSS rules to format the div element containing the screen shot image
-         * - cssButton: CSS rules to format the close button of the div element containing the screen shot image
+         * - type: format of the screenshot image. Default: `'png'`
+         * - symbol: Unicode symbol which is shown in the navigation bar. Default: `'\u2318'`
+         * - css: CSS rules to format the div element containing the screen shot image. Default: `'background-color:#eeeeee; opacity:1.0; border:2px solid black; border-radius:10px; text-align:center'`
+         * - cssButton: CSS rules to format the close button of the div element containing the screen shot image. Default: `'padding: 4px 10px; border: solid #356AA0 1px; border-radius: 5px; position: absolute; right: 2ex; top: 2ex; background-color: rgba(255, 255, 255, 0.3);'`
          *
          * The screenshot will fail if the board contains text elements or foreign objects
          * containing SVG again.
@@ -1209,6 +1212,7 @@ JXG.Options = {
          * @name JXG.Board#screenshot
          * @attribute
          * @type Object
+         * @see JXG.Board#showScreenshot
          */
         screenshot: {
             scale: 1,
@@ -1323,10 +1327,11 @@ JXG.Options = {
 
         /**
          * Show a button in the navigation bar to start fullscreen mode.
-         * This button can be accessed by JavaScript or CSS with
-         * the ID `"{board_id}_navigation_button_fullscreen"` or by the CSS classes
-         * `JXG_navigation_button"` or
-         * `JXG_navigation_button_fullscreen"`.
+         *
+         * Attribute(s) to control the fullscreen icon and the fullscreen appearance
+         * are set with {@link JXG.Board#fullscreen}.
+         * This button can be accessed by JavaScript or CSS with the ID `"{board_id}_navigation_button_fullscreen"`
+         * or by the CSS classes `JXG_navigation_button"` or `JXG_navigation_button_fullscreen"`.
          *
          * @name JXG.Board#showFullscreen
          * @attribute
@@ -1407,6 +1412,8 @@ JXG.Options = {
 
         /**
          * Show a button in the navigation bar to enable screenshots.
+         *
+         * The screenshot can be controlled with attribute {@link JXG.Board#screenshot}.
          * This button can be accessed by JavaScript or CSS with
          * the ID `"{board_id}_navigation_button_screenshot"` or by the CSS classes
          * `JXG_navigation_button"` or
@@ -1417,6 +1424,7 @@ JXG.Options = {
          * @type Boolean
          * @default false
          * @see JXG.AbstractRenderer#drawNavigationBar
+         * @see JXG.Board#screenshot
          */
         showScreenshot: false,
 
