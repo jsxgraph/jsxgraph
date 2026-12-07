@@ -56,6 +56,11 @@ import Composition from './composition.js';
 
 /**
  * @class
+ * This the JavaScript object that hosts the geometric construction and is the interface to
+ * the renderers `canvas` or `svg`. It is initialized with {@link JXG.board}, {@link JXG.appBox},
+ * or the older {@link JXG.JSXGraph.initBoard}.
+ *
+ * For the internal use, see the class description below.
  *
  * @pseudo
  * @name JXG.Board
@@ -63,9 +68,12 @@ import Composition from './composition.js';
  */
 /**
  * Board object class.
- * @class JXG.Board controls all properties and methods used to manage a geonext board like managing geometric
- * elements, managing mouse and touch events, etc. You probably don't want to use this constructor directly.
- * Please use {@link JXG.JSXGraph.initBoard} to initialize a board.
+ * @class JXG.Board controls all properties and methods used to manage a JSXGraph board like managing geometric
+ * elements, managing mouse, pen, and touch events, etc.
+ *
+ * You probably don't want to use this constructor directly. Please, use {@link JXG.board}, {@link JXG.appBox},
+ * or the older {@link JXG.JSXGraph.initBoard} to initialize a board.
+ *
  * @constructor
  * @param {String|Object} container The id of or reference to the HTML DOM element
  * the board is drawn in. This is usually a HTML div. If it is the reference to an HTML element and this element does not have an attribute "id",
@@ -80,6 +88,7 @@ import Composition from './composition.js';
  * @param {Number} canvasWidth  The width of canvas
  * @param {Number} canvasHeight The height of canvas
  * @param {Object} attributes The attributes object given to {@link JXG.JSXGraph.initBoard}
+ *
  * @borrows JXG.EventEmitter#on as this.on
  * @borrows JXG.EventEmitter#off as this.off
  * @borrows JXG.EventEmitter#triggerEventHandlers as this.triggerEventHandlers
