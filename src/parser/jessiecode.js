@@ -1366,6 +1366,7 @@ JXG.extend(JXG.JessieCode.prototype, /** @lends JXG.JessieCode.prototype */ {
     execute: function (node) {
         var ret, v, i, e, l, undef, list, ilist,
             parents = [],
+            domain2,
             // exec fun
             fun, attr, sc;
 
@@ -1603,54 +1604,71 @@ JXG.extend(JXG.JessieCode.prototype, /** @lends JXG.JessieCode.prototype */ {
                         break;
                     case 'op_plot':
 
-                        console.log(node)
+                        // console.log(node)
 
-                        // Handle parameters
+                        // Extract the parameters
                         list = [];
                         if (node.children[1]) {
                             list.push(node.children[1].children[0].value);
                         }
-                        if (node.children[2]) {
+
+                        domain2 = false;
+                        if (node.children[2] && node.children[2].value && node.children[2].value === 'op_assign') {
+                            domain2 = true;
                             list.push(node.children[2].children[0].value);
                         }
                         v = list.join(',');
 
-                        // Handle plot function(s)
+                        // Extract the function(s) to be plotted
                         if (node.children[0].value === 'op_array') {
+                            // Array of functions
                             list = [];
                             for (i = 0; i < node.children[0].children[0].length; i++) {
                                 list.push((this.compile(node.children[0].children[0][i])));
                             }
                             fun = list;
                         } else {
+                            // Single function
                             fun = this.compile(node.children[0]);
                         }
 
+                        // Handle attributes given e.g. by
+                        // plot(term, x=[a, b]) << strokeWidth:3, dash:2 >>;
                         attr = undefined;
                         l = node.children.length - 1;
-                        v = node.children[l];
-                        if (Array.isArray(v)) {
-                            console.log('array', v)
-                            if (Type.exists(v[0].children)) {
-                                ilist = v[0].children;
-                                attr = {};
-                                for (i = 0; i < ilist.length; i++) {
-                                    attr = Type.deepCopy(attr, this.execute(ilist[i]), true);
-                                    console.log(attr)
-                                }
-                            } else {
-                                console.log('single', this.execute(v[0]))
-                                attr = this.execute(v[0]);
+                        list = node.children[l];
+                        if (Array.isArray(list)) {
+                            attr = {};
+
+                            ilist = list[0].children[0].children;
+                            l = 0;
+                            while (Type.exists(ilist[0].value && ilist[0].value === 'op_proplist' && l < 256)) {
+                                // console.log('>', ilist[1].children[0], this.execute(ilist[1].children[1]))
+                                // console.log('array ilist', ilist)
+                                // attr = Type.deepCopy(attr, this.execute(ilist[i]), true);
+                                attr[ilist[1].children[0]] = this.execute(ilist[1].children[1]);
+                                l++;
+                                ilist = ilist[0].children;
+                            }
+                            if (Type.isArray(ilist)) {
+                                attr[ilist[0]] = this.execute(ilist[1]);
                             }
                         }
-                        console.log(attr)
+                        // console.log('attr after:', attr)
 
                         // Do plotting
-                        ret = this.board.plot(fun, v,
+                        if (domain2) {
+                            ret = this.board.plot(fun, v,
                                 this.execute(node.children[1].children[1]),
-                                (node.children[2]) ? this.execute(node.children[2].children[1]) : undefined,
+                                this.execute(node.children[2].children[1]),
                                 attr
                             );
+                        } else {
+                            ret = this.board.plot(fun, v,
+                                this.execute(node.children[1].children[1]),
+                                attr
+                            );
+                        }
 
                         break;
                     case 'op_property':
@@ -3545,7 +3563,7 @@ upcomingInput:function () {
 showPosition:function () {
         var pre = this.pastInput();
         var c = new Array(pre.length + 1).join("-");
-        return escapeHTML(pre + this.upcomingInput() + "\n" + c+"^");
+        return JXG.escapeHTML(pre + this.upcomingInput() + "\n" + c+"^");
     },
 next:function () {
         if (this.done) {
