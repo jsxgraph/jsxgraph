@@ -86,6 +86,24 @@ describe("Test JXG.Mat.Statistics", function () {
         expect(JXG.Math.Statistics.randomBinomial(5, 0.5)).toEqual(2);
     });
 
+    it("histogram splits the range into bins of equal width", function () {
+        var data = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+        expect(JXG.Math.Statistics.histogram(data, { bins: 5 })).toEqual([
+            [2, 2, 2, 2, 3],
+            [0, 2, 4, 6, 8]
+        ]);
+        // Values outside the range are ignored
+        expect(JXG.Math.Statistics.histogram([-1, 0, 10, 11], { bins: 5, range: [0, 10] })).toEqual([
+            [1, 0, 0, 0, 1],
+            [0, 2, 4, 6, 8]
+        ]);
+        // Densities integrate to 1
+        expect(JXG.Math.Statistics.histogram(data, { bins: 5, density: true })[0]).toEqual([
+            1 / 11, 1 / 11, 1 / 11, 1 / 11, 1.5 / 11
+        ]);
+    });
+
     it("divide returns the result of div", function () {
         expect(JXG.Math.Statistics.divide([4, 6], 2)).toEqual([2, 3]);
         expect(JXG.Math.Statistics.divide(6, 3)).toEqual(2);

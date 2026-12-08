@@ -1329,14 +1329,15 @@ Mat.Statistics = {
      *   cumulative: false
      * }
      * ```
-     * The function returns an array containing two arrays. The first array is of length bins+1
-     * containing the start values of the bins. The last entry contains the end values of the last bin.
+     * The range is divided into bins of equal width. Each bin contains its start value,
+     * the last bin also contains the end of the range.
      *
-     * The second array contains the counts of each bin.
+     * The function returns an array containing two arrays. The first array contains the counts
+     * of each bin. The second array is of the same length and contains the start values of the bins.
      * @param {Array} x
      * @param {Object} opt Optional parameters
-     * @returns Array [bin, counts] Array bins contains start values of bins, array counts contains
-     * the number of entries of x which are contained in each bin.
+     * @returns Array [counts, bins] Array counts contains the number of entries of x which are
+     * contained in each bin, array bins contains the start values of the bins.
      * @memberof JXG.Math.Statistics
      *
      * @example
@@ -1432,9 +1433,9 @@ Mat.Statistics = {
             ma = range[1];
         }
 
-        // Set uniform delta
+        // Set uniform delta: num_bins bins of equal width cover [mi, ma]
         if (num_bins > 0) {
-            delta = (ma - mi) / (num_bins - 1);
+            delta = (ma - mi) / num_bins;
         } else {
             delta = 0;
         }
@@ -1450,6 +1451,10 @@ Mat.Statistics = {
         le = x.length;
         for (i = 0; i < le; i++) {
             k = Math.floor((x[i] - mi) / delta);
+            if (x[i] === ma) {
+                // The last bin includes the upper end of the range
+                k = num_bins - 1;
+            }
             if (k >= 0 && k < num_bins) {
                 counts[k] += 1;
             } else {
