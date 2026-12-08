@@ -230,6 +230,17 @@ describe("Test JXG util functions", function () {
         expect(JXG.rgb2hex([0.5, 0.25, 1])).toEqual('#8040ff');
     });
 
+    it("toFixed rounds negative halves like positive ones", function () {
+        expect(JXG.toFixed(2.5, 0)).toEqual('3');
+        expect(JXG.toFixed(-2.5, 0)).toEqual('-3');
+        expect(JXG.toFixed(0.125, 2)).toEqual('0.13');
+        expect(JXG.toFixed(-0.125, 2)).toEqual('-0.13');
+        expect(JXG.toFixed(-1.005, 2)).toEqual('-1.01');
+        expect(JXG.toFixed(-1.004, 2)).toEqual('-1.00');
+        expect(JXG.toFixed(-0.000001, 2)).toEqual('0.00');
+        expect(Object.is(JXG._round10(-0.000001, -2), 0)).toBe(true);
+    });
+
 });
 
 /*

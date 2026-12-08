@@ -977,6 +977,13 @@ JXG.extend(
          * @private
          */
         _decimalAdjust: function (type, value, exp) {
+            // Math.round rounds halves up, so -2.5 would become -2 while 2.5 becomes 3.
+            // Round the magnitude instead, so negative numbers mirror positive ones.
+            if (type === "round" && value < 0) {
+                value = -this._decimalAdjust(type, -value, exp);
+                return value === 0 ? 0 : value;
+            }
+
             // If the exp is undefined or zero...
             if (exp === undefined || +exp === 0) {
                 return Math[type](value);
