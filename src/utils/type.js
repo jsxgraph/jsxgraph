@@ -162,6 +162,7 @@ JXG.extend(
          */
         isObject: function (v) {
             return typeof v === "object" && !this.isArray(v);
+            // return v === null || Object.getPrototypeOf(v) === Object.prototype;
         },
 
         /**

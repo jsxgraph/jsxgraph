@@ -6698,6 +6698,124 @@ JXG.extend(
         },
 
         /**
+         * Plot a function graph, implicit curve, or parametric curve. The function term(s)
+         * can be supplied as JavaScript functions or as JessieCode strings.
+         * For parametric plots, `funcTerm` is an object containing two functions or function terms for
+         * keys `X` and `Y`.
+         *
+         * If the function terms are supplied as string, the second parameter has to be a string containing the
+         * comma-separated variable names.
+         *
+         * @param {Function|String|Object|Array<Function|String|Object>} funcTerm
+         * @param {String} vars
+         * @param {Array} domain1
+         * @param {Array} [domain2]
+         * @param {Object} attributes
+         * @returns {JSX.GeometryObject|Array} A functiongraph, implicitcurve, or curve element is returned. If an
+         * array is supplied, an array of created elements is returned.
+         *
+         * @example
+         * // Function graphs
+         * board.plot( (x) => Math.sin(x) + 3, 'x', [-4, 4], {strokeColor: 'black'} );
+         * board.plot( 'sin(x) + 2', 'x', [-4, 4], {strokeColor: 'blue'} );
+         *
+         * // Implicit curves
+         * board.plot( 'x^2 + 2*y^2 - 1', 'x,y', [-4, 4], [-4, 4]);
+         * board.plot( (x, y) => 2 * x**2 + (y + 1)**2 - 1, '', [-4, 4], [-4, 4], {strokeColor: 'red'} );
+         *
+         * // Parametric curve
+         * board.plot( {
+         *          X: (x) => Math.sin(x) + 1,
+         *          Y: (x) => Math.cos(x) - 3
+         *     }, '', [0, Math.PI], {strokeColor: 'green'} );
+         *
+         * </pre><div id="JXGe91d4fde-8dcc-4530-880b-e5dfef2113c4" class="jxgbox" style="width: 300px; height: 300px;"></div>
+         * <script type="text/javascript">
+         *     (function() {
+         *         var board = JXG.JSXGraph.initBoard('JXGe91d4fde-8dcc-4530-880b-e5dfef2113c4',
+         *             {boundingbox: [-5, 5, 5,-5], axis: true, showcopyright: false, shownavigation: false});
+         *     // Function graphs
+         *     board.plot( (x) => Math.sin(x) + 3, 'x', [-4, 4], {strokeColor: 'black'} );
+         *     board.plot( 'sin(x) + 2', 'x', [-4, 4], {strokeColor: 'blue'} );
+         *
+         *     // Implicit curves
+         *     board.plot( 'x^2 + 2*y^2 - 1', 'x,y', [-4, 4], [-4, 4]);
+         *     board.plot( (x, y) => 2 * x**2 + (y + 1)**2 - 1, '', [-4, 4], [-4, 4], {strokeColor: 'red'} );
+         *
+         *     // Parametric curve
+         *     board.plot( {
+         *              X: (x) => Math.sin(x) + 1,
+         *              Y: (x) => Math.cos(x) - 3
+         *          }, '', [0, Math.PI], {strokeColor: 'green'} );
+         *     })();
+         *
+         * </script><pre>
+         *
+         * @example
+         * board.plot(['sin(3 * x) + 1', '-sin(3 * x) - 1'], 'x', [-4, 4], { strokeColor: 'blue' });
+         *
+         * </pre><div id="JXG9111b665-5d24-4596-9337-aa872ab6161d" class="jxgbox" style="width: 300px; height: 300px;"></div>
+         * <script type="text/javascript">
+         *     (function() {
+         *         var board = JXG.JSXGraph.initBoard('JXG9111b665-5d24-4596-9337-aa872ab6161d',
+         *             {boundingbox: [-8, 8, 8,-8], axis: true, showcopyright: false, shownavigation: false});
+         *     board.plot(['sin(3 * x) + 1', '-sin(3 * x) - 1'], 'x', [-4, 4], { strokeColor: 'blue' });
+         *
+         *     })();
+         *
+         * </script><pre>
+         *
+         */
+        plot: function(funcTerm, vars, domain1 /*, [domain2], [attributes]*/) {
+            var f, i, obj,
+                els = [],
+                g = null,
+                attributes = {},
+                domain2 = null;
+
+            if (arguments.length > 3 && Type.isArray(arguments[3])) {
+                domain2 = arguments[3];
+            }
+
+            obj = arguments[arguments.length - 1];
+            if (Type.isObject(obj)) {
+                attributes = obj;
+            }
+
+            if (Type.isArray(funcTerm)) {
+                for (i = 0; i < funcTerm.length; i++) {
+                    els.push(this.plot(funcTerm[i], vars, domain1, domain2, attributes));
+                }
+                return els;
+            } else if (Type.isString(funcTerm)) {
+                f = this.jc.snippet(funcTerm, true, vars);
+            } else if (Type.isFunction(funcTerm)) {
+                f = funcTerm;
+            } else if (Type.isObject(funcTerm)) {
+                if (Type.isString(funcTerm.X)) {
+                    f = this.jc.snippet(funcTerm.X, true, vars);
+                } else if (Type.isFunction(funcTerm.X)) {
+                    f = funcTerm.X;
+                }
+                if (Type.isString(funcTerm.Y)) {
+                    g = this.jc.snippet(funcTerm.Y, true, vars);
+                } else if (Type.isFunction(funcTerm.Y)) {
+                    g = funcTerm.Y;
+                }
+            }
+
+            if (g === null) {
+                if (f.length === 1) {
+                    return this.create('functiongraph', [f, domain1[0], domain1[1]], attributes);
+                } else {
+                    return this.create('implicitcurve', [f, null, null, domain1, domain2], attributes);
+                }
+            } else {
+                return this.create('curve', [f, g, domain1[0], domain1[1]], attributes);
+            }
+        },
+
+        /**
          * Delete the elements drawn as part of a trace of an element.
          * @returns {JXG.Board} Reference to the board
          */
