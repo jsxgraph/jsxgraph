@@ -1385,6 +1385,13 @@ JXG.Math = {
             d1 = d;
             it++;
         }
+        // The fractional part rounded up to 1/1, e.g. 2.9995 with order 0.001.
+        // Carry it into the integer part, otherwise [sign, 2, 1, 1] stands for 3.
+        if (n === d && n > 0) {
+            lead += 1;
+            n = 0;
+            d = 1;
+        }
         return [sign, lead, n, d];
     },
 

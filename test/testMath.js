@@ -247,6 +247,16 @@ describe("Test JXG.Math", function () {
         expect(JXG.Math.lcm(NaN, 3)).toEqual(NaN);
     });
 
+    it("decToFraction carries a fraction that rounds to 1", function () {
+        expect(JXG.Math.decToFraction(2.9995)).toEqual([1, 3, 0, 1]);
+        expect(JXG.toFraction(2.9995)).toBe('3');
+        expect(JXG.toFraction(0.9995)).toBe('1');
+        expect(JXG.toFraction(-2.9996)).toBe('-3');
+        expect(JXG.toFraction(1.99999, true)).toBe('2');
+        expect(JXG.toFraction(2.5)).toBe('2 1/2');
+        expect(JXG.toFraction(1 / 3, true)).toBe('\\frac{1}{3}');
+    });
+
 });
 
 // TestCase("Math", {
