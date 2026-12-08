@@ -31,7 +31,7 @@
 - ~~Smartlabel: CSS of font color~~ (in main branch)
 - ~~IntersectionLine3D not dynamic, see example~~ (in main branch)
 - jsdoc: Often, @see doubles @extends: Much improved
-- `vml.js`: retired
+- ~~`vml.js`: retired~~
 
 __AI issues__
 
