@@ -329,6 +329,21 @@ describe("Test JXG.Math.Numerics", function () {
         expect(JXG.Math.Numerics.Romberg([0, 3], x => x * x)).toEqual(9);
     });
     
+
+    it("polzeros of monomials and constants", function () {
+        var roots = function (p) {
+            return JXG.Math.Numerics.polzeros(p).map(function (z) {
+                return [z.real, z.imaginary];
+            });
+        };
+
+        expect(roots([0, 1])).toEqual([[0, 0]]);
+        expect(roots([0, 0, 1])).toEqual([[0, 0], [0, 0]]);
+        expect(roots([0, 0, 0, 2])).toEqual([[0, 0], [0, 0], [0, 0]]);
+        expect(roots([5])).toEqual([]);
+        expect(roots([2, 0, 0])).toEqual([]);
+        expect(roots([0, 3, 0])).toEqual([[0, 0]]);
+    });
 });
 /*
 TestCase("MathNumerics", {

@@ -4655,6 +4655,10 @@ Mat.Numerics = {
         if (le === 0) {
             return [];
         }
+        if (le === 1) {
+            // A nonzero constant is left: the only roots are the ones at x=0
+            return obvious;
+        }
 
         // From now on we can assume that the
         // constant coefficient and the leading coefficient
