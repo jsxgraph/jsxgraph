@@ -199,6 +199,25 @@ describe("Test JXG.Math", function () {
         expect(JXG.Math.nthroot(8, 1.5)).toBeNaN();
     });
 
+    it("nthroot of a perfect power is exact", function () {
+        var k, n;
+
+        // toBe: the float tolerance of toEqual in this suite would hide a one ulp error
+        expect(JXG.Math.nthroot(64, 2)).toBe(8);
+        expect(JXG.Math.nthroot(64, 3)).toBe(4);
+        expect(JXG.Math.nthroot(8, 3)).toBe(2);
+        expect(JXG.Math.nthroot(-125, 3)).toBe(-5);
+        expect(JXG.Math.ratpow(-8, 1, 3)).toBe(-2);
+        expect(JXG.Math.ratpow(27, 2, 3)).toBe(9);
+
+        for (n = 2; n <= 6; n++) {
+            for (k = 1; k <= 200; k++) {
+                expect(JXG.Math.nthroot(Math.pow(k, n), n)).toBe(k);
+            }
+        }
+        expect(JXG.Math.nthroot(NaN, 3)).toBeNaN();
+    });
+
     it("log", function () {
         expect(JXG.Math.log(Math.E)).toBeCloseTo(1, 15);
         expect(JXG.Math.log(100, 10)).toBeCloseTo(2, 15);
