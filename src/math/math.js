@@ -757,9 +757,18 @@ JXG.Math = {
     },
 
     /**
-     * Compute n-th real root of a real number. n must be strictly positive integer.
-     * If n is odd, the real n-th root exists and is negative.
-     * For n even, for negative valuees of x NaN is returned
+     * Compute n-th real root of a real number.
+     *
+     * Here, n must be a strictly positive integer.
+     * In case x is finite and positive:
+     *
+     * - the real n-th root exists
+     *
+     * In case x is negative:
+     *
+     * - for n odd, the real n-th root exists and is negative
+     * - for n even, NaN is returned
+     *
      * @param  {Number} x radicand. Must be non-negative, if n even.
      * @param  {Number} n index of the root. must be strictly positive integer.
      * @returns {Number} returns real root or NaN
