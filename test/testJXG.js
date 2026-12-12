@@ -199,6 +199,10 @@ describe("Test JXG util functions", function () {
     it("trimNumber", function () {
         expect(JXG.trimNumber('100')).toEqual('100');
         expect(JXG.trimNumber('0')).toEqual('0');
+        expect(JXG.trimNumber('0.00')).toEqual('0');
+        expect(JXG.trimNumber('0,0')).toEqual('0');
+        expect(JXG.trimNumber('00')).toEqual('0');
+        expect(JXG.trimNumber('0.50')).toEqual('0.5');
     });
 
     it("hsv2rgb with zero saturation", function () {

@@ -1903,6 +1903,11 @@ JXG.extend(
                 str = "0" + str;
             }
 
+            // Only zeros, e.g. '0.00' or '00'
+            if (str === "") {
+                str = "0";
+            }
+
             return str;
         },
 
