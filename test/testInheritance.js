@@ -26,7 +26,7 @@
     the MIT License along with JSXGraph. If not, see <https://www.gnu.org/licenses/>
     and <https://opensource.org/licenses/MIT/>.
  */
-describe("Test geometry functions", function () {
+describe("Test inheritance", function () {
     var board;
 
     document.getElementsByTagName("body")[0].innerHTML =

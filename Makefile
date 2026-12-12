@@ -204,7 +204,4 @@ eslint:
 	npx eslint $(ESLINTFLAGS) $(LINTLIST)
 
 test: core
-	npx karma start karma/karma.conf.js
-
-testchromium: core
-	export CHROME_BIN=/usr/bin/chromium; $(KARMA) start karma/karma.conf.js
+	npx jasmine-browser-runner runSpecs
