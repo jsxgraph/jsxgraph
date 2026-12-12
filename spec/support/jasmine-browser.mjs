@@ -1,3 +1,27 @@
+import { execSync } from 'node:child_process';
+
+function pickFirstBrowser() {
+  const candidates = [
+    { name: 'headlessChrome', cmd: 'google-chrome --version' },
+    { name: 'headlessChrome', cmd: 'chromium --version' },
+    { name: 'headlessFirefox', cmd: 'firefox --version' },
+    { name: 'MicrosoftEdge', cmd: 'microsoft-edge --version' },
+  ];
+
+  for (const candidate of candidates) {
+    try {
+      execSync(candidate.cmd, { stdio: 'ignore' });
+      console.log('Use ', candidate.name);
+      return candidate.name;
+    } catch {
+      // Try next browser
+    }
+  }
+
+  console.log('Use headlessFirefox');
+  return 'headlessFirefox';
+}
+
 export default {
   srcDir: "distrib",
   // srcFiles should usually be left empty when using ES modules, because you'll
@@ -32,7 +56,8 @@ export default {
   // The hostname that the browser will use to connect to the server.
   hostname: "localhost",
 
+  // "internet explorer", "firefox", "safari", "MicrosoftEdge", "chrome", or "headlessChrome"
   browser: {
-    name: "headlessChrome" // "firefox"
+    name: pickFirstBrowser()
   }
 };
