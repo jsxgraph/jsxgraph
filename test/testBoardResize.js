@@ -1,0 +1,266 @@
+/*
+    Copyright 2008-2026
+        Matthias Ehmann,
+        Michael Gerhaeuser,
+        Carsten Miller,
+        Bianca Valentin,
+        Alfred Wassermann,
+        Peter Wilfahrt
+
+    This file is part of JSXGraph.
+
+    JSXGraph is free software dual licensed under the GNU LGPL or MIT License.
+
+    You can redistribute it and/or modify it under the terms of the
+
+      * GNU Lesser General Public License as published by
+        the Free Software Foundation, either version 3 of the License, or
+        (at your option) any later version
+      OR
+      * MIT License: https://github.com/jsxgraph/jsxgraph/blob/master/LICENSE.MIT
+
+    JSXGraph is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU Lesser General Public License for more details.
+
+    You should have received a copy of the GNU Lesser General Public License and
+    the MIT License along with JSXGraph. If not, see <https://www.gnu.org/licenses/>
+
+/**
+ * Board size and bounding box handling for boards in invisible containers
+ * and for containers that change their size. These specs need the real
+ * ResizeObserver and real timers, therefore the mock clock of testBoard.js
+ * is not used here.
+ */
+describe("Test board resize handling", function () {
+    var containers = [],
+        boards = [],
+        baseAttr = {
+            renderer: "svg",
+            axis: false,
+            grid: false,
+            showCopyright: false,
+            showNavigation: false
+        };
+
+    // The container div fills a wrapper div of the given size. Hiding the
+    // wrapper (like an inactive tab does) gives the container a size of 0 x 0.
+    function createContainer(width, height, hidden) {
+        var wrapper = document.createElement("div"),
+            div = document.createElement("div");
+
+        wrapper.style.width = width + "px";
+        wrapper.style.height = height + "px";
+        if (hidden) {
+            wrapper.style.display = "none";
+        }
+        div.style.width = "100%";
+        div.style.height = "100%";
+        wrapper.appendChild(div);
+        document.body.appendChild(wrapper);
+        containers.push(wrapper);
+
+        return div;
+    }
+
+    function show(div) {
+        div.parentNode.style.display = "";
+    }
+
+    function createBoard(div, attr) {
+        var board = JXG.JSXGraph.initBoard(div, attr);
+
+        boards.push(board);
+
+        return board;
+    }
+
+    // Poll until fn() returns true. Resolves to the last value of fn().
+    function waitFor(fn, timeout) {
+        var start = Date.now();
+
+        return new Promise(function (resolve) {
+            function check() {
+                var ok = fn();
+
+                if (ok || Date.now() - start > (timeout || 2000)) {
+                    resolve(ok);
+                } else {
+                    setTimeout(check, 20);
+                }
+            }
+            check();
+        });
+    }
+
+    function sleep(ms) {
+        return new Promise(function (resolve) {
+            setTimeout(resolve, ms);
+        });
+    }
+
+    function attrs(more) {
+        var key,
+            res = {};
+
+        for (key in baseAttr) {
+            res[key] = baseAttr[key];
+        }
+        for (key in more) {
+            res[key] = more[key];
+        }
+
+        return res;
+    }
+
+    afterEach(function () {
+        var i;
+
+        for (i = 0; i < boards.length; i++) {
+            JXG.JSXGraph.freeBoard(boards[i]);
+        }
+        for (i = 0; i < containers.length; i++) {
+            if (containers[i].parentNode) {
+                containers[i].parentNode.removeChild(containers[i]);
+            }
+        }
+        boards = [];
+        containers = [];
+    });
+
+    it("board in hidden container gets its size and is drawn when shown", async function () {
+        var div = createContainer(300, 200, true),
+            board = createBoard(
+                div,
+                attrs({ boundingbox: [-5, 5, 5, -5], resize: { enabled: true, throttle: 200 } })
+            ),
+            p = board.create("point", [0, 0], { name: "" }),
+            ok;
+
+        // Let the resize observer report the invisible container, then show it
+        // while the throttle time of the first report is still running.
+        await sleep(50);
+        show(div);
+        ok = await waitFor(function () {
+            return board.canvasWidth === 300 && board.canvasHeight === 200;
+        });
+
+        expect(ok).toBe(true);
+        expect(board.canvasWidth).toBe(300);
+        expect(board.canvasHeight).toBe(200);
+        expect(board.unitX).toBeCloseTo(30, 6);
+        expect(board.unitY).toBeCloseTo(20, 6);
+        expect(parseFloat(board.renderer.svgRoot.getAttribute("width"))).toBe(300);
+        expect(parseFloat(board.renderer.svgRoot.getAttribute("height"))).toBe(200);
+        expect(p.coords.scrCoords[1]).toBeCloseTo(150, 6);
+        expect(p.coords.scrCoords[2]).toBeCloseTo(100, 6);
+        expect(parseFloat(p.rendNode.getAttribute("cx"))).toBeCloseTo(150, 6);
+        expect(parseFloat(p.rendNode.getAttribute("cy"))).toBeCloseTo(100, 6);
+    });
+
+    it("setBoundingBox() on a hidden board is applied when the board is shown", async function () {
+        var div = createContainer(300, 200, true),
+            board = createBoard(div, attrs({ boundingbox: [-5, 5, 5, -5] })),
+            bb;
+
+        board.setBoundingBox([0, 10, 20, 0]);
+
+        show(div);
+        await waitFor(function () {
+            return board.canvasWidth === 300 && board.canvasHeight === 200;
+        });
+        await sleep(100);
+
+        bb = board.getBoundingBox();
+        expect(board.canvasWidth).toBe(300);
+        expect(board.canvasHeight).toBe(200);
+        expect(bb[0]).toBeCloseTo(0, 6);
+        expect(bb[1]).toBeCloseTo(10, 6);
+        expect(bb[2]).toBeCloseTo(20, 6);
+        expect(bb[3]).toBeCloseTo(0, 6);
+        expect(board.unitX).toBeCloseTo(15, 6);
+        expect(board.unitY).toBeCloseTo(20, 6);
+    });
+
+    it("unitX/unitY/originX/originY on a hidden board are used when the board is shown", async function () {
+        var div = createContainer(300, 200, true),
+            board = createBoard(
+                div,
+                attrs({ unitX: 25, unitY: 40, originX: 50, originY: 150 })
+            ),
+            bb;
+
+        show(div);
+        await waitFor(function () {
+            return board.canvasWidth === 300 && board.canvasHeight === 200;
+        });
+        await sleep(100);
+
+        bb = board.getBoundingBox();
+        expect(board.unitX).toBeCloseTo(25, 6);
+        expect(board.unitY).toBeCloseTo(40, 6);
+        expect(board.origin.scrCoords[1]).toBeCloseTo(50, 6);
+        expect(board.origin.scrCoords[2]).toBeCloseTo(150, 6);
+        expect(bb[0]).toBeCloseTo(-2, 6);
+        expect(bb[1]).toBeCloseTo(3.75, 6);
+        expect(bb[2]).toBeCloseTo(10, 6);
+        expect(bb[3]).toBeCloseTo(-1.25, 6);
+    });
+
+    describe("keepAspectRatio", function () {
+        // The bounding box [0, 6, 14, 0] has to be completely visible.
+        // If the container is too narrow, the additional space has to be vertical.
+        function expectWholeBox(board, w, h) {
+            var bb = board.getBoundingBox(),
+                unit = Math.min(w / 14, h / 6);
+
+            expect(board.canvasWidth).toBe(w);
+            expect(board.canvasHeight).toBe(h);
+            expect(board.unitX).toBeCloseTo(unit, 3);
+            expect(board.unitY).toBeCloseTo(unit, 3);
+            // x range 0...14 is fully visible
+            expect(bb[0]).toBeLessThan(0.01);
+            expect(bb[2]).toBeGreaterThan(13.99);
+            // y range 0...6 is fully visible
+            expect(bb[1]).toBeGreaterThan(5.99);
+            expect(bb[3]).toBeLessThan(0.01);
+        }
+
+        it("board created hidden shows the whole bounding box when shown", async function () {
+            var div = createContainer(273, 150, true),
+                board = createBoard(
+                    div,
+                    attrs({ boundingbox: [0, 6, 14, 0], keepAspectRatio: true })
+                );
+
+            show(div);
+            await waitFor(function () {
+                return board.canvasWidth === 273 && board.canvasHeight === 150;
+            });
+            await sleep(100);
+
+            expectWholeBox(board, 273, 150);
+        });
+
+        it("visible board keeps the whole bounding box if it gets narrower", async function () {
+            var div = createContainer(600, 150, false),
+                board = createBoard(
+                    div,
+                    attrs({ boundingbox: [0, 6, 14, 0], keepAspectRatio: true })
+                );
+
+            expectWholeBox(board, 600, 150);
+
+            // Wait for the initial notification of the resize observer
+            await sleep(100);
+            div.parentNode.style.width = "273px";
+            await waitFor(function () {
+                return board.canvasWidth === 273;
+            });
+            await sleep(100);
+
+            expectWholeBox(board, 273, 150);
+        });
+    });
+});
