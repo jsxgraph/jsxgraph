@@ -30,8 +30,6 @@
 
 import JXG from "../jxg.js";
 import Type from "../utils/type.js";
-// import "./3dDepthSort/curve3d_zindex.js";
-// import "./3dDepthSort/view3d_curve3d_depthsort.js";
 
 /**
  * Constructor for createRotation3D.
@@ -301,7 +299,7 @@ JXG.createRotation3D = function (board, parents, attributes) {
     // -------------------------------------------------------------------------
 
     var _onPointerMove = (e) => {
-        var deltaAngle, rotAxis, cur, pos, p, dx, dy, len;
+        var deltaAngle, alpha, rotAxis, cur, pos, p, dx, dy, len;
 
         if (!rotation._activeRing) {
             return;
@@ -311,8 +309,7 @@ JXG.createRotation3D = function (board, parents, attributes) {
             cur = board.getMousePosition(e);
 
             // Signed screen angle from dragStartPx to cur around the center dot.
-            deltaAngle = JXG.Math.Geometry.rad(
-                cur,
+            deltaAngle = JXG.Math.Geometry.rad(cur,
                 [cameraCenter.coords.scrCoords[1], cameraCenter.coords.scrCoords[2]],
                 rotation._dragStartPx
             );
@@ -326,10 +323,17 @@ JXG.createRotation3D = function (board, parents, attributes) {
             dx = p[1] - cameraCenter.X();
             dy = p[2] - cameraCenter.Y();
             len = Math.hypot(dx, dy) || 1;
-            deltaAngle = -(
+            deltaAngle = Math.abs(
                 (-dy / len) * (pos[0] - rotation._dragStartPos[0]) +
                 (dx / len) * (pos[1] - rotation._dragStartPos[1])
             );
+
+//             alpha = Math.atan2(pos[1] - rotation._dragStartPos[1], pos[0] - rotation._dragStartPos[0]) * 180 / Math.PI;
+// console.log(deltaAngle, alpha)
+//             if (alpha < 0) {
+//                 deltaAngle *= -1;
+//             }
+
             rotation._dragStartPos = pos;
             rotAxis = rotation._activeRing.axis;
         }
