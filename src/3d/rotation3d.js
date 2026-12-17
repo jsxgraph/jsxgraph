@@ -74,6 +74,8 @@ JXG.createRotation3D = function (board, parents, attributes) {
         // Rebuilt by recenter().
         T, Ti,
 
+        // i,
+        // arr, el, ring,
         rings, _downOnFigure, _figureDownHandled,
         // Pointer position at pointerdown; compared in pointerup to detect trackball drag.
         _downX = 0,
@@ -251,7 +253,9 @@ JXG.createRotation3D = function (board, parents, attributes) {
     // (cube can fire multiple "down" events and we should catch only one)
     _figureDownHandled = 0; // false;
 
+    // for (let i = 0; i < rings.length; i++) {
     rings.forEach((ring) => {
+        // ring = rings[i];
         var front2D = rotation._makeHalf(ring, 0).element2D,
             back2D = rotation._makeHalf(ring, Math.PI).element2D;
 
@@ -259,7 +263,7 @@ JXG.createRotation3D = function (board, parents, attributes) {
         rotation["ring" + ring.name + "front"] = front2D;
         rotation["ring" + ring.name + "back"] = back2D;
         [front2D, back2D].forEach((el) => {
-            el.on("down", (e) => {
+            el.on('down', (e) => {
                 rotation._activeRing = ring;
                 rotation._dragStartPos = board.getUsrCoordsOfMouse(e);
                 board.mode = board.BOARD_MODE_DRAG;
@@ -283,14 +287,16 @@ JXG.createRotation3D = function (board, parents, attributes) {
     rotation._cameraRingRadius = function () {
         var cx = cameraCenter.X(),
             cy = cameraCenter.Y(),
+            i, p2,
             maxR = 0;
-        rings.forEach((ring) => {
-            var p2 = view.project3DTo2D(ring.axisPoint);
+
+        for (i = 0; i < rings.length; i++) {
+            p2 = view.project3DTo2D(rings[i].axisPoint);
             maxR = Math.max(
                 maxR,
                 Math.hypot((p2[1] - cx) * board.unitX, (p2[2] - cy) * board.unitY)
             );
-        });
+        };
         return (maxR + 20) / board.unitX;
     };
 
@@ -389,14 +395,15 @@ JXG.createRotation3D = function (board, parents, attributes) {
     // Moves the rings/camera ring/center dot onto a new pivot, in place so existing closures
     // (ring.curve, ring.axisPoint reads) see the new position without being recreated.
     rotation._recenter = function (center) {
+        var i;
         rotationCenter[0] = center[0];
         rotationCenter[1] = center[1];
         rotationCenter[2] = center[2];
 
         rotation._rebuildPivot();
-        rings.forEach((ring) => {
-            ring.axisPoint = rotation._axisPointOf(ring.axis);
-        });
+        for (i = 0; i < rings.length; i++) {
+            rings[i].axisPoint = rotation._axisPointOf(rings[i].axis);
+        };
         centerPoint3D.setPosition(center);
 
         board.update(); // redraw rings
@@ -407,7 +414,7 @@ JXG.createRotation3D = function (board, parents, attributes) {
     // -------------------------------------------------------------------------
 
     /**
-     * Resets the focused figure's rotation to identity. No-op if nothing is focused.
+     * Reset the focused figure's rotation to identity. No-op if nothing is focused.
      * @name rotation#reset
      * @function
      * @public
@@ -419,17 +426,20 @@ JXG.createRotation3D = function (board, parents, attributes) {
         rotation._transform.matrix = JXG.Math.identity(4);
         board.fullUpdate();
     };
+
     /**
-     * Makes all rings visible again after _hide().
+     * Make all rings visible again after _hide().
      * @name rotation#_show
      * @function
      * @public
      */
     rotation._show = function () {
-        ["X", "Y", "Z"].forEach((i) => {
-            rotation["ring" + i + "front"].setAttribute({ visible: true });
-            rotation["ring" + i + "back"].setAttribute({ visible: true });
-        });
+        var i,
+            arr = ["X", "Y", "Z"];
+        for (i = 0; i < arr.length; i++) {
+            rotation["ring" + arr[i] + "front"].setAttribute({ visible: true });
+            rotation["ring" + arr[i] + "back"].setAttribute({ visible: true });
+        };
         rotation._cameraRing.setAttribute({ visible: true });
     };
 
@@ -440,10 +450,12 @@ JXG.createRotation3D = function (board, parents, attributes) {
      * @public
      */
     rotation._hide = function () {
-        ["X", "Y", "Z"].forEach((i) => {
-            rotation["ring" + i + "front"].setAttribute({ visible: false });
-            rotation["ring" + i + "back"].setAttribute({ visible: false });
-        });
+        var i,
+            arr = ["X", "Y", "Z"];
+        for (i = 0; i < arr.length; i++) {
+            rotation["ring" + arr[i] + "front"].setAttribute({ visible: false });
+            rotation["ring" + arr[i] + "back"].setAttribute({ visible: false });
+        }
         rotation._cameraRing.setAttribute({ visible: false });
     };
 
@@ -461,6 +473,7 @@ JXG.createRotation3D = function (board, parents, attributes) {
      * @public
      */
     rotation.register = function (fig, center, radius) {
+        var el;
         if (fig._rotationTransform) {
             return;
         }
@@ -476,8 +489,10 @@ JXG.createRotation3D = function (board, parents, attributes) {
         // Sometimes figure can fire multiple "down" for one click;
         // _figureDownHandled catches only the first one
         fig._rotationEls = fig.element2D ? [fig.element2D] : fig.faces.map((f) => f.element2D);
+
         // Run through all element2D elements of a registered element.
-        fig._rotationEls.forEach((el) => {
+        for (let i = 0; i < fig._rotationEls.length; i++) {
+            el = fig._rotationEls[i];
             el.visProp.hasinnerpoints = true;
             el._rotationHandler = () => {
                 if (_figureDownHandled > 0) {
@@ -502,7 +517,7 @@ console.log("on!", el.id, _figureDownHandled);
                 return false;
             };
             el.on("down", el._rotationHandler); // add the handler so the figure is clickable
-        });
+        };
     };
 
     /**
@@ -514,15 +529,17 @@ console.log("on!", el.id, _figureDownHandled);
      * @public
      */
     rotation.unregister = function (fig) {
+        var i, el;
         if (!fig._rotationTransform) {
             return;
         }
 
-        fig._rotationEls.forEach((el) => {
-            el.off("down", el._rotationHandler); // remove the handler so the figure is no longer clickable
+        for (i = 0; i < fig._rotationEls.length; i++) {
+            el = fig._rotationEls[i];
+            el.off('down', el._rotationHandler); // remove the handler so the figure is no longer clickable
             el._rotationHandler = null;
             el.visProp.hasinnerpoints = false;
-        });
+        }; // );
 
         fig._rotationEls = null;
 
