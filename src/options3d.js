@@ -647,6 +647,7 @@ JXG.extend(Options, {
         fillOpacity: 0.4,
         needsRegularUpdate: true,
         visible: true, // TODO: why not inherited from GeometryElement
+        hasPoint: false,
 
         /**
          * Shading of faces. For this, the HSL color scheme is used.
@@ -1080,7 +1081,7 @@ JXG.extend(Options, {
         needsRegularUpdate: true,
 
         /**
-         * If the point is bound to another  element ("glides" on that element)
+         * If the point is bound to another element ("glides" on that element)
          * and if the bound reaches the boundary, the point may start cyclically
          * at the ozher side of the boundary - like one expects from a glider on a sphere.
          * For this, set cyclic to true.

@@ -249,7 +249,7 @@ JXG.createRotation3D = function (board, parents, attributes) {
 
     // True by the first "down" on a registered figure
     // (cube can fire multiple "down" events and we should catch only one)
-    _figureDownHandled = false;
+    _figureDownHandled = 0; // false;
 
     rings.forEach((ring) => {
         var front2D = rotation._makeHalf(ring, 0).element2D,
@@ -372,7 +372,7 @@ JXG.createRotation3D = function (board, parents, attributes) {
             rotation.unbind();
         }
         _downOnFigure = false;
-        _figureDownHandled = false;
+        // _figureDownHandled = 0; //false;
     };
 
     _onKeyDown = (e) => {
@@ -473,26 +473,33 @@ JXG.createRotation3D = function (board, parents, attributes) {
         fig._rotationRadius = radius;
 
         // polyhedron3d has no element2D of its own: only faces, each with its own.
-        // Sometimes figure can fire multiple "down" for one click; _figureDownHandled catches only the first one
+        // Sometimes figure can fire multiple "down" for one click;
+        // _figureDownHandled catches only the first one
         fig._rotationEls = fig.element2D ? [fig.element2D] : fig.faces.map((f) => f.element2D);
+        // Run through all element2D elements of a registered element.
         fig._rotationEls.forEach((el) => {
             el.visProp.hasinnerpoints = true;
             el._rotationHandler = () => {
-console.log("click!");
-                if (_figureDownHandled) {
+                if (_figureDownHandled > 0) {
                     return;
                 }
-                _figureDownHandled = true;
+                _figureDownHandled += 1; //true;
                 _downOnFigure = true;
+
                 if (rotation._transform === fig._rotationTransform) {
+console.log("off!", el.id, _figureDownHandled);
+
                     // Clicking the already bound figure again toggles it off.
                     rotation.unbind();
                     _downOnFigure = false;
-                    _figureDownHandled = false;
+                    // _figureDownHandled = 0; // false;
                 } else {
+console.log("on!", el.id, _figureDownHandled);
+
                     // bind() unbinds whatever figure was previously bound, if any.
                     rotation.bind(fig);
                 }
+                return false;
             };
             el.on("down", el._rotationHandler); // add the handler so the figure is clickable
         });
@@ -551,6 +558,8 @@ console.log("click!");
         document.removeEventListener("pointerup", _onPointerUp);
         document.removeEventListener("pointermove", _onPointerMove);
         document.removeEventListener("keydown", _onKeyDown);
+        _figureDownHandled = 0;
+
         rotation._transform = null;
         rotation._hide();
     };

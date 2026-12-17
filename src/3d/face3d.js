@@ -471,7 +471,9 @@ JXG.createFace3D = function (board, parents, attributes) {
     // rotation3D circles (SoftwarePraktikum)
     // We may enable have to enable hasPoint() for
     // click events.
-    el.element2D.hasPoint = function() {};
+    if (el.evalVisProp('haspoint') !== true) {
+        el.element2D.hasPoint = function() {};
+    }
 
     el.addChild(el.element2D);
     el.inherits.push(el.element2D);
