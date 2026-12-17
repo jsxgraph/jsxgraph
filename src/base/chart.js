@@ -1000,7 +1000,7 @@ JXG.extend(
  *       chartStyle:'bar',
  *       width:0.8,
  *       labels:f,
- *       colorArray:['#8E1B77', '#BE1679', '#DC1765', '#DA2130',
+ *       colors:['#8E1B77', '#BE1679', '#DC1765', '#DA2130',
  *                   '#DB311B', '#DF4917', '#E36317', '#E87F1A',
  *                   '#F1B112', '#FCF302', '#C1E212'],
  *       label: {
@@ -1021,7 +1021,7 @@ JXG.extend(
  *                     {chartStyle:'bar',
  *                      width:0.8,
  *                      labels:f,
- *                      colorArray:['#8E1B77','#BE1679','#DC1765','#DA2130','#DB311B','#DF4917','#E36317','#E87F1A',
+ *                      colors:['#8E1B77','#BE1679','#DC1765','#DA2130','#DB311B','#DF4917','#E36317','#E87F1A',
  *                                  '#F1B112','#FCF302','#C1E212'],
  *                      label: {fontSize:30, display:'internal', anchorX:'left', rotate:90}
  *                 });
@@ -1052,7 +1052,7 @@ JXG.extend(
  *      chart = board.create('chart', [f], {
  *        chartStyle:'bar', width:0.8,
  *        labels:f,
- *        colorArray:['#8E1B77', '#BE1679', '#DC1765', '#DA2130',
+ *        colors:['#8E1B77', '#BE1679', '#DC1765', '#DA2130',
  *                    '#DB311B', '#DF4917', '#E36317', '#E87F1A',
  *                    '#F1B112', '#FCF302', '#C1E212']});
  *
@@ -1095,7 +1095,7 @@ JXG.extend(
  *      ];
  *                 var chart = board.create('chart', [f],
  *                         {chartStyle:'bar',width:0.8,labels:f,
- *                          colorArray:['#8E1B77','#BE1679','#DC1765','#DA2130','#DB311B','#DF4917','#E36317','#E87F1A',
+ *                          colors:['#8E1B77','#BE1679','#DC1765','#DA2130','#DB311B','#DF4917','#E36317','#E87F1A',
  *                                '#F1B112','#FCF302','#C1E212']});
  *
  *                 var dataArr = [4,1,3,2,5,6.5,1.5,2,0.5,1.5,-1];
