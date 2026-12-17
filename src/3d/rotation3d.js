@@ -69,16 +69,38 @@ JXG.createRotation3D = function (board, parents, attributes) {
             _activeRing: null, // the ring currently being dragged, or null if none
             _dragStartPos: null,
             _dragStartPx: null
-        };
+        },
+
+        // T/Ti: translate to/from rotationCenter so rotation pivots around it.
+        // Rebuilt by recenter().
+        T, Ti,
+
+        rings, _downOnFigure, _figureDownHandled,
+        // Pointer position at pointerdown; compared in pointerup to detect trackball drag.
+        _downX = 0,
+        _downY = 0,
+        centerPoint3D, cameraCenter,
+        _onPointerMove,
+        _onPointerDown,
+        _onPointerUp,
+        _onKeyDown;
+
 
     // -------------------------------------------------------------------------
     // Rings
     // -------------------------------------------------------------------------
 
-    // Point where a ring along axis sits, one ring radius from rotationCenter
+    /**
+     * Determines the intersection of that ring that intersects the line with direction `axis`
+     * through the `rotationCenter`. The distance from `rotationCenter` is the given ring radius.
+     *
+     * @param {Array} axis
+     * @returns
+     */
     rotation._axisPointOf = function (axis) {
-        var [gx, gy, gz] = rotationCenter;
-        var [ax, ay, az] = axis;
+        var [gx, gy, gz] = rotationCenter,
+            [ax, ay, az] = axis;
+
         return [
             gx + ax * rotation._ringRadius,
             gy + ay * rotation._ringRadius,
@@ -87,7 +109,7 @@ JXG.createRotation3D = function (board, parents, attributes) {
     };
 
     // Each ring lies in the plane of the other two axes.
-    var rings = [
+    rings = [
         {
             name: "X",
             style: attr.x,
@@ -175,9 +197,6 @@ JXG.createRotation3D = function (board, parents, attributes) {
         );
     };
 
-    // T/Ti: translate to/from rotationCenter so rotation pivots around it. Rebuilt by recenter().
-    var T, Ti;
-
     rotation._rebuildPivot = function () {
         var [ox, oy, oz] = rotationCenter;
         T = [
@@ -227,19 +246,16 @@ JXG.createRotation3D = function (board, parents, attributes) {
     };
 
     // True when pointerdown landed on a registered figure
-    var _downOnFigure = false;
+    _downOnFigure = false;
 
     // True by the first "down" on a registered figure
     // (cube can fire multiple "down" events and we should catch only one)
-    var _figureDownHandled = false;
-
-    // Pointer position at pointerdown; compared in pointerup to detect trackball drag.
-    var _downX = 0,
-        _downY = 0;
+    _figureDownHandled = false;
 
     rings.forEach((ring) => {
-        var front2D = rotation._makeHalf(ring, 0).element2D;
-        var back2D = rotation._makeHalf(ring, Math.PI).element2D;
+        var front2D = rotation._makeHalf(ring, 0).element2D,
+            back2D = rotation._makeHalf(ring, Math.PI).element2D;
+
         rotation._pairHighlight(front2D, back2D);
         rotation["ring" + ring.name + "front"] = front2D;
         rotation["ring" + ring.name + "back"] = back2D;
@@ -257,12 +273,12 @@ JXG.createRotation3D = function (board, parents, attributes) {
     // Camera ring
     // -------------------------------------------------------------------------
 
-    var centerPoint3D = view.create("point3d", rotationCenter, {
+    centerPoint3D = view.create("point3d", rotationCenter, {
         withLabel: false,
         fixed: true,
         visible: false
     });
-    var cameraCenter = centerPoint3D.element2D;
+    cameraCenter = centerPoint3D.element2D;
 
     // Finds the screen radius that encloses all XYZ rings, plus a 20 px margin
     rotation._cameraRingRadius = function () {
@@ -297,9 +313,9 @@ JXG.createRotation3D = function (board, parents, attributes) {
     // -------------------------------------------------------------------------
     // Interaction
     // -------------------------------------------------------------------------
-
-    var _onPointerMove = (e) => {
-        var deltaAngle, alpha, rotAxis, cur, pos, p, dx, dy, len;
+    _onPointerMove = (e) => {
+        var deltaAngle,// alpha,
+            rotAxis, cur, pos, p, dx, dy, len;
 
         if (!rotation._activeRing) {
             return;
@@ -328,8 +344,7 @@ JXG.createRotation3D = function (board, parents, attributes) {
                 (dx / len) * (pos[1] - rotation._dragStartPos[1])
             );
 
-//             alpha = Math.atan2(pos[1] - rotation._dragStartPos[1], pos[0] - rotation._dragStartPos[0]) * 180 / Math.PI;
-// console.log(deltaAngle, alpha)
+            // alpha = Math.atan2(pos[1] - rotation._dragStartPos[1], pos[0] - rotation._dragStartPos[0]) * 180 / Math.PI;
 //             if (alpha < 0) {
 //                 deltaAngle *= -1;
 //             }
@@ -344,12 +359,12 @@ JXG.createRotation3D = function (board, parents, attributes) {
 
     // Save the x, y when the user clicks down,
     // so we can detect a click vs a drag
-    var _onPointerDown = (e) => {
+    _onPointerDown = (e) => {
         _downX = e.clientX;
         _downY = e.clientY;
     };
 
-    var _onPointerUp = (e) => {
+    _onPointerUp = (e) => {
         var wasDrag;
         if (rotation._activeRing) {
             board.mode = board.BOARD_MODE_NONE;
@@ -366,7 +381,7 @@ JXG.createRotation3D = function (board, parents, attributes) {
         _figureDownHandled = false;
     };
 
-    var _onKeyDown = (e) => {
+    _onKeyDown = (e) => {
         if (e.key === "Escape") {
             rotation.reset();
             e.preventDefault();
