@@ -46,6 +46,38 @@ import Type from "../utils/type.js";
 import Point from "../base/point.js";
 
 /**
+ * Number of decimal places of a number as it is written, e.g. 2 for 0.25 and 7 for 1e-7.
+ * @param {Number} x
+ * @returns {Number}
+ * @private
+ */
+function decimalPlaces(x) {
+    var m = String(x).match(/(?:\.(\d+))?(?:e([+-]\d+))?$/);
+
+    return Math.max(0, (m[1] ? m[1].length : 0) - (m[2] ? parseInt(m[2], 10) : 0));
+}
+
+/**
+ * Snapped slider values are computed as n * snapWidth + min, which picks up rounding noise:
+ * min -0.3 and snapWidth 0.1 give 5.551115123125783e-17 instead of 0, and min -5 gives
+ * -3.5999999999999996 instead of -3.6. When snapWidth and min are short decimals,
+ * the value can't have more decimals than they have, so round it to that many.
+ * @param {Number} value
+ * @param {Number} snapWidth
+ * @param {Number} min
+ * @returns {Number}
+ * @private
+ */
+function snapRound(value, snapWidth, min) {
+    var d = Math.max(decimalPlaces(snapWidth), decimalPlaces(min));
+
+    if (d > 12 || !isFinite(value)) {
+        return value;
+    }
+    return parseFloat(value.toFixed(d));
+}
+
+/**
  * @class A slider can be used to choose values from a given range of numbers.
  * @pseudo
  * @name Slider
@@ -301,7 +333,7 @@ JXG.createSlider = function (board, parents, attributes) {
         if (d > 0) {
             n = Math.min(n, Math.floor(d / ev_sw + Mat.eps));
         }
-        return n * ev_sw + this._smin;
+        return snapRound(n * ev_sw + this._smin, ev_sw, this._smin);
     };
 
     /**

@@ -109,6 +109,42 @@ describe("Test slider", function () {
         board.removeObject(s);
     });
 
+    it("Snapped value has no rounding noise", function () {
+        var s = board.create(
+            "slider",
+            [
+                [0, 1],
+                [1, 1],
+                [-0.3, 0, 1]
+            ],
+            { snapWidth: 0.1 }
+        );
+
+        // toBe: n * snapWidth + min gave 5.551115123125783e-17 here
+        s.setValue(0);
+        expect(s.Value()).toBe(0);
+        s.setValue(0.7);
+        expect(s.Value()).toBe(0.7);
+
+        s.setMin(-5);
+        s.setMax(5);
+        s.setValue(-3.6);
+        expect(s.Value()).toBe(-3.6);
+        s.setValue(-2.1);
+        expect(s.Value()).toBe(-2.1);
+
+        s.setAttribute({ snapWidth: 0.25 });
+        s.setValue(1.25);
+        expect(s.Value()).toBe(1.25);
+
+        // a snapWidth with many decimals is left alone
+        s.setAttribute({ snapWidth: 1 / 3 });
+        s.setValue(-4);
+        expect(s.Value()).toBe(3 * (1 / 3) - 5);
+
+        board.removeObject(s);
+    });
+
     it("Slider ids", function () {
         expect(slider.id).toEqual("_glider");
         expect(slider.point1.id).toEqual("_point1");
