@@ -26,8 +26,6 @@
     the MIT License along with JSXGraph. If not, see <https://www.gnu.org/licenses/>
     and <https://opensource.org/licenses/MIT/>.
  */
-/*global JXG:true, define: true*/
-
 import JXG from "../jxg.js";
 import Type from "../utils/type.js";
 
@@ -38,6 +36,7 @@ import Type from "../utils/type.js";
  * orbit (trackball). Escape resets the focused element's rotation. Click a registered figure to
  * bind the rotation onto it; if another figure was bound, it is unbound first. Click it again,
  * or click empty space, to unbind.
+ *
  * @param {JXG.Board} board
  * @param {Array} parents [View3D, figure, rotationCenter, ringRadius]
  * @param {Object} attributes Ring style options, see rotation3D in Options
@@ -314,7 +313,7 @@ JXG.createRotation3D = function (board, parents, attributes) {
     // Interaction
     // -------------------------------------------------------------------------
     _onPointerMove = (e) => {
-        var deltaAngle,// alpha,
+        var deltaAngle,
             rotAxis, cur, pos, p, dx, dy, len;
 
         if (!rotation._activeRing) {
@@ -333,21 +332,16 @@ JXG.createRotation3D = function (board, parents, attributes) {
             rotation._dragStartPx = cur;
             rotAxis = rotation._cameraDir();
         } else {
-            // dot product of pointer delta with the projected axis direction → rotation angle
             pos = board.getUsrCoordsOfMouse(e);
             p = view.project3DTo2D(rotation._activeRing.axisPoint);
             dx = p[1] - cameraCenter.X();
             dy = p[2] - cameraCenter.Y();
             len = Math.hypot(dx, dy) || 1;
-            deltaAngle = Math.abs(
+            // Dot product of pointer delta with the projected axis direction → rotation angle
+            deltaAngle = -(
                 (-dy / len) * (pos[0] - rotation._dragStartPos[0]) +
                 (dx / len) * (pos[1] - rotation._dragStartPos[1])
             );
-
-            // alpha = Math.atan2(pos[1] - rotation._dragStartPos[1], pos[0] - rotation._dragStartPos[0]) * 180 / Math.PI;
-//             if (alpha < 0) {
-//                 deltaAngle *= -1;
-//             }
 
             rotation._dragStartPos = pos;
             rotAxis = rotation._activeRing.axis;
@@ -484,7 +478,7 @@ JXG.createRotation3D = function (board, parents, attributes) {
         fig._rotationEls.forEach((el) => {
             el.visProp.hasinnerpoints = true;
             el._rotationHandler = () => {
-                // console.log("click!");
+console.log("click!");
                 if (_figureDownHandled) {
                     return;
                 }
