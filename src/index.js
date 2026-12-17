@@ -90,6 +90,7 @@ import './3d/polyhedron3d.js';
 import './3d/sphere3d.js';
 import './3d/surface3d.js';
 import './3d/projectionpoints3d.js';
+import './3d/rotation3d.js';
 import './parser/3dmodels.js';
 import './themes/mono_thin.js';
 

@@ -1537,6 +1537,33 @@ JXG.extend(Options, {
         guideLine2ZFront: { visible: false, strokeColor: 'grey', strokeOpacity: 0.4, dash: 2, strokeWidth: 2 }
     },
 
+    rotation3D: {
+        x: {
+            color: JXG.palette.red,
+            strokeWidth: 2,
+            strokeOpacity: 0.4,
+            highlightStrokeOpacity: 0.8
+        },
+        y: {
+            color: JXG.palette.green,
+            strokeWidth: 2,
+            strokeOpacity: 0.4,
+            highlightStrokeOpacity: 0.8
+        },
+        z: {
+            color: JXG.palette.blue,
+            strokeWidth: 2,
+            strokeOpacity: 0.4,
+            highlightStrokeOpacity: 0.8
+        },
+        camera: {
+            color: JXG.palette.yellow,
+            strokeWidth: 2,
+            strokeOpacity: 0.4,
+            highlightStrokeOpacity: 0.8
+        }
+    },
+
     sphere3d: {
         /**#@+
          * @visprop
