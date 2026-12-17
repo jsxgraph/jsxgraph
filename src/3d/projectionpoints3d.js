@@ -426,7 +426,7 @@ JXG.createProjectionPoints3D = function (board, parents, attributes) {
     };
 
     /**
-     * Wraps a 3D point with custom event namespaces to support clicking to toggle visisibility of the projection points.
+     * Wraps a 3D point with custom event namespaces to support clicking to toggle visibility of the projection points.
      *
      * @name ProjectionPoints3D#register
      * @function

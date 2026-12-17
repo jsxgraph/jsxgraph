@@ -320,6 +320,31 @@ JXG.extend(
             return this;
         },
 
+        /**
+         * Update the z-index of the curve, i.e. the z-index of its centroid.
+         * @name Curve3D#updateZIndex
+         * @function
+         * @returns {Object} Reference to Curve3D object
+         */
+        updateZIndex: function () {
+            var i,
+                n = this.points.length,
+                c3d = [1, 0, 0, 0];
+
+            for (i = 0; i < n; i++) {
+                c3d[1] += this.points[i][1];
+                c3d[2] += this.points[i][2];
+                c3d[3] += this.points[i][3];
+            }
+            if (n > 0) {
+                c3d[1] /= n;
+                c3d[2] /= n;
+                c3d[3] /= n;
+            }
+            this.zIndex = Mat.innerProduct(this.view.matrix3DRotShift[3], c3d);
+            return this;
+        },
+
         // Already documented in GeometryElement
         updateDataArray: function() { /* stub */ },
 

@@ -919,6 +919,7 @@ JXG.extend(
                 // Update zIndex of less frequent objects line3d and polygon3d
                 // The other elements (point3d, face3d) do this in their update method.
                 if ((
+                        el.type === Const.OBJECT_TYPE_CURVE3D ||
                         el.type === Const.OBJECT_TYPE_LINE3D ||
                         el.type === Const.OBJECT_TYPE_POLYGON3D
                     ) &&
@@ -973,6 +974,7 @@ JXG.extend(
             if (this.objects.hasOwnProperty(id)) {
                 el = this.objects[id];
                 if ((el.type === Const.OBJECT_TYPE_FACE3D ||
+                    el.type === Const.OBJECT_TYPE_CURVE3D ||
                     el.type === Const.OBJECT_TYPE_LINE3D ||
                     // el.type === Const.OBJECT_TYPE_PLANE3D ||
                     el.type === Const.OBJECT_TYPE_POINT3D ||

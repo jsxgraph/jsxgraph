@@ -30,7 +30,6 @@
 
 import JXG from "../jxg.js";
 import Type from "../utils/type.js";
-// import Options from "../../../jsxgraph/src/options.js";
 // import "./3dDepthSort/curve3d_zindex.js";
 // import "./3dDepthSort/view3d_curve3d_depthsort.js";
 
