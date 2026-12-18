@@ -467,7 +467,7 @@ JXG.createFace3D = function (board, parents, attributes) {
         this.dataY = ret.Y;
     };
     // Deactivate hasPoint to increase speed.
-    // This is be too agressive, e.g. for the upcoming
+    // This might be too agressive, e.g. for the upcoming
     // rotation3D circles (SoftwarePraktikum)
     // We may enable have to enable hasPoint() for click events.
     // Reestablishing would be possible by
