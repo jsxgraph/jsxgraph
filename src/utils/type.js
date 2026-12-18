@@ -960,9 +960,14 @@ JXG.extend(
          * @returns {Number}
          */
         trunc: function (n, p) {
-            p = JXG.def(p, 0);
+            var v;
 
-            return this.toFixed(n, p);
+            p = JXG.def(p, 0);
+            // Not `this`: JessieCode calls trunc() unbound.
+            v = JXG._decimalAdjust('trunc', n, -p);
+
+            // Math.trunc(-0.5) is -0
+            return v === 0 ? 0 : v;
         },
 
         /**

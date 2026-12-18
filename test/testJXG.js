@@ -234,6 +234,18 @@ describe("Test JXG util functions", function () {
         expect(JXG.rgb2hex([0.5, 0.25, 1])).toEqual('#8040ff');
     });
 
+    it("trunc cuts off the decimals and returns a number", function () {
+        expect(JXG.trunc(1.59)).toEqual(1);
+        expect(JXG.trunc(2.5)).toEqual(2);
+        expect(JXG.trunc(-1.59)).toEqual(-1);
+        expect(JXG.trunc(1.59, 1)).toEqual(1.5);
+        expect(JXG.trunc(-1.59, 1)).toEqual(-1.5);
+        expect(JXG.trunc(0.29, 2)).toEqual(0.29);
+        expect(JXG.trunc(1234.5, -2)).toEqual(1200);
+        expect(JXG.trunc(-0.5)).toEqual(0);
+        expect(Object.is(JXG.trunc(-0.5), 0)).toBe(true);
+    });
+
     it("toFixed rounds negative halves like positive ones", function () {
         expect(JXG.toFixed(2.5, 0)).toEqual('3');
         expect(JXG.toFixed(-2.5, 0)).toEqual('-3');
