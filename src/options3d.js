@@ -1541,25 +1541,25 @@ JXG.extend(Options, {
     rotation3D: {
         x: {
             color: JXG.palette.red,
-            strokeWidth: 2,
+            strokeWidth: 4,
             strokeOpacity: 0.4,
             highlightStrokeOpacity: 0.8
         },
         y: {
             color: JXG.palette.green,
-            strokeWidth: 2,
+            strokeWidth: 4,
             strokeOpacity: 0.4,
             highlightStrokeOpacity: 0.8
         },
         z: {
             color: JXG.palette.blue,
-            strokeWidth: 2,
+            strokeWidth: 4,
             strokeOpacity: 0.4,
             highlightStrokeOpacity: 0.8
         },
         camera: {
             color: JXG.palette.yellow,
-            strokeWidth: 2,
+            strokeWidth: 4,
             strokeOpacity: 0.4,
             highlightStrokeOpacity: 0.8
         }

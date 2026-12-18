@@ -28,35 +28,48 @@
  */
 import JXG from "../jxg.js";
 import Type from "../utils/type.js";
+import Env from "../utils/env.js";
 
 /**
- * Constructor for createRotation3D.
- * @class Custom JSXGraph 3D element that attaches X/Y/Z axis rings and a camera ring to a 3D
- * element. Drag a ring to rotate the focused element around that axis; drag the camera ring to
- * orbit (trackball). Escape resets the focused element's rotation. Click a registered figure to
+ * @class Custom JSXGraph 3D element that attaches X/Y/Z axis rings and a camera ring to a 3D element.
+ *
+ * Drag a ring to rotate the focused element around that axis; drag the camera ring to
+ * orbit (trackball).
+ *
+ * Escape resets the focused element's rotation.???
+ *
+ * Click a registered figure to
  * bind the rotation onto it; if another figure was bound, it is unbound first. Click it again,
  * or click empty space, to unbind.
  *
- * @param {JXG.Board} board
- * @param {Array} parents [View3D, figure, rotationCenter, ringRadius]
- * @param {Object} attributes Ring style options, see rotation3D in Options
- * @returns {{}} rotation.register, reset, _hide, _show, unregister, unbind, bind
+ * @pseudo
+ * @constructor Rotation3D
+ * @elementclass 3D
+ * @type Object
+ */
+/**
+ * @jsxgraphsignature Rotation3D
+ * @param {Polyhedron3D|ParametricSurface3D} fig 3D element that has the rings attached initially
+ * @param {Array} rotationCenter Coordinates of the rotation center of the rings (array of length 3 or 4)
+ * @param {NumberLike} radius Radius of the axis rings. The radius of the camera ring is 20px larger.
+ *
  */
 JXG.createRotation3D = function (board, parents, attributes) {
     var view = parents[0],
         attr = Type.copyAttributes(attributes, board.options, "rotation3D"),
         /**
          * @name rotationCenter
-         * @memberOf createRotation3D
+         * @memberOf Rotation3D
          * @type {Array}
          */
         rotationCenter = parents[2].slice(),
-        /**
-         * Public joint object containing the interface methods and the rotation's mutable state.
-         * @name rotation
-         * @memberOf createRotation3D
-         * @type {{}}
-         */
+
+        // /**
+        //  * Public joint object containing the interface methods and the rotation's mutable state.
+        //  * @name rotation
+        //  * @memberOf Rotation3D
+        //  * @type {{}}
+        //  */
         rotation = {
             /**
              * The focused figure's own transform3d; _applyRotation()/reset() write to this.
@@ -95,14 +108,18 @@ JXG.createRotation3D = function (board, parents, attributes) {
      * Determines the intersection of that ring that intersects the line with direction `axis`
      * through the `rotationCenter`. The distance from `rotationCenter` is the given ring radius.
      *
+     * @name _axisPointOf
+     * @memberOf Rotation3D
+     * @function
      * @param {Array} axis
-     * @returns
+     * @returns {Array} (Homogeneous) coordinates of that point of length 4
      */
     rotation._axisPointOf = function (axis) {
         var [gx, gy, gz] = rotationCenter,
             [ax, ay, az] = axis;
 
         return [
+            1,
             gx + ax * rotation._ringRadius,
             gy + ay * rotation._ringRadius,
             gz + az * rotation._ringRadius
@@ -159,7 +176,12 @@ JXG.createRotation3D = function (board, parents, attributes) {
     /**
      * Both halves of a split ring must highlight together.
      * Overriding the methods lets JSXGraph's own cycle drive both via one call.
-     * See: jsxgraph\src\base\element.js [1819-1856]
+     *
+     * See: `jsxgraph/src/base/element.js [lines 1819-1856]`
+     *
+     * @name _pairHighlight
+     * @memberOf Rotation3D
+     * @function
      * @param {JXG.GeometryElement} a
      * @param {JXG.GeometryElement} b
      */
@@ -177,17 +199,24 @@ JXG.createRotation3D = function (board, parents, attributes) {
         };
     };
 
+    /**
+     * Create semiring
+     *
+     * @name _makeHalf
+     * @memberOf Rotation3D
+     * @function
+     * @param {Object} ring
+     * @param {Number} offset
+     * @private
+     */
     rotation._makeHalf = function (ring, offset) {
-        return view.create(
-            "curve3d",
-            [
+        return view.create('curve3d', [
                 ring.curve,
                 [
                     () => ring.split(rotation._cameraDir()) + offset - Math.PI / 2,
                     () => ring.split(rotation._cameraDir()) + offset + Math.PI / 2
                 ]
-            ],
-            {
+            ], {
                 highlight: true, // default: false
                 strokeColor: ring.style.color,
                 highlightStrokeColor: ring.style.color, // default: blue
@@ -198,6 +227,12 @@ JXG.createRotation3D = function (board, parents, attributes) {
         );
     };
 
+    /**
+     * @name _rebuildPivot
+     * @memberOf Rotation3D
+     * @function
+     * @private
+     */
     rotation._rebuildPivot = function () {
         var [ox, oy, oz] = rotationCenter;
         T = [
@@ -215,7 +250,17 @@ JXG.createRotation3D = function (board, parents, attributes) {
     };
     rotation._rebuildPivot();
 
-    // Rodrigues formula
+    /**
+     * Compute the rotation matrix  for the rotation about the given axis by the Rodrigues formula.
+     *
+     * @name _rotationMatrix
+     * @memberOf Rotation3D
+     * @function
+     * @param {Array} axis
+     * @param {Number} angle
+     * @returns {Array} 4 x 4 matrix
+     * @private
+     */
     rotation._rotationMatrix = function (axis, angle) {
         var co = Math.cos(angle),
             si = Math.sin(angle),
@@ -232,6 +277,18 @@ JXG.createRotation3D = function (board, parents, attributes) {
         ];
     };
 
+    /**
+     * Apply rotation around `axis` by angle `deltaAngle`.
+     *
+     * Computes `new_transform = T * R * Ti * old_transform`
+     *
+     * @name _applyRotation
+     * @memberOf Rotation3D
+     * @function
+     * @param {Array} axis
+     * @param {Number} deltaAngle
+     * @private
+     */
     rotation._applyRotation = function (axis, deltaAngle) {
         var R;
         if (!rotation._transform) {
@@ -283,7 +340,15 @@ JXG.createRotation3D = function (board, parents, attributes) {
     });
     cameraCenter = centerPoint3D.element2D;
 
-    // Finds the screen radius that encloses all XYZ rings, plus a 20 px margin
+    /**
+     * Find the screen radius that encloses all XYZ rings, plus a 20 px margin for the camera ring.
+     *
+     * @name _cameraRingRadius
+     * @memberOf Rotation3D
+     * @function
+     * @returns {Number}
+     * @private
+     */
     rotation._cameraRingRadius = function () {
         var cx = cameraCenter.X(),
             cy = cameraCenter.Y(),
@@ -375,10 +440,11 @@ JXG.createRotation3D = function (board, parents, attributes) {
         // Unbind if the user clicked on empty space (not on a figure, not a drag).
         wasDrag = Math.hypot(e.clientX - _downX, e.clientY - _downY) > 5;
         if (!_downOnFigure && !wasDrag) {
+            // console.log('unbind on up')
             rotation.unbind();
         }
         _downOnFigure = false;
-        // _figureDownHandled = 0; //false;
+        //_figureDownHandled = 0; //false;
     };
 
     _onKeyDown = (e) => {
@@ -392,8 +458,16 @@ JXG.createRotation3D = function (board, parents, attributes) {
     // Positioning
     // -------------------------------------------------------------------------
 
-    // Moves the rings/camera ring/center dot onto a new pivot, in place so existing closures
-    // (ring.curve, ring.axisPoint reads) see the new position without being recreated.
+    /**
+     * Moves the rings/camera ring/center dot onto a new pivot, in place so existing closures
+     * (ring.curve, ring.axisPoint reads) see the new position without being recreated.
+     *
+     * @name _recenter
+     * @memberOf Rotation3D
+     * @function
+     * @param {Array} center Coordinates of length 3
+     * @private
+     */
     rotation._recenter = function (center) {
         var i;
         rotationCenter[0] = center[0];
@@ -415,7 +489,9 @@ JXG.createRotation3D = function (board, parents, attributes) {
 
     /**
      * Reset the focused figure's rotation to identity. No-op if nothing is focused.
-     * @name rotation#reset
+     *
+     * @name reset
+     * @memberOf Rotation3D
      * @function
      * @public
      */
@@ -428,9 +504,11 @@ JXG.createRotation3D = function (board, parents, attributes) {
     };
 
     /**
-     * Make all rings visible again after _hide().
-     * @name rotation#_show
+     * Make all rings visible again after `_hide()`.
+     *
+     * @name _show
      * @function
+     * @memberOf Rotation3D
      * @public
      */
     rotation._show = function () {
@@ -445,8 +523,10 @@ JXG.createRotation3D = function (board, parents, attributes) {
 
     /**
      * Hides all rings.
-     * @name rotation#_hide
+     *
+     * @name _hide
      * @function
+     * @memberOf Rotation3D
      * @public
      */
     rotation._hide = function () {
@@ -465,7 +545,9 @@ JXG.createRotation3D = function (board, parents, attributes) {
      * Safe to call for MANY different figures; register() only makes fig clickable, it
      * doesn't move the rings there itself; only bind() does that. Each figure keeps its
      * own rotation.
-     * @name rotation#register
+     *
+     * @name register
+     * @memberOf Rotation3D
      * @function
      * @param {JXG.GeometryElement3D} fig 3D element to make rotatable through this rotation
      * @param {Array} center [x, y, z] where the rings should sit while fig is focused
@@ -502,34 +584,35 @@ JXG.createRotation3D = function (board, parents, attributes) {
                 _downOnFigure = true;
 
                 if (rotation._transform === fig._rotationTransform) {
-console.log("off!", el.id, _figureDownHandled);
-
                     // Clicking the already bound figure again toggles it off.
                     rotation.unbind();
                     _downOnFigure = false;
                     // _figureDownHandled = 0; // false;
+                    // console.log("off! on down", el.id, _figureDownHandled);
                 } else {
-console.log("on!", el.id, _figureDownHandled);
-
                     // bind() unbinds whatever figure was previously bound, if any.
                     rotation.bind(fig);
+                    //console.log("on! on down", el.id, _figureDownHandled);
                 }
                 return false;
             };
-            el.on("down", el._rotationHandler); // add the handler so the figure is clickable
+            el.on('down', el._rotationHandler); // add the handler so the figure is clickable
         };
     };
 
     /**
      * Reverses register(): removes the "down" handlers and the rotation transform from fig.
      * If fig was the active figure, hides the rings and clears the active transform.
-     * @name rotation#unregister
+     * @name unregister
+     *
+     * @memberOf Rotation3D
      * @function
      * @param {JXG.GeometryElement3D} fig
      * @public
      */
     rotation.unregister = function (fig) {
         var i, el;
+
         if (!fig._rotationTransform) {
             return;
         }
@@ -539,7 +622,7 @@ console.log("on!", el.id, _figureDownHandled);
             el.off('down', el._rotationHandler); // remove the handler so the figure is no longer clickable
             el._rotationHandler = null;
             el.visProp.hasinnerpoints = false;
-        }; // );
+        };
 
         fig._rotationEls = null;
 
@@ -547,8 +630,8 @@ console.log("on!", el.id, _figureDownHandled);
         // Some figures (e.g. cube - polyhedron3d) have multiple faces, each with its own element2D and transformations array.
         // Other figures (e.g. hyperboloid - parametricsurface3d) have a single element2D and transformations array.
         // console.log(fig.element2D ? "fig - cube" : "fig.faces[0]).transformations - hyperboloid");
-        (fig.element2D ? fig : fig.faces[0]).transformations.pop();
         // TODO: Use removeTransform() instead of pop()
+        (fig.element2D ? fig : fig.faces[0]).transformations.pop();
 
         if (rotation._transform === fig._rotationTransform) {
             rotation.unbind();
@@ -562,19 +645,29 @@ console.log("on!", el.id, _figureDownHandled);
     /**
      * Unbinds the currently bound figure, if any: hides the rings, detaches the rotation
      * transform so ring drags no longer affect it, and removes all listeners bind() attached
-     * @name rotation#unbind
+     *
+     * @name unbind
+     * @memberOf Rotation3D
      * @function
      * @public
      */
     rotation.unbind = function () {
+        var moveTarget = board.attr.movetarget || board.containerObj;
+
         if (!rotation._transform) {
             return;
         }
         // console.log("unbind");
-        document.removeEventListener("pointerdown", _onPointerDown);
-        document.removeEventListener("pointerup", _onPointerUp);
-        document.removeEventListener("pointermove", _onPointerMove);
-        document.removeEventListener("keydown", _onKeyDown);
+        // console.trace()
+
+        // document.removeEventListener("pointerdown", _onPointerDown);
+        // document.removeEventListener("pointerup", _onPointerUp);
+        // document.removeEventListener("pointermove", _onPointerMove);
+        // document.removeEventListener("keydown", _onKeyDown);
+        Env.removeEvent(moveTarget, "pointerdown", _onPointerDown, board);
+        Env.removeEvent(moveTarget, "pointerup", _onPointerUp, board);
+        Env.removeEvent(moveTarget, "pointermove", _onPointerMove, board);
+        Env.removeEvent(moveTarget, "keydown", _onKeyDown, board);
         _figureDownHandled = 0;
 
         rotation._transform = null;
@@ -584,12 +677,16 @@ console.log("on!", el.id, _figureDownHandled);
     /**
      * Binds the rotation controls onto fig: shows its rings and attaches the listeners needed
      * while a figure is focused. Unbinds whatever figure was previously bound first, if any.
-     * @name rotation#bind
+     *
+     * @name bind
+     * @memberOf Rotation3D
      * @function
      * @param {JXG.GeometryElement3D} fig A figure previously passed to register()
      * @public
      */
     rotation.bind = function (fig) {
+        var moveTarget = board.attr.movetarget || board.containerObj;
+
         if (!fig || !fig._rotationTransform || rotation._transform === fig._rotationTransform) {
             return;
         }
@@ -597,11 +694,16 @@ console.log("on!", el.id, _figureDownHandled);
             // Unbind the previous figure first.
             rotation.unbind();
         }
-        // console.log("bind");
-        document.addEventListener("pointerdown", _onPointerDown);
-        document.addEventListener("pointerup", _onPointerUp);
-        document.addEventListener("pointermove", _onPointerMove);
-        document.addEventListener("keydown", _onKeyDown);
+
+        // console.log("(un)bind: addEvent");
+        // document.addEventListener("pointerdown", _onPointerDown);
+        // document.addEventListener("pointerup", _onPointerUp);
+        // document.addEventListener("pointermove", _onPointerMove);
+        // document.addEventListener("keydown", _onKeyDown);
+        Env.addEvent(moveTarget, "pointerdown", _onPointerDown, board);
+        Env.addEvent(moveTarget, "pointerup", _onPointerUp, board);
+        Env.addEvent(moveTarget, "pointermove", _onPointerMove, board);
+        Env.addEvent(moveTarget, "keydown", _onKeyDown, board);
         rotation._transform = fig._rotationTransform;
         rotation._ringRadius = fig._rotationRadius;
         rotation._recenter(fig._rotationCenter);
