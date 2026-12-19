@@ -264,6 +264,15 @@ describe("Test JXG.Math", function () {
 
     it("lcm", function () {
         expect(JXG.Math.lcm(NaN, 3)).toEqual(NaN);
+        expect(JXG.Math.lcm(4, 6)).toEqual(12);
+        expect(JXG.Math.lcm(-4, 6)).toEqual(12);
+        expect(JXG.Math.lcm(4, -6)).toEqual(12);
+        expect(JXG.Math.lcm(-4, -6)).toEqual(12);
+        expect(JXG.Math.lcm(0, 5)).toEqual(0);
+        // a * b is past 2^53, so dividing the product by the gcd gave 8070246676799.999
+        expect(JXG.Math.lcm(7591953600, 335589100)).toEqual(8070246676800);
+        expect(JXG.Math.lcm(15175886075, 661511375)).toEqual(16010559809125);
+        expect(JXG.Math.lcm(Math.pow(2, 40), Math.pow(2, 41))).toEqual(Math.pow(2, 41));
     });
 
     it("decToFraction carries a fraction that rounds to 1", function () {

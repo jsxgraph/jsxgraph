@@ -1040,9 +1040,11 @@ JXG.Math = {
             return NaN;
         }
 
-        ret = a * b;
+        // Divide before multiplying: a * b can pass 2^53 and lose digits even when the lcm
+        // itself is exact. The lcm is never negative.
+        ret = Math.abs(a / this.gcd(a, b) * b);
         if (ret !== 0) {
-            return ret / this.gcd(a, b);
+            return ret;
         }
 
         return 0;
