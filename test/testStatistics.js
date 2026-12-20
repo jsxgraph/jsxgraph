@@ -27,6 +27,18 @@
     and <https://opensource.org/licenses/MIT/>.
  */
 describe("Test JXG.Mat.Statistics", function () {
+    it("weightedMean normalizes by the sum of the weights", function () {
+        var stats = JXG.Math.Statistics,
+            data = [10, 20];
+
+        expect(stats.weightedMean(data, [1, 3])).toEqual(17.5);
+        expect(stats.weightedMean(data, [0.25, 0.75])).toEqual(17.5);
+        expect(stats.weightedMean(data, [0, 1])).toEqual(20);
+        expect(stats.weightedMean(data, [0, 0])).toBeNaN();
+        expect(stats.weightedMean(data, [1, -1])).toBeNaN();
+        expect(stats.weightedMean([], [])).toEqual(0);
+    });
+
     it("Percentiles", function () {
         var data = [
             57, 57, 57, 58, 63, 66, 66, 67, 67, 68, 69, 70, 70, 70, 70, 72, 73, 75, 75, 76, 76,

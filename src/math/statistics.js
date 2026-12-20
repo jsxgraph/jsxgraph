@@ -294,16 +294,17 @@ Mat.Statistics = {
     },
 
     /**
-     * Weighted mean value is basically the same as {@link JXG.Math.Statistics.mean} but here the values
-     * are weighted, i.e. multiplied with another value called <em>weight</em>. The weight values are given
-     * as a second array with the same length as the value array..
+     * Compute the weighted mean by dividing the sum of the weighted values
+     * by the sum of the weights.
      * @throws {Error} If the dimensions of the arrays don't match.
-     * @param {Array} arr Set of alues.
-     * @param {Array} w Weight values.
-     * @returns {Number}
+     * @param {Array} arr Set of values.
+     * @param {Array} w Weight for each value.
+     * @returns {Number} The weighted mean, 0 for empty arrays, or NaN if the weights sum to zero.
      * @memberof JXG.Math.Statistics
      */
     weightedMean: function (arr, w) {
+        var totalWeight;
+
         if (arr.length !== w.length) {
             throw new Error(
                 "JSXGraph error (Math.Statistics.weightedMean): Array dimension mismatch."
@@ -311,7 +312,8 @@ Mat.Statistics = {
         }
 
         if (arr.length > 0) {
-            return this.mean(this.multiply(arr, w));
+            totalWeight = this.sum(w);
+            return totalWeight === 0 ? NaN : this.sum(this.multiply(arr, w)) / totalWeight;
         }
 
         return 0.0;
