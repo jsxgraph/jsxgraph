@@ -229,6 +229,17 @@ describe("Test JXG.Math", function () {
         expect(JXG.Math.log(10, -2)).toBeNaN();
     });
 
+    it("log exact powers", function () {
+        // log(x) / log(b) alone gives 2.9999999999999996 for log(1000, 10)
+        expect(JXG.Math.log(1000, 10)).toBe(3);
+        expect(JXG.Math.log(1e15, 10)).toBe(15);
+        expect(JXG.Math.log(0.001, 10)).toBe(-3);
+        expect(JXG.Math.log(125, 5)).toBe(3);
+        expect(JXG.Math.log(Math.pow(2, 50), 2)).toBe(50);
+        expect(Math.floor(JXG.Math.log(1000, 10))).toBe(3);
+        expect(JXG.Math.log(30, 3)).toBeCloseTo(Math.log(30) / Math.log(3), 15);
+    });
+
     it("log10", function () {
         var k;
 
