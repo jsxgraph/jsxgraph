@@ -93,6 +93,12 @@ describe("Test JessieCode", function () {
         expect(board.jc.scope.locals.y).toEqual(-16);
     });
 
+    it("Jessiecode log with base", function() {
+        board.jc.parse('a = log(1000, 10); b = log(10, 1);');
+        expect(board.jc.scope.locals.a).toBe(3);
+        expect(board.jc.scope.locals.b).toBeNaN();
+    });
+
     it("Jessiecode snippet with x", function() {
         board.create('point', [1,1], {name: 'x'});
         var f = board.create( 'functiongraph', ['x*x']);

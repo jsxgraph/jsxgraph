@@ -897,11 +897,26 @@ JXG.Math = {
      * @returns {Number} log(x, b) Logarithm of x to base b, that is log(x)/log(b).
      */
     log: function (x, b) {
+        var r, k;
+
         if (b !== undefined && Type.isNumber(b)) {
-            if (b <= 0 || Math.abs(b - 1) < this.eps) {
+            if (b <= 0 || Math.abs(b - 1) < JXG.Math.eps) {
                 return NaN;
             }
-            return Math.log(x) / Math.log(b);
+            if (b === 10) {
+                return JXG.Math.log10(x);
+            }
+            if (b === 2) {
+                return JXG.Math.log2(x);
+            }
+            r = Math.log(x) / Math.log(b);
+            // log(x) / log(b) can be off by an ulp for exact powers,
+            // e.g. log(1000) / log(10) = 2.9999999999999996.
+            k = Math.round(r);
+            if (k !== r && Math.pow(b, k) === x) {
+                return k;
+            }
+            return r;
         }
 
         return Math.log(x);
