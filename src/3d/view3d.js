@@ -808,18 +808,13 @@ JXG.extend(
             this.updateAngleSliderBounds();
         }
 
-        if (this._hasMoveTrackball) {
-            // The trackball has been moved since the last update, so we do
-            // trackball navigation. When the trackball is enabled, a drag
-            // event is interpreted as a trackball movement unless it's
-            // caught by something else, like point dragging. When the
-            // trackball is disabled, the trackball movement flag should
-            // never be set
+        // _hasMoveTrackball tracks the listener for the whole drag. Consume
+        // a pending movement only here, since board updates may be suspended.
+        if (Type.exists(this._trackball)) {
             this.matrix3DRot = this.updateProjectionTrackball();
+            this._trackball = null;
             this.setAnglesFromRotation();
         } else if (this.anglesHaveMoved()) {
-            // The trackball hasn't been moved since the last up date, but
-            // the Tait-Bryan angles have been, so we do angle navigation
             this.getAnglesFromSliders();
             this.matrix3DRot = this.getRotationFromAngles();
         }
