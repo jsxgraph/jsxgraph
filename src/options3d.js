@@ -969,7 +969,17 @@ JXG.extend(Options, {
         fillColor: "#bbbbbb",
         fillOpacity: 0.3,
 
-        type: 'shader', // 'wireframe', 'shader', 'colormap', 'colorarray'
+        /**
+         * Rendering type of a finite plane, chosen at construction. The supported types
+         * are 'wireframe', 'shader', 'colormap', 'colorarray', and 'none'. Choose 'none'
+         * to omit the outline, mesh, and faces while keeping the plane's geometry for
+         * intersections. This can be used with hidden View3D walls.
+         * @type {String}
+         * @name Plane3D#type
+         * @attribute
+         * @default 'shader'
+         */
+        type: 'shader',
         tiling: 'rectangle', // 'triangle', 'rectangle'
 
         /**

@@ -1708,7 +1708,7 @@ JXG.createPlane3D = function (board, parents, attributes) {
         dir1, dir2, range_u, range_v,
         el, mesh3d,
         surface,
-        su, sv, type, tiling,
+        su, sv, type, tiling, finite,
         m, ma, mi, ma_a, mi_a, s, v,
         e,
         staticColorMap = true,
@@ -1803,13 +1803,28 @@ JXG.createPlane3D = function (board, parents, attributes) {
     el.inherits.push(el.element2D);
     el.element2D.setParents(el);
 
-    if (
-        Math.abs(el.range_u[0]) !== Infinity &&
+    finite = Math.abs(el.range_u[0]) !== Infinity &&
         Math.abs(el.range_u[1]) !== Infinity &&
         Math.abs(el.range_v[0]) !== Infinity &&
-        Math.abs(el.range_v[1]) !== Infinity
-    ) {
+        Math.abs(el.range_v[1]) !== Infinity;
 
+    if (finite && type !== 'wireframe') {
+        // Keep the plane normal current for intersections even without a renderer.
+        el.element2D.updateDataArray = function () {
+            el.updateNormal();
+        };
+
+        el.F = function (u, v) {
+            return [
+                el.point.coords[0] + u * el.vec1[0] + v * el.vec2[0],
+                el.point.coords[1] + u * el.vec1[1] + v * el.vec2[1],
+                el.point.coords[2] + u * el.vec1[2] + v * el.vec2[2],
+                el.point.coords[3] + u * el.vec1[3] + v * el.vec2[3]
+            ];
+        };
+    }
+
+    if (finite && type !== 'none') {
         if (type === 'wireframe') {
             // Uses mesh3d
             attr = Type.copyAttributes(attr.mesh3d, board.options, 'mesh3d');
@@ -1833,11 +1848,6 @@ JXG.createPlane3D = function (board, parents, attributes) {
             su = el.evalVisProp('stepsu');
             sv = el.evalVisProp('stepsv');
 
-            // Eliminate most of the call to the expensive el.updateDataArray();
-            el.element2D.updateDataArray = function() {
-                el.updateNormal();
-            };
-
             // // Attempt to handle infinite planes
             // bb = el.view.bbox3D;
             // size = 0.5 * Math.sqrt((bb[0][0] - bb[0][1])**2 + (bb[1][0] - bb[1][1])**2 + (bb[2][0] - bb[2][1])**2);
@@ -1845,15 +1855,6 @@ JXG.createPlane3D = function (board, parents, attributes) {
             // ru1 = (Math.abs(ru1) === Infinity) ? size : ru1;
             // rv0 = (Math.abs(rv0) === Infinity) ? -size : rv0;
             // rv1 = (Math.abs(rv1) === Infinity) ? size : rv1;
-
-            el.F = function (u, v) {
-                return [
-                    el.point.coords[0] + u * el.vec1[0] + v * el.vec2[0],
-                    el.point.coords[1] + u * el.vec1[1] + v * el.vec2[1],
-                    el.point.coords[2] + u * el.vec1[2] + v * el.vec2[2],
-                    el.point.coords[3] + u * el.vec1[3] + v * el.vec2[3]
-                ];
-            };
 
             if (tiling === 'triangle') {
                 surface = Tiling.triangulation(
