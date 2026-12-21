@@ -6311,6 +6311,26 @@ JXG.extend(
         },
 
         /**
+         * Update a single board without following its dependencies.
+         * @param {JXG.Board} source Board that started the update.
+         * @param {JXG.GeometryElement} [drag] Element that caused the update.
+         * @private
+         */
+        _updateBoard: function (source, drag) {
+            var renderer;
+
+            this.prepareUpdate(drag).updateElements(drag).updateConditions();
+            renderer = this.renderer;
+            renderer.suspendRedraw(source);
+            try {
+                this.updateRenderer();
+            } finally {
+                renderer.unsuspendRedraw();
+            }
+            this.triggerEventHandlers(['update'], []);
+        },
+
+        /**
          * Runs through most elements and calls their update() method and update the conditions.
          * @param {JXG.GeometryElement} [drag] Element that caused the update.
          * @returns {JXG.Board} Reference to the board
@@ -6323,48 +6343,41 @@ JXG.extend(
             }
             this.inUpdate = true;
 
-            if (
-                this.attr.minimizereflow === 'all' &&
-                this.containerObj &&
-                this.renderer.type !== 'vml'
-            ) {
-                storeActiveEl = this.document.activeElement; // Store focus element
-                insert = this.renderer.removeToInsertLater(this.containerObj);
-            }
-
-            if (this.attr.minimizereflow === 'svg' && this.renderer.type === 'svg') {
-                storeActiveEl = this.document.activeElement;
-                insert = this.renderer.removeToInsertLater(this.renderer.svgRoot);
-            }
-
-            this.prepareUpdate(drag).updateElements(drag).updateConditions();
-
-            this.renderer.suspendRedraw(this);
-            this.updateRenderer();
-            this.renderer.unsuspendRedraw();
-            this.triggerEventHandlers(['update'], []);
-
-            if (insert) {
-                insert();
-                storeActiveEl.focus(); // Restore focus element
-            }
-
-            // To resolve dependencies between boards
-            // for (var board in JXG.boards) {
-            len = this.dependentBoards.length;
-            for (i = 0; i < len; i++) {
-                b = this.dependentBoards[i];
-                if (Type.exists(b) && b !== this) {
-                    b.updateQuality = this.updateQuality;
-                    b.prepareUpdate().updateElements().updateConditions();
-                    b.renderer.suspendRedraw(this);
-                    b.updateRenderer();
-                    b.renderer.unsuspendRedraw();
-                    b.triggerEventHandlers(['update'], []);
+            try {
+                if (
+                    this.attr.minimizereflow === 'all' &&
+                    this.containerObj &&
+                    this.renderer.type !== 'vml'
+                ) {
+                    storeActiveEl = this.document.activeElement;
+                    insert = this.renderer.removeToInsertLater(this.containerObj);
+                } else if (this.attr.minimizereflow === 'svg' && this.renderer.type === 'svg') {
+                    storeActiveEl = this.document.activeElement;
+                    insert = this.renderer.removeToInsertLater(this.renderer.svgRoot);
                 }
-            }
 
-            this.inUpdate = false;
+                try {
+                    this._updateBoard(this, drag);
+                } finally {
+                    if (insert) {
+                        insert();
+                        if (storeActiveEl) {
+                            storeActiveEl.focus();
+                        }
+                    }
+                }
+
+                len = this.dependentBoards.length;
+                for (i = 0; i < len; i++) {
+                    b = this.dependentBoards[i];
+                    if (Type.exists(b) && b !== this) {
+                        b.updateQuality = this.updateQuality;
+                        b._updateBoard(this);
+                    }
+                }
+            } finally {
+                this.inUpdate = false;
+            }
             return this;
         },
 
@@ -6374,9 +6387,14 @@ JXG.extend(
          * @returns {JXG.Board} Reference to the board
          */
         fullUpdate: function () {
+            var wasFullUpdate = this.needsFullUpdate;
+
             this.needsFullUpdate = true;
-            this.update();
-            this.needsFullUpdate = false;
+            try {
+                this.update();
+            } finally {
+                this.needsFullUpdate = wasFullUpdate;
+            }
             return this;
         },
 
