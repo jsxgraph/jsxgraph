@@ -127,6 +127,26 @@ describe("Test text handling", function () {
         expect(el.rendNodeButton.innerHTML).toEqual("\\(\\int\\) 2.00");
     });
 
+    it("Applies the input style to the field without decorating the label and wrapper", function () {
+        var width = 100,
+            input = board.create("input", [1, 1, "", "Prompt"], {
+                cssStyle: function () {
+                    return "width:" + width + "px; border:3px solid blue; padding:4px";
+                }
+            });
+
+        expect(input.rendNodeInput.style.width).toBe("100px");
+        expect(input.rendNodeInput.style.borderWidth).toBe("3px");
+        expect(input.rendNodeInput.style.padding).toBe("4px");
+        expect(input.rendNodeLabel.style.borderWidth).toBe("");
+        expect(input.rendNode.style.borderWidth).toBe("");
+        width = 120;
+        board.update();
+        expect(input.rendNodeInput.style.width).toBe("120px");
+        expect(input.rendNodeLabel.style.width).toBe("");
+        expect(input.rendNode.style.width).toBe("");
+    });
+
     it("input + MathJax + function", function () {
         var A = board.create("point", [2, 4]),
             el = board.create("input", [-3, 1, "test", "\\(\\int\\) <value>X(A)</value>: "], {
