@@ -1540,6 +1540,7 @@ JXG.extend(
                 drag,
                 dragScrCoords,
                 newDragScrCoords,
+                moved,
                 canvasPoint;
 
             if (!(o && o.obj)) {
@@ -1598,7 +1599,6 @@ JXG.extend(
                 if (!canvasPoint) {
                     drag.updateRenderer();
                 }
-                this.updateInfobox(drag);
                 drag.prepareUpdate().update(true);
                 if (!canvasPoint) {
                     drag.updateRenderer();
@@ -1609,12 +1609,17 @@ JXG.extend(
                 newDragScrCoords = drag.coords.scrCoords;
             }
             // No updates for very small movements of coordsElements
-            if (
-                !drag.coords ||
+            moved = !drag.coords ||
                 dragScrCoords[1] !== newDragScrCoords[1] ||
-                dragScrCoords[2] !== newDragScrCoords[2]
-            ) {
+                dragScrCoords[2] !== newDragScrCoords[2];
+            if (moved) {
                 drag.triggerEventHandlers([type + 'drag', 'drag'], [evt]);
+            }
+            // A drag handler may have snapped the point with moveTo().
+            if (drag.coords) {
+                this.updateInfobox(drag);
+            }
+            if (moved) {
                 // Update all elements of the board
                 this.update(drag);
             }
@@ -4352,7 +4357,6 @@ JXG.extend(
                     // Otherwise the position is set by a translation.
                     if (Type.exists(el.coords)) {
                         el.setPosition(JXG.COORDS_BY_USER, dir);
-                        this.updateInfobox(el);
                     } else {
                         this.displayInfobox(false);
                         el.setPositionDirectly(
@@ -4364,6 +4368,9 @@ JXG.extend(
 
                     this.triggerEventHandlers(['keymove', 'move'], [evt, this.mode]);
                     el.triggerEventHandlers(['keydrag', 'drag'], [evt]);
+                    if (Type.exists(el.coords)) {
+                        this.updateInfobox(el);
+                    }
                     this.mode = this.BOARD_MODE_NONE;
                 }
             } else {
