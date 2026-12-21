@@ -103,6 +103,28 @@ describe("Test angles", function () {
         expect(A.Y()).toBeCloseTo(0, 12);
     });
 
+    ["angle", "arc", "sector"].forEach(function (type) {
+        it("anchors " + type + " labels relative to the vertex away from the origin", function () {
+            var a = board.create("point", [2, 1]),
+                b = board.create("point", [3, 0]),
+                c = board.create("point", [2, -1]),
+                el = board.create(type, type === "angle" ? [a, b, c] : [b, a, c], {
+                    withLabel: true,
+                    name: "Long label"
+                });
+
+            // The bisector points left, even though the label is to the right of the origin.
+            expect(el.label.getAnchorX()).toBe("right");
+            expect(el.label.getAnchorY()).toBe("middle");
+
+            a.moveTo([-1, 2]);
+            b.moveTo([0, 3]);
+            c.moveTo([1, 2]);
+            expect(el.label.getAnchorX()).toBe("middle");
+            expect(el.label.getAnchorY()).toBe("top");
+        });
+    });
+
     it("Test arc.Value()", function () {
         var A, B, C, arc;
 
