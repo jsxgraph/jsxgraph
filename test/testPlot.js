@@ -54,5 +54,48 @@ describe("Test plotting of curves", function () {
         expect(l).toBeGreaterThan(400);
     });
 
+    it("Drops removed data points before computing curve bounds and visibility", function () {
+        var c = board.create("curve", [[0, 1, 4], [0, 1, -3]]),
+            observer = new MutationObserver(function () {}),
+            path, i;
+
+        c.dataX.pop();
+        c.dataY.pop();
+        board.update();
+        expect(c.bounds()).toEqual([0, 1, 1, 0]);
+        path = c.rendNode.getAttribute("d");
+
+        c.dataX = [];
+        c.dataY = [];
+        board.update();
+        expect(c.isReal).toBeFalse();
+        expect(c.visPropCalc.visible).toBeFalse();
+
+        observer.observe(c.rendNode, {attributeFilter: ["d"]});
+        for (i = 0; i < 5; i++) {
+            board.update();
+        }
+        expect(observer.takeRecords().length).toBe(0);
+        observer.disconnect();
+
+        c.dataX = [2, 3];
+        c.dataY = [1, 0];
+        board.update();
+        expect(c.isReal).toBeTrue();
+        expect(c.visPropCalc.visible).toBeTrue();
+        expect(c.bounds()).toEqual([2, 1, 3, 0]);
+        expect(c.rendNode.getAttribute("d")).toContain("L");
+        expect(c.rendNode.getAttribute("d")).not.toEqual(path);
+    });
+
+    it("Does not restore removed data points when smoothing a curve", function () {
+        var c = board.create("curve", [[0, 1, 2], [0, 1, 0]], {rdpSmoothing: true});
+
+        c.dataX = [0, 1];
+        c.dataY = [0, 1];
+        board.update();
+        expect(c.numberPoints).toBe(2);
+        expect(c.bounds()).toEqual([0, 1, 1, 0]);
+    });
 
 });
