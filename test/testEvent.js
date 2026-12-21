@@ -105,6 +105,35 @@ describe("Test board events", function () {
         expect([p.X(), p.Y()]).toEqual([2, 0]);
     });
 
+    it("Shows coordinates set by a drag handler before pointerup", function () {
+        var p = board.create("point", [3, 3]);
+
+        p.on("drag", function () {
+            p.moveTo([Math.round(p.X()), Math.round(p.Y())]);
+        });
+        pointerId++;
+        board.pointerDownListener(new PointerEvent("pointerdown", {
+            pointerId: pointerId, clientX: 300, clientY: 200
+        }));
+        board.pointerMoveListener(new PointerEvent("pointermove", {
+            pointerId: pointerId, clientX: 406, clientY: 94
+        }));
+        expect([p.X(), p.Y()]).toEqual([4, 4]);
+        expect(board.infobox.plaintext).toBe("(4.00, 4.00)");
+        board.pointerUpListener(new PointerEvent("pointerup", {pointerId: pointerId}));
+    });
+
+    it("Shows coordinates set by a keyboard drag handler", function () {
+        var p = board.create("point", [2, 2]);
+
+        p.on("drag", function () {
+            p.moveTo([p.X(), Math.ceil(p.Y())]);
+        });
+        board.keyDownListener({target: p.rendNode, keyCode: 38, key: "ArrowUp"});
+        expect(p.Y()).toBe(3);
+        expect(board.infobox.plaintext).toBe("(2.00, 3.00)");
+    });
+
     it("Test snapToGrid", function () {
         var p, evt;
 
