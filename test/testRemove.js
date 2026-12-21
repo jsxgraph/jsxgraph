@@ -57,7 +57,59 @@ describe("Test element removal", function () {
     });
 
     afterEach(function () {
+        if (board) {
+            JXG.JSXGraph.freeBoard(board);
+        }
+    });
+
+    function expectEachObjectRemovedOnce() {
+        var parts = board.objectsList.slice();
+
+        parts.forEach(function (part) {
+            spyOn(part, "remove").and.callThrough();
+        });
+
         JXG.JSXGraph.freeBoard(board);
+        board = null;
+
+        parts.forEach(function (part) {
+            expect(part.remove).withContext(part.id).toHaveBeenCalledTimes(1);
+        });
+    }
+
+    it("freeing a board removes a slider and each of its parts once", function () {
+        board.create("slider", [[0, 0], [1, 0], [0, 5, 10]], {withTicks: true});
+
+        expectEachObjectRemovedOnce();
+    });
+
+    it("freeing a board removes a slope triangle and each of its parts once", function () {
+        var line = board.create("line", [[0, 0], [1, 1]]),
+            point = board.create("glider", [0, 0, line]);
+
+        board.create("slopetriangle", [line, point]);
+        expectEachObjectRemovedOnce();
+    });
+
+    it("removing a slider while updates are suspended still removes its parts", function () {
+        var count = board.objectsList.length,
+            slider = board.create("slider", [[0, 0], [1, 0], [0, 5, 10]], {withTicks: true}),
+            parts = board.objectsList.slice(count),
+            x = 2,
+            late = board.create("point", [function () { return x; }, 2]);
+
+        board.suspendUpdate();
+        board.removeObject(slider);
+        x = 3;
+        board.unsuspendUpdate();
+
+        parts.forEach(function (part) {
+            expect(board.objects[part.id]).toBeUndefined();
+            expect(board.objectsList).not.toContain(part);
+        });
+        expect(board.objectsList).toContain(late);
+        expect(late.X()).toBe(3);
+        expect(consistent(board)).toBeTrue();
     });
 
     it("removing an element twice keeps other elements", function () {
