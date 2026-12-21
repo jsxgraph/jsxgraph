@@ -144,6 +144,9 @@ JXG.createTicks3D = function (board, parents, attributes) {
 
     if (el.evalVisProp('drawlabels')) {
         el.labels = el.drawLabels(attr.label);
+        if (Type.exists(el.labels)) {
+            el.inherits.push(el.labels);
+        }
     }
 
     /**
