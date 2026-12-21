@@ -4936,8 +4936,8 @@ JXG.Options = {
         fillOpacity: 0.6,
 
         /**
-         * Display lines (edges) of chart elements displayed by polygons.
-         * Unused?
+         * Display the bar polygons' edges. Set their style with the `borders`
+         * attribute, which accepts the same options as {@link Polygon#borders}.
          * @name Chart#withLines
          * @attribute
          * @type Boolean

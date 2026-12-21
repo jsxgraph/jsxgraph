@@ -1412,6 +1412,7 @@ declare namespace JXG {
      *
      */
     export interface ChartAttributes extends GeometryElementAttributes {
+        borders?: LineAttributes;
         center?: PointSpecification;
         chartStyle: "bar" | "pie" | "line";
         colorArray?: string[];
