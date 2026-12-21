@@ -29,7 +29,7 @@
     and <https://opensource.org/licenses/MIT/>.
  */
 
-describe("Test parallel sphere silhouette", function () {
+describe("Test sphere projections", function () {
     var board;
 
     document.getElementsByTagName("body")[0].innerHTML =
@@ -89,6 +89,29 @@ describe("Test parallel sphere silhouette", function () {
         }
         return ellipseRadius(sphere) / max;
     }
+
+    it("tracks projection changes without replacing the ellipse or its helper points", function () {
+        var view = board.create("view3d", [
+                [-4, -4], [8, 8], [[-3, 3], [-3, 3], [-3, 3]]
+            ], { projection: "parallel" }),
+            sphere = view.create("sphere3d", [[1, 0, 0], 1]),
+            ellipse = sphere.element2D,
+            points = sphere.aux2D.slice(),
+            count = board.objectsList.length;
+
+        ["central", "parallel"].forEach(function (projection) {
+            view.setAttribute({ projection: projection });
+            board.update();
+
+            expect(view.projectionType).toBe(projection);
+            expect(sphere.projectionType).toBe(projection);
+            expect(sphere.element2D).toBe(ellipse);
+            expect(board.objectsList.length).toBe(count);
+            points.forEach(function (point, i) {
+                expect(sphere.aux2D[i]).toBe(point);
+            });
+        });
+    });
 
     it("matches the point projection at home and after a fitted camera", function () {
         var view = board.create("view3d", [

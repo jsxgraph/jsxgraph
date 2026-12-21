@@ -198,6 +198,7 @@ JXG.extend(
         range_v: [0, Math.PI],
 
         update: function () {
+            this.projectionType = this.view.projectionType;
             return this;
         },
 
@@ -288,10 +289,8 @@ JXG.extend(
             };
         },
 
-        // Replace our 2D representation with a new one that's consistent with
-        // the view's current projection type
         /**
-         *
+         * Compute the ellipse vertex for the current projection.
          * @returns {Array} 2D coordinates of the projected 3rd point that is on the ellipse.
          */
         innerVertexFn: function () {
