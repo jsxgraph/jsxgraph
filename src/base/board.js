@@ -2854,7 +2854,8 @@ JXG.extend(
             }
 
             if (Type.evaluate(this.attr.movetarget) === null &&
-                Type.exists(evt.target) && Type.exists(evt.target.releasePointerCapture)) {
+                Type.exists(evt.target) && Type.exists(evt.target.hasPointerCapture) &&
+                evt.target.hasPointerCapture(evt.pointerId)) {
                 evt.target.releasePointerCapture(evt.pointerId);
             }
 
