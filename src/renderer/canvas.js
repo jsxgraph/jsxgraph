@@ -648,8 +648,8 @@ JXG.extend(
                 d2x, d2y,
                 last,
                 ang1, ang2,
-                ev_fa = a.evFirst,
-                ev_la = a.evLast;
+                ev_fa = a.evFirst && a.showFirst,
+                ev_la = a.evLast && a.showLast;
 
             if (el.evalVisProp('strokecolor') !== "none" && (ev_fa || ev_la)) {
                 if (el.elementClass === Const.OBJECT_CLASS_LINE) {
