@@ -1255,7 +1255,7 @@ JXG.extend(
          * Calculates the score of a label position with a given radius and angle. The score is calculated by the following rules:
          *
          * - the maximum score is 0
-         * - if the label is outside of the bounding box, the score is reduced by 1
+         * - clipping any part of the label costs more than all possible object conflicts
          * - for each conflict, the score is reduced by 1
          * - the score is reduced by the displacement (angle difference between old and new position) of the label
          * - the score is reduced by the angle between the original label position and the new label position
@@ -1267,12 +1267,10 @@ JXG.extend(
         calculateScore: function(radius, angle) {
             var x, y, co, si, angleCurrentOffset, angleDifference,
                 score = 0,
-                cornerPoint = [0,0],
                 w = this.getSize()[0],
                 h = this.getSize()[1],
                 anchorCoords,
-                currentOffset = this.evalVisProp('offset'),
-                boundingBox = this.board.getBoundingBox();
+                currentOffset = this.evalVisProp('offset');
 
             if (this.evalVisProp('islabel') && Type.exists(this.element)) {
                 anchorCoords = this.element.getLabelAnchor().scrCoords;
@@ -1282,36 +1280,20 @@ JXG.extend(
             co = Math.cos(angle);
             si = Math.sin(angle);
 
-            // calculate new position with srccoords, radius and angle
-            x = anchorCoords[1] + radius * co;
-            y = anchorCoords[2] - radius * si;
+            x = anchorCoords[1] + this.relativeCoords.scrCoords[1] + radius * co;
+            y = anchorCoords[2] + this.relativeCoords.scrCoords[2] - radius * si;
+            // Move to the center using the anchors chosen by setAutoPosition.
+            x += (co < 0 ? -w : w) / 2;
+            y += (si < 0 ? h : -h) / 2;
 
-            // if the label was placed on the left side of the element, the anchorx is set to "right"
-            if (co < 0) {
-                cornerPoint[0] = x - w;
-                x -= w / 2;
-            } else {
-                cornerPoint[0] = x + w;
-                x += w / 2;
-            }
-
-            // If the label was placed on the bottom side of the element, so the anchory is set to "top"
-            if (si < 0) {
-                cornerPoint[1] = y + h;
-                y += h / 2;
-            } else {
-                cornerPoint[1] = y - h;
-                y -= h / 2;
-            }
-
-            // If label was not in bounding box, score is reduced by 1
-            if(
-                cornerPoint[0] < 0 ||
-                cornerPoint[0] > (boundingBox[2] - boundingBox[0]) * this.board.unitX ||
-                cornerPoint[1] < 0 ||
-                cornerPoint[1] > (boundingBox[1] - boundingBox[3]) * this.board.unitY
+            // Prefer a fully visible label, even when it overlaps another object.
+            if (
+                x - w / 2 < 0 ||
+                x + w / 2 > this.board.canvasWidth ||
+                y - h / 2 < 0 ||
+                y + h / 2 > this.board.canvasHeight
             ) {
-                score -= 1;
+                score -= this.board.objectsList.length + 1;
             }
 
             // Per conflict, score is reduced by 1

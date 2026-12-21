@@ -60,6 +60,37 @@ describe("Test text handling", function () {
         expect(el.rendNode.innerHTML).toEqual("test");
     });
 
+    it("keeps an automatically positioned line label inside the board", function () {
+        var div = document.createElement("div"),
+            brd, line, canvas, label;
+
+        div.id = "jxgbox_label_auto";
+        div.style.width = "500px";
+        div.style.height = "500px";
+        document.body.appendChild(div);
+        brd = JXG.JSXGraph.initBoard(div.id, {
+            boundingbox: [-5, 5, 5, -5],
+            resize: {enabled: false}
+        });
+        line = brd.create("line", [[0, 2], [1, 1.2]], {
+            withLabel: true,
+            name: "A long label",
+            label: {autoPosition: true, cssStyle: "width:176px; height:14px;"}
+        });
+        jasmine.clock().tick(1);
+
+        canvas = div.getBoundingClientRect();
+        label = line.label.rendNode.getBoundingClientRect();
+        expect(label.width).toBe(176);
+        expect(label.left).toBeGreaterThanOrEqual(canvas.left);
+        expect(label.top).toBeGreaterThanOrEqual(canvas.top);
+        expect(label.right).toBeLessThanOrEqual(canvas.right);
+        expect(label.bottom).toBeLessThanOrEqual(canvas.bottom);
+
+        JXG.JSXGraph.freeBoard(brd);
+        document.body.removeChild(div);
+    });
+
     it("Update text", function () {
         var el = board.create("text", [0, 10, "test"]);
         el.setText("text 2");
