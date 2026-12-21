@@ -63,22 +63,23 @@ JXG.EventEmitter = {
      * @returns Reference to the object.
      */
     trigger: function (event, args) {
-        var i, j, h, evt, len1, len2;
+        var i, j, h, name, evt, len1, len2;
 
         len1 = event.length;
         for (j = 0; j < len1; j++) {
-            evt = this.eventHandlers[event[j]];
-            if (!this.suspended[event[j]]) {
-                this.suspended[event[j]] = true;
-                if (evt) {
+            name = event[j];
+            evt = this.eventHandlers[name];
+            if (evt && !this.suspended[name]) {
+                this.suspended[name] = true;
+                try {
                     len2 = evt.length;
                     for (i = 0; i < len2; i++) {
                         h = evt[i];
                         h.handler.apply(h.context, args);
                     }
+                } finally {
+                    this.suspended[name] = false;
                 }
-
-                this.suspended[event[j]] = false;
             }
         }
 
