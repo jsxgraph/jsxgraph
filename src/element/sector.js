@@ -1592,6 +1592,7 @@ JXG.createAngle = function (board, parents, attributes) {
         el.setAngle = function (val) {
             var t1, t2,
                 phi, phiInv,
+                center = this.center,
                 p = this.anglepoint,
                 q = this.radiuspoint;
 
@@ -1613,9 +1614,10 @@ JXG.createAngle = function (board, parents, attributes) {
                     };
                 }
 
-                t1 = this.board.create("transform", [phi, this.center], {
+                t1 = this.board.create("transform", [phi, center], {
                     type: "rotate"
                 });
+                t1._fixedAngleCenter = center;
                 p.addTransform(q, t1);
                 // Immediately apply the transformation.
                 // This prevents that jumping elements can be watched.
@@ -1625,12 +1627,46 @@ JXG.createAngle = function (board, parents, attributes) {
                 phiInv = function () {
                     return Math.PI * 2 - phi();
                 };
-                t2 = this.board.create("transform", [phiInv, this.center], {
+                t2 = this.board.create("transform", [phiInv, center], {
                     type: "rotate"
                 });
                 p.coords.on("update", function () {
+                    var transforms = center.transformations,
+                        singleRotation = p.transformations.length === 1 &&
+                            p.transformations[0] === t1 && p.baseElement === q,
+                        forward = Mat.matVecMult(t1.matrix, q.coords.usrCoords),
+                        base, a, b, x, y, d, dx, dy;
+
+                    // A forward update already put p in the right place. Inverting it
+                    // again would feed round-off back into the defining points.
+                    if (singleRotation && p.X() === forward[1] && p.Y() === forward[2]) {
+                        return;
+                    }
+
+                    // For consecutive angles (base, q, center) and (q, center, p),
+                    // moving q also moves the center. Invert both rotations together:
+                    // p - base = (I - R(a) + R(a + b)) (q - base).
+                    if (singleRotation && transforms.length === 1 && transforms[0]._fixedAngleCenter === q) {
+                        base = center.baseElement;
+                        a = transforms[0].evalParam(0);
+                        b = phi();
+                        x = 1 - Math.cos(a) + Math.cos(a + b);
+                        y = Math.sin(a + b) - Math.sin(a);
+                        d = x * x + y * y;
+                        if (d <= Mat.eps * Mat.eps) {
+                            // The endpoint coincides with the base for every q.
+                            return;
+                        }
+                        dx = p.X() - base.X();
+                        dy = p.Y() - base.Y();
+                        q.setPositionDirectly(Const.COORDS_BY_USER, [
+                            base.X() + (x * dx + y * dy) / d,
+                            base.Y() + (x * dy - y * dx) / d
+                        ]);
+                        center.updateTransform();
+                        return;
+                    }
                     t2.update();
-                    // q.moveTo(Mat.matVecMult(t2.matrix, p.coords.usrCoords));
                     q.setPositionDirectly(Const.COORDS_BY_USER, Mat.matVecMult(t2.matrix, p.coords.usrCoords));
                 });
 
