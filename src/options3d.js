@@ -2228,8 +2228,10 @@ JXG.extend(Options, {
         fov: 1 / 5 * 2 * Math.PI,
 
         /**
-         * Fixed values for the view, which can be changed using keyboard keys `picture-up` and `picture-down`.
-         * Array of the form: `[[el0, az0, r0], [el1, az1, r1, ...[eln, azn, rn]]`
+         * Preset views in the form `[[az0, el0, r0], [az1, el1, r1], ...]`.
+         * The radius is optional. Use PageUp and PageDown to cycle through the presets.
+         * Set `values: []` to disable these shortcuts without affecting angle navigation.
+         * All View3D keyboard shortcuts require keyboard control on the board.
          *
          * @name View3D#values
          * @attribute

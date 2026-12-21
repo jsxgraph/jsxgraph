@@ -4336,6 +4336,9 @@ JXG.extend(
                     el.triggerEventHandlers(['keydrag', 'drag'], [evt]);
                     this.mode = this.BOARD_MODE_NONE;
                 }
+            } else {
+                // An unassigned modifier may belong to a View3D shortcut or the browser.
+                done = false;
             }
 
             this.update();

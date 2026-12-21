@@ -3706,6 +3706,8 @@ declare namespace JXG {
 
     export interface View3DAttributes extends GeometryElementAttributes {
         axesPosition?: "center";
+        /** Presets for PageUp and PageDown. An empty list disables these shortcuts. */
+        values?: [number, number, number?][];
 
         xAxis?: Line3DAttributes;
         xPlaneFront?: Plane3DAttributes;
