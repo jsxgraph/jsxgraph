@@ -1847,13 +1847,7 @@ JXG.extend(
      * @returns {Object} Reference to the view.
      */
     nextView: function () {
-        var views = this.evalVisProp('values'),
-            n = this.visProp._currentview;
-
-        n = (n + 1) % views.length;
-        this.setCurrentView(n);
-
-        return this;
+        return this.setCurrentView(this.visProp._currentview + 1);
     },
 
     /**
@@ -1868,13 +1862,7 @@ JXG.extend(
      * @returns {Object} Reference to the view.
      */
     previousView: function () {
-        var views = this.evalVisProp('values'),
-            n = this.visProp._currentview;
-
-        n = (n + views.length - 1) % views.length;
-        this.setCurrentView(n);
-
-        return this;
+        return this.setCurrentView(this.visProp._currentview - 1);
     },
 
     /**
@@ -1892,6 +1880,9 @@ JXG.extend(
     setCurrentView: function (n) {
         var views = this.evalVisProp('values');
 
+        if (views.length === 0) {
+            return this;
+        }
         if (n < 0 || n >= views.length) {
             n = ((n % views.length) + views.length) % views.length;
         }
@@ -1982,8 +1973,10 @@ JXG.extend(
             az = this.az_slide.Value(),
             el = this.el_slide.Value();
 
-        delta = evt.screenX - this._lastPos.x;
-        this._lastPos.x = evt.screenX;
+        if (evt.key == null) {
+            delta = evt.screenX - this._lastPos.x;
+            this._lastPos.x = evt.screenX;
+        }
 
         // Doesn't allow navigation if another moving event is triggered
         if (this.board.mode === this.board.BOARD_MODE_DRAG || !this.board._change3DView) {
@@ -2037,8 +2030,10 @@ JXG.extend(
             az = this.az_slide.Value(),
             el = this.el_slide.Value();
 
-        delta = evt.screenY - this._lastPos.y;
-        this._lastPos.y = evt.screenY;
+        if (evt.key == null) {
+            delta = evt.screenY - this._lastPos.y;
+            this._lastPos.y = evt.screenY;
+        }
 
         // Doesn't allow navigation if another moving event is triggered
         if (this.board.mode === this.board.BOARD_MODE_DRAG || !this.board._change3DView) {
@@ -3068,62 +3063,64 @@ JXG.createView3D = function (board, parents, attributes) {
     view.BOARD_MODE_NONE = 0x0000;
 
     // Add events for the keyboard navigation
-    Env.addEvent(board.containerObj, 'keydown', function (event) {
-        var neededKey,
-            catchEvt = false;
+    view.keyDownHandler = function (event) {
+        var axis, neededKey, changingView,
+            key = event.key;
 
-        // this.board._change3DView = true;
-        if (view.evalVisProp('el.keyboard.enabled') &&
-            (event.key === 'ArrowUp' || event.key === 'ArrowDown')
-        ) {
-            neededKey = view.evalVisProp('el.keyboard.key');
-            if (neededKey === 'none' ||
-                (neededKey.indexOf('shift') > -1 && event.shiftKey) ||
-                (neededKey.indexOf('ctrl') > -1 && event.ctrlKey)) {
-                view._elEventHandler(event);
-                catchEvt = true;
+        if (!board.hasKeyboardHandlers || !board.attr.keyboard.enabled ||
+            board.mode === board.BOARD_MODE_DRAG || board._isKeyboardInput(event)) {
+            return;
+        }
+
+        if (key === 'PageUp' || key === 'PageDown') {
+            if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
+                view.evalVisProp('values').length === 0) {
+                return;
             }
-
-        }
-
-        if (view.evalVisProp('az.keyboard.enabled') &&
-            (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
-        ) {
-            neededKey = view.evalVisProp('az.keyboard.key');
-            if (neededKey === 'none' ||
-                (neededKey.indexOf('shift') > -1 && event.shiftKey) ||
-                (neededKey.indexOf('ctrl') > -1 && event.ctrlKey)
-            ) {
-                view._azEventHandler(event);
-                catchEvt = true;
+            if (key === 'PageUp') {
+                view.nextView();
+            } else {
+                view.previousView();
             }
-        }
-
-        if (view.evalVisProp('bank.keyboard.enabled') && (event.key === ',' || event.key === '<' || event.key === '.' || event.key === '>')) {
-            neededKey = view.evalVisProp('bank.keyboard.key');
-            if (neededKey === 'none' || (neededKey.indexOf('shift') > -1 && event.shiftKey) || (neededKey.indexOf('ctrl') > -1 && event.ctrlKey)) {
-                view._bankEventHandler(event);
-                catchEvt = true;
-            }
-        }
-
-        if (event.key === 'PageUp') {
-            view.nextView();
-            catchEvt = true;
-        } else if (event.key === 'PageDown') {
-            view.previousView();
-            catchEvt = true;
-        }
-
-        if (catchEvt) {
-            // We stop event handling only in the case if the keypress could be
-            // used for the 3D view. If this is not done, input fields et al
-            // can not be used any more.
             event.preventDefault();
+            return;
         }
-        this.board._change3DView = false;
 
-    }, view);
+        if (key === 'ArrowUp' || key === 'ArrowDown') {
+            axis = 'el';
+        } else if (key === 'ArrowLeft' || key === 'ArrowRight') {
+            axis = 'az';
+        } else if (key === ',' || key === '<' || key === '.' || key === '>') {
+            axis = 'bank';
+        } else {
+            return;
+        }
+
+        if (!view.evalVisProp(axis + '.keyboard.enabled')) {
+            return;
+        }
+        neededKey = view.evalVisProp(axis + '.keyboard.key');
+        if (neededKey === 'none' ||
+            (neededKey.indexOf('shift') > -1 && event.shiftKey) ||
+            (neededKey.indexOf('ctrl') > -1 && event.ctrlKey)) {
+            // The angle handlers share the pointer navigation update path.
+            // A keypress must not end a drag already in progress.
+            changingView = board._change3DView;
+            board._change3DView = true;
+            try {
+                view['_' + axis + 'EventHandler'](event);
+                event.preventDefault();
+            } finally {
+                board._change3DView = changingView;
+            }
+        }
+    };
+    Env.addEvent(board.containerObj, 'keydown', view.keyDownHandler, view);
+
+    view.remove = function () {
+        Env.removeEvent(board.containerObj, 'keydown', this.keyDownHandler, this);
+        return JXG.View3D.prototype.remove.call(this);
+    };
 
     // Add events for the pointer navigation
     Env.addEvent(board.containerObj, 'pointerdown', view.pointerDownHandler, view);
