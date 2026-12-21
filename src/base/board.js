@@ -6537,7 +6537,7 @@ JXG.extend(
                 offX = 0,
                 offY = 0,
                 zoom_ratio = 1,
-                ratio, dx, dy, prev_w, prev_h,
+                ratio, dx, dy, prev_w, prev_h, unit,
                 dim = Env.getDimensions(this.containerObj, this.document);
 
             if (!Type.isArray(bbox)) {
@@ -6588,7 +6588,14 @@ JXG.extend(
                 dy = bbox[1] - bbox[3];
                 prev_w = ux * dx;
                 prev_h = uy * dy;
-                if (w >= h) {
+                if (setZoom === 'reset' && !this.attr.unitx && !this.attr.unity &&
+                        this.attr.zoomx === 1 && this.attr.zoomy === 1) {
+                    // Fit both intervals as in initBoard. Explicit units and
+                    // initial zoom factors retain their own scale below.
+                    unit = Math.min(Math.abs(w / dx), Math.abs(h / dy));
+                    this.unitX = Mat.sign(dx) * unit;
+                    this.unitY = Mat.sign(dy) * unit;
+                } else if (w >= h) {
                     if (prev_w >= prev_h) {
                         this.unitY = h / dy;
                         this.unitX = this.unitY * ratio;

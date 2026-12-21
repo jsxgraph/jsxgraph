@@ -334,6 +334,73 @@ describe("Test board resize handling", function () {
             expectWholeBox(board, 273, 150);
         });
 
+        it("zoom100 keeps unequal initial zoom factors", function () {
+            var div = createContainer(350, 150, false),
+                board = createBoard(div, attrs({
+                    boundingbox: [-7, 3, 7, -3], keepAspectRatio: true, zoomX: 2, zoomY: 1
+                }));
+
+            board.zoomIn();
+            board.zoom100();
+            expect(board.unitX).toBeCloseTo(50, 6);
+            expect(board.unitY).toBeCloseTo(25, 6);
+            expect(board.zoomX).toBe(2);
+            expect(board.zoomY).toBe(1);
+        });
+
+        it("zoom100 keeps explicitly configured unequal units", function () {
+            var div = createContainer(300, 150, false),
+                board = createBoard(div, attrs({
+                    keepAspectRatio: true, unitX: 30, unitY: 15, originX: 150, originY: 75
+                }));
+
+            board.zoomIn();
+            board.zoom100();
+            expect(board.unitX).toBeCloseTo(30, 6);
+            expect(board.unitY).toBeCloseTo(15, 6);
+        });
+
+        it("zoom100 restores the full box on a narrowed board", function () {
+            var div = createContainer(600, 150, false),
+                board = createBoard(div, attrs({ boundingbox: [0, 6, 14, 0], keepAspectRatio: true }));
+
+            board.updateContainerDims(600, 150);
+            div.parentNode.style.width = "273px";
+            board.updateContainerDims(273, 150);
+            expectWholeBox(board, 273, 150);
+            board.zoomIn();
+            board.zoom100();
+            expectWholeBox(board, 273, 150);
+            expect(board.zoomX).toBe(1);
+            expect(board.zoomY).toBe(1);
+        });
+
+        it("zoom100 restores a tall bounding box on a portrait board", function () {
+            var div = createContainer(200, 300, false),
+                board = createBoard(div, attrs({ boundingbox: [0, 14, 6, 0], keepAspectRatio: true })),
+                start = board.getBoundingBox();
+
+            board.zoomIn();
+            board.zoom100();
+            board.getBoundingBox().forEach(function (value, i) {
+                expect(value).toBeCloseTo(start[i], 6);
+            });
+        });
+
+        it("resets a box with reversed axes without changing its orientation", function () {
+            var div = createContainer(300, 200, false),
+                board = createBoard(div, attrs({ boundingbox: [0, 6, 14, 0], keepAspectRatio: true })),
+                bb;
+
+            board.setBoundingBox([14, 0, 0, 6], true);
+            bb = board.getBoundingBox();
+            expect(board.unitX).toBeCloseTo(-300 / 14, 6);
+            expect(board.unitY).toBeCloseTo(-300 / 14, 6);
+            expect(bb[0]).toBeCloseTo(14, 6);
+            expect(bb[2]).toBeCloseTo(0, 6);
+            expect(bb[1] + bb[3]).toBeCloseTo(6, 6);
+        });
+
         it("visible board keeps the whole bounding box if it gets narrower", async function () {
             var div = createContainer(600, 150, false),
                 board = createBoard(
