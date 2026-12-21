@@ -2230,21 +2230,21 @@ JXG.extend(
                 intersect1 = s[1]; // left
                 intersect2 = s[3]; // right
                 // left intersection out of board (above)
-            } else if (s[1][2] < 0) {
+            } else if (s[1][2] < -margin) {
                 intersect1 = s[0]; // top
 
                 // right intersection out of board (below)
-                if (s[3][2] > board.canvasHeight) {
+                if (s[3][2] > board.canvasHeight + margin) {
                     intersect2 = s[2]; // bottom
                 } else {
                     intersect2 = s[3]; // right
                 }
                 // left intersection out of board (below)
-            } else if (s[1][2] > board.canvasHeight) {
+            } else if (s[1][2] > board.canvasHeight + margin) {
                 intersect1 = s[2]; // bottom
 
                 // right intersection out of board (above)
-                if (s[3][2] < 0) {
+                if (s[3][2] < -margin) {
                     intersect2 = s[0]; // top
                 } else {
                     intersect2 = s[3]; // right
@@ -2253,10 +2253,10 @@ JXG.extend(
                 intersect1 = s[1]; // left
 
                 // right intersection out of board (above)
-                if (s[3][2] < 0) {
+                if (s[3][2] < -margin) {
                     intersect2 = s[0]; // top
                     // right intersection out of board (below)
-                } else if (s[3][2] > board.canvasHeight) {
+                } else if (s[3][2] > board.canvasHeight + margin) {
                     intersect2 = s[2]; // bottom
                 } else {
                     intersect2 = s[3]; // right

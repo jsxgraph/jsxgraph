@@ -62,6 +62,52 @@ describe("Test ticks", function () {
         expect(board.defaultAxes.x.ticks[0].labels[1].plaintext).toEqual("1");
     });
 
+    it("respects the inset margin at both ends of a diagonal axis and its ticks", function () {
+        var axis = board.create("axis", [[0, 0], [1, -1.125]], {
+                margin: -50,
+                lastArrow: false,
+                ticks: {majorHeight: 10, minorHeight: 4, drawLabels: false}
+            }),
+            centers = axis.defaultTicks.ticks.map(function (tick) {
+                return tick[1][1];
+            });
+
+        // At x = 50 and 450 the axis is outside the inset rectangle.
+        expect(axis.rendNode.y1.baseVal.value).toBeCloseTo(50);
+        expect(axis.rendNode.y2.baseVal.value).toBeCloseTo(450);
+        expect(centers.length).toBeGreaterThan(1);
+        expect(Math.min.apply(null, centers)).toBeGreaterThanOrEqual(50);
+        expect(Math.max.apply(null, centers)).toBeLessThanOrEqual(450);
+        board.removeObject(axis);
+    });
+
+    it("ends a Canvas axis at the same inset as its ticks", function () {
+        var div = document.createElement("div"),
+            brd, context, scale;
+
+        function alpha(x) {
+            return context.getImageData(x * scale, 100 * scale, 1, 1).data[3];
+        }
+
+        div.style.cssText = "position:relative;width:200px;height:200px";
+        document.body.appendChild(div);
+        brd = JXG.JSXGraph.initBoard(div, {
+            renderer: "canvas",
+            boundingbox: [-10, 10, 10, -10],
+            resize: {enabled: false}
+        });
+        context = brd.renderer.context;
+        scale = context.canvas.width / brd.canvasWidth;
+        brd.create("axis", [[0, 0], [1, 0]], {margin: -50, strokeWidth: 2});
+
+        expect(alpha(25)).toBe(0);
+        expect(alpha(55)).toBeGreaterThan(0);
+        expect(alpha(145)).toBeGreaterThan(0);
+        expect(alpha(175)).toBe(0);
+        JXG.JSXGraph.freeBoard(brd);
+        div.remove();
+    });
+
     it("Test minTicksDistance when the minimal distance is a power of ten", function () {
         var brd, ticks, delta, div;
 
