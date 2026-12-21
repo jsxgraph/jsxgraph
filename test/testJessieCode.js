@@ -58,6 +58,16 @@ describe("Test JessieCode", function () {
     it("Jessiecode function graph", function() {
         var f = board.create('functiongraph', ['x^2']);
         expect(f.Y(2)).toEqual(4);
+        expect(f.evalVisProp('curvetype')).toBe('functiongraph');
+    });
+
+    it("projects gliders using the parameter of a JessieCode curve", function () {
+        var curve = board.create("curve", ["cos(x)", "sin(x)", 0, 2 * Math.PI]),
+            glider = board.create("glider", [-1, 0, curve]);
+
+        expect(glider.position).toBeCloseTo(Math.PI, 5);
+        expect(glider.X()).toBeCloseTo(-1, 5);
+        expect(glider.Y()).toBeCloseTo(0, 5);
     });
 
     it("Jessiecode trunc", function() {
