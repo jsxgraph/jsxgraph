@@ -209,7 +209,7 @@ JXG.extend(
                 s = 0;
 
             if (Type.isFunction(this.F)) {
-                this.coords = Type.evaluate(this.F);
+                this.coords = Type.evaluate(this.F).slice();
                 if (this.coords.length === 3) {
                     this.coords.unshift(1);
                 }
@@ -242,7 +242,7 @@ JXG.extend(
 
 
             if (Type.isFunction(this.F)) {
-                this.coords = Type.evaluate(this.F);
+                this.coords = Type.evaluate(this.F).slice();
                 if (this.coords.length === 3) {
                     this.coords.unshift(1);
                 }
