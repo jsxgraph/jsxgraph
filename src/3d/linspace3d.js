@@ -948,7 +948,7 @@ JXG.extend(
          * @function
          * @param {Number} u
          * @param {Number} v
-         * @returns Array of length 3.
+         * @returns {Array} Homogeneous coordinates of the point on the plane.
          */
         F: function (u, v) {
             var i, v1, v2, l1, l2;
@@ -964,9 +964,9 @@ JXG.extend(
 
             return [
                 1,
-                this.point.X() + u * v1[0] + v * v2[0],
-                this.point.Y() + u * v1[1] + v * v2[1],
-                this.point.Z() + u * v1[2] + v * v2[2]
+                this.point.X() + u * v1[1] + v * v2[1],
+                this.point.Y() + u * v1[2] + v * v2[2],
+                this.point.Z() + u * v1[3] + v * v2[3]
             ];
         },
 
