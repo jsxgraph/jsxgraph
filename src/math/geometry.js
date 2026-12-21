@@ -4252,8 +4252,11 @@ JXG.extend(
                 function() {
                     return Mat.axpy(-dis(), el1.normal, el2.center.coords);
                 },
-                // Normal
-                el1.normal,
+                // Plane3D replaces its normal on each update. Circle3D
+                // normalizes its input in place, so give it a fresh copy.
+                function () {
+                    return el1.normal.slice();
+                },
                 // Radius
                 function () {
                     // Radius (returns NaN if spheres don't touch)
