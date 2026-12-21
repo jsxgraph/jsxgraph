@@ -54,6 +54,27 @@ describe("Test 3D points", function () {
             }
         });
 
+    it("keeps shared coordinate arrays unchanged on creation and update", function () {
+        var xyz = [1, 2, 3],
+            p = view.create('point3d', [function () { return xyz; }]);
+
+        expect(xyz).toEqual([1, 2, 3]);
+        expect(p.coords).toEqual([1, 1, 2, 3]);
+
+        xyz = [2, 3, 4];
+        board.update();
+        expect(xyz).toEqual([2, 3, 4]);
+        expect(p.coords).toEqual([1, 2, 3, 4]);
+    });
+
+    it("keeps homogeneous callback coordinates separate from the point", function () {
+        var wxyz = [1, 2, 3, 4],
+            p = view.create('point3d', [function () { return wxyz; }]);
+
+        expect(p.coords).toEqual(wxyz);
+        expect(p.coords).not.toBe(wxyz);
+    });
+
     it("setPosition with homogeneous coordinates", function () {
         var p = view.create('point3d', [1, 2, 3]);
 
