@@ -970,7 +970,7 @@ JXG.extend(
                 c2_org,
                 c1 = new Coords(Const.COORDS_BY_USER, el.point1.coords.usrCoords, el.board),
                 c2 = new Coords(Const.COORDS_BY_USER, el.point2.coords.usrCoords, el.board),
-                margin = null,
+                margin,
                 hl,
                 w,
                 arrowData;
@@ -983,9 +983,7 @@ JXG.extend(
             w = el.evalVisProp(hl + 'strokewidth');
             arrowData = this.getArrowHeadData(el, w, hl);
 
-            if (arrowData.evFirst || arrowData.evLast) {
-                margin = -4;
-            }
+            margin = el.evalVisProp('margin');
             Geometry.calcStraight(el, c1, c2, margin);
             this.handleTouchpoints(el, c1, c2, arrowData);
 
