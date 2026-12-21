@@ -758,6 +758,51 @@ describe("Test JXG.Math.Clip", function () {
     // DIFFERENCE
     // ---------------
 
+    it("Omits shared arcs when subtracting either circle from their union", function () {
+        var a = board.create("circle", [[-1, 0], 2]),
+            b = board.create("circle", [[0, Math.sqrt(3)], 2]),
+            union = board.create("curveunion", [a, b]),
+            onlyB = board.create("curvedifference", [union, a]),
+            onlyA = board.create("curvedifference", [union, b]);
+
+        function check(difference, first, second) {
+            var direct = JXG.Math.Clip.difference(first, second, board),
+                bounds = difference.bounds();
+
+            expect(difference.dataX.every(Number.isFinite)).toBeTrue();
+            expect(bounds[0]).toBeCloseTo(Math.min.apply(null, direct[0]), 6);
+            expect(bounds[1]).toBeCloseTo(Math.max.apply(null, direct[1]), 6);
+            expect(bounds[2]).toBeCloseTo(Math.max.apply(null, direct[0]), 6);
+            expect(bounds[3]).toBeCloseTo(Math.min.apply(null, direct[1]), 6);
+        }
+
+        check(onlyB, b, a);
+        check(onlyA, a, b);
+        b.center.setPosition(JXG.COORDS_BY_USER, [1, 0]);
+        board.update();
+        check(onlyB, b, a);
+        check(onlyA, a, b);
+        board.removeObject([onlyA, onlyB, union, a, b]);
+    });
+
+    it("Traces a notch only when the shape sharing an edge is inside", function () {
+        var outer = [[0, 0], [4, 0], [4, 4], [0, 4]],
+            inner = board.create("curve", [[-1, 0, 1, -1], [0, 2, 0, 0]]),
+            adjacent = [[1, 0], [3, 0], [2, -2]],
+            shift = board.create("transform", [2, 0], {type: "translate"}),
+            result;
+
+        inner.addTransform(shift);
+        board.update();
+        result = JXG.Math.Clip.difference(outer, inner, board);
+        expect(result[0].every(Number.isFinite)).toBeTrue();
+        expect(result[1]).toContain(2);
+        expect(JXG.Math.Clip.difference(inner, outer, board)).toEqual([[], []]);
+        expect(JXG.Math.Clip.difference(outer, adjacent, board)).toEqual([
+            [0, 4, 4, 0, 0], [0, 0, 4, 4, 0]
+        ]);
+    });
+
     it("difference 1", function () {
         var clip_type = "difference",
             correct = [
