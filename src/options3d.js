@@ -109,7 +109,7 @@ JXG.extend(Options, {
          */
         xAxisBorder: {
             name: 'x',
-            visible: 'ìnherit',
+            visible: 'inherit',
             withLabel: false,
             label: {
                 position: '50% left',
@@ -119,8 +119,9 @@ JXG.extend(Options, {
             strokeWidth: 1,
             lastArrow: false,
             ticks3d: {
-                visible: 'ìnherit',
+                visible: 'inherit',
                 label: {
+                    visible: 'inherit',
                     anchorX: 'middle',
                     anchorY: 'middle'
                 }
@@ -154,7 +155,7 @@ JXG.extend(Options, {
          */
         yAxisBorder: {
             name: 'y',
-            visible: 'ìnherit',
+            visible: 'inherit',
             withLabel: false,
             label: {
                 position: '50% right',
@@ -164,8 +165,9 @@ JXG.extend(Options, {
             strokeWidth: 1,
             lastArrow: false,
             ticks3d: {
-                visible: 'ìnherit',
+                visible: 'inherit',
                 label: {
+                    visible: 'inherit',
                     anchorX: 'middle'
                 }
             }
@@ -199,7 +201,7 @@ JXG.extend(Options, {
          */
         zAxisBorder: {
             name: 'z',
-            visible: 'ìnherit',
+            visible: 'inherit',
             withLabel: false,
             label: {
                 position: '50% right',
@@ -209,8 +211,9 @@ JXG.extend(Options, {
             strokeWidth: 1,
             lastArrow: false,
             ticks3d: {
-                visible: 'ìnherit',
+                visible: 'inherit',
                 label: {
+                    visible: 'inherit',
                     anchorX: 'middle',
                     anchorY: 'middle'
                 }
