@@ -435,6 +435,7 @@ JXG.createEllipse = function (board, parents, attributes) {
 JXG.createHyperbola = function (board, parents, attributes) {
     var polarForm,
         curve,
+        limit = 1.0001 * Math.PI,
         M,
         C,
         majorAxis,
@@ -509,12 +510,12 @@ JXG.createHyperbola = function (board, parents, attributes) {
 
     // to
     if (!Type.exists(parents[4])) {
-        parents[4] = 1.0001 * Math.PI;
+        parents[4] = limit;
     }
 
     // from
     if (!Type.exists(parents[3])) {
-        parents[3] = -1.0001 * Math.PI;
+        parents[3] = -limit;
     }
 
     M = board.create(
@@ -550,6 +551,40 @@ JXG.createHyperbola = function (board, parents, attributes) {
     );
 
     curve.majorAxis = majorAxis;
+
+    // A full turn starts and ends on the same branch. Join the two parts
+    // for drawing, keeping the parameter order for gliders and intersections.
+    curve._getPathPoints = function (close) {
+        var i, first = -1, left, right,
+            len = Math.min(this.numberPoints, this.points.length),
+            start = this.minX(),
+            end = this.maxX();
+
+        if (!close && this.evalVisProp('fillcolor') === 'none' &&
+            this.evalVisProp('highlightfillcolor') === 'none') {
+            return this.points;
+        }
+        if ((start !== -limit || end !== limit) && Math.abs(end - start - 2 * Math.PI) > Mat.eps) {
+            return this.points;
+        }
+        for (i = 0; i < len; i++) {
+            if (isNaN(this.points[i].usrCoords[1])) {
+                if (first < 0) {
+                    first = i;
+                } else if (i > first + 1 && first > 0 && i < len - 1) {
+                    left = this.points.slice(first + 1, i);
+                    right = this.points.slice(i + 1, len).concat(this.points.slice(0, first));
+                    // Fill closes each subpath implicitly. Do the same for hit testing.
+                    if (close) {
+                        left.push(left[0]);
+                        right.push(right[0]);
+                    }
+                    return left.concat(this.points[first], right);
+                }
+            }
+        }
+        return this.points;
+    };
 
     // Hyperbola is defined by (a*sec(t),b*tan(t)) and sec(t) = 1/cos(t)
     /** @ignore */

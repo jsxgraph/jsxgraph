@@ -1145,6 +1145,7 @@ JXG.extend(
         // Already documented in JXG.AbstractRenderer
         updatePathStringPrim: function (el) {
             var i,
+                points = el._getPathPoints ? el._getPathPoints() : el.points,
                 scr, scx, scy,
                 len,
                 symbm = ' M ',
@@ -1164,14 +1165,14 @@ JXG.extend(
                 return '';
             }
 
-            len = Math.min(el.points.length, el.numberPoints);
+            len = Math.min(points.length, el.numberPoints);
 
             if (el.bezierDegree === 1) {
                 for (i = 0; i < len; i++) {
-                    if (el.points[i] === undefined) {
+                    if (points[i] === undefined) {
                         continue;
                     }
-                    scr = el.points[i].scrCoords;
+                    scr = points[i].scrCoords;
                     if (isNaN(scr[1]) || isNaN(scr[2])) {
                         // PenUp
                         nextSymb = symbm;
@@ -1199,14 +1200,14 @@ JXG.extend(
                         if (Math.abs(scx) > M || Math.abs(scy) > M) {
                             // Search for point inside of virtual canvas
                             if (i > 0) {
-                                scr2 = el.points[i - 1].scrCoords;
+                                scr2 = points[i - 1].scrCoords;
                             } else if (i <  len) {
-                                scr2 = el.points[i + 1].scrCoords;
+                                scr2 = points[i + 1].scrCoords;
                             } else {
                                 continue;
                             }
                             if (i < len - 1 && (isNaN(scr2[1]) || isNaN(scr2[2]))) {
-                                scr2 = el.points[i + 1].scrCoords;
+                                scr2 = points[i + 1].scrCoords;
                             }
                             if ((isNaN(scr2[1]) || isNaN(scr2[2]))) {
                                 continue;
@@ -1230,7 +1231,7 @@ JXG.extend(
                         // Intersections with the clip box.
                         // Todo: choose the right one.
                         // if (i > 0) {
-                        //     scr1 = el.points[i - 1].scrCoords;
+                        //     scr1 = points[i - 1].scrCoords;
                         //     d = sc2 - scr1[2];
                         //     if (d !== 0) {
                         //         lbda = (M - scr1[2]) / d;
@@ -1258,11 +1259,11 @@ JXG.extend(
             } else if (el.bezierDegree === 3) {
                 i = 0;
                 while (i < len) {
-                    if (el.points[i] === undefined) {
+                    if (points[i] === undefined) {
                         i++;
                         continue;
                     }
-                    scr = el.points[i].scrCoords;
+                    scr = points[i].scrCoords;
                     scx = scr[1];
                     scy = scr[2];
                     if (isNaN(scx) || isNaN(scy)) {
@@ -1272,10 +1273,10 @@ JXG.extend(
                         pStr += nextSymb + scx + ' ' + scy;
                         if (nextSymb === symbc) {
                             i += 1;
-                            scr = el.points[i].scrCoords;
+                            scr = points[i].scrCoords;
                             pStr += ' ' + scr[1] + ' ' + scr[2];
                             i += 1;
-                            scr = el.points[i].scrCoords;
+                            scr = points[i].scrCoords;
                             pStr += ' ' + scr[1] + ' ' + scr[2];
                         }
                         nextSymb = symbc;
