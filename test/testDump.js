@@ -42,6 +42,27 @@ describe("Test JXG.Dump", function () {
         showNavigation: false
     });
 
+    it("round trips curves given as coordinate pairs through JessieCode", function () {
+        var container = document.createElement("div"),
+            options = {renderer: "no", resize: {enabled: false}},
+            plot, curve, script;
+
+        container.style.cssText = "width: 200px; height: 200px;";
+        document.body.appendChild(container);
+        plot = JXG.JSXGraph.initBoard(container, options);
+        try {
+            curve = plot.create("curve", [[[1, 4], [2, 5], [3, 6]]]);
+            script = JXG.Dump.toJessie(plot);
+            plot.removeObject(curve);
+            plot.jc.parse(script);
+            expect(plot.objects[curve.id].dataX).toEqual([1, 2, 3]);
+            expect(plot.objects[curve.id].dataY).toEqual([4, 5, 6]);
+        } finally {
+            JXG.JSXGraph.freeBoard(plot);
+            container.remove();
+        }
+    });
+
     it("toJessie", function () {
         var s, p, txt,
         id, re;
