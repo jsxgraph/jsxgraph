@@ -67,8 +67,10 @@ describe("Test 3D curve sampling", function () {
     it("skips sampling with nonfinite bounds or sample counts", function () {
         var end = Infinity, steps = 10,
             curve = view.create("curve3d", [
-                function (u) {
-                    return [u, 0, 0];
+                function () {
+                    // Fail on the first unexpected call, even if an old loop would
+                    // otherwise keep sampling indefinitely for an infinite count.
+                    throw new Error("Invalid input reached the sampler");
                 },
                 function () {
                     return [0, end];
