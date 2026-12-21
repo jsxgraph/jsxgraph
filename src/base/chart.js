@@ -216,7 +216,8 @@ JXG.extend(
          * - width (optional)
          * - dir: 'horizontal' or 'vertical'
          * - colors: array of colors
-         * - labels: array of labels
+         * - withLines: draw the polygon borders, styled by the `borders` attribute
+         * - labels: array of labels that take the place of the corresponding polygon labels
          *
          * @param  {String|JXG.Board} board      The board the chart is drawn on
          * @param  {Array} x          Array of x-coordinates
@@ -228,6 +229,7 @@ JXG.extend(
             var i, text, w,
                 xp0, xp1, xp2, yp,
                 colors,
+                hasLabel,
                 pols = [],
                 p = [],
                 attr,
@@ -266,6 +268,7 @@ JXG.extend(
             attrSub = Type.copyAttributes(attributes, board.options, "chart", 'label');
 
             for (i = 0; i < x.length; i++) {
+                hasLabel = Type.exists(attr.labels) && Type.exists(attr.labels[i]);
                 if (Type.isFunction(x[i])) {
                     xp0 = makeXpFun(i, -0.5);
                     xp1 = makeXpFun(i, 0);
@@ -289,7 +292,7 @@ JXG.extend(
                     p[2] = board.create("point", [yp, xp2], hiddenPoint);
                     p[3] = board.create("point", [0, xp2], hiddenPoint);
 
-                    if (Type.exists(attr.labels) && Type.exists(attr.labels[i])) {
+                    if (hasLabel) {
                         attrSub.anchorX = function (self) {
                             return self.X() >= 0 ? "left" : 'right';
                         };
@@ -303,7 +306,7 @@ JXG.extend(
                     p[2] = board.create("point", [xp2, yp], hiddenPoint);
                     p[3] = board.create("point", [xp2, 0], hiddenPoint);
 
-                    if (Type.exists(attr.labels) && Type.exists(attr.labels[i])) {
+                    if (hasLabel) {
                         attrSub.anchorX = 'middle';
                         attrSub.anchorY = function (self) {
                             return self.Y() >= 0 ? "bottom" : 'top';
@@ -317,8 +320,12 @@ JXG.extend(
                     attr.fillcolor = colors[i % colors.length];
                 }
 
-                pols[i] = board.create("polygon", p, attr);
-                if (Type.exists(attr.labels) && Type.exists(attr.labels[i])) {
+                pols[i] = board.create(
+                    "polygon",
+                    p,
+                    hasLabel ? { ...attr, withlabel: false } : attr
+                );
+                if (hasLabel) {
                     pols[i].text = text;
                     pols[i].addChild(text);
                 }
