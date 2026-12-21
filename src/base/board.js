@@ -4469,8 +4469,8 @@ JXG.extend(
             var w = width,
                 h = height,
                 bb, x, y, p,
+                changed, uninitialized, useUnits,
                 css,
-                // dim,
                 width_adjustment, height_adjustment;
 
             if (width === undefined) {
@@ -4509,78 +4509,44 @@ JXG.extend(
                 return this;
             }
 
-            // If bounding box is not yet initialized, do it now.
-            // This has to be done if the board is invisible at initialization time
-            // and becomes visible now (i.e. resizeObserver acts).
-            bb = this.getBoundingBox();
+            // The first observer delivery can already differ from initBoard.
+            // Compare it at clientWidth/clientHeight precision. Later observer
+            // measurements use the same precision as one another.
+            useUnits = this.attr.unitx || this.attr.unity;
+            if (Type.exists(this._prevDim)) {
+                changed = this._prevDim.w !== w || this._prevDim.h !== h;
+            } else {
+                changed = !useUnits && (this.canvasWidth !== Math.round(w) || this.canvasHeight !== Math.round(h));
+            }
 
+            bb = this.getBoundingBox();
+            uninitialized = isNaN(bb[0]) || (useUnits &&
+                (Math.abs(bb[2] - bb[0]) < Mat.eps || Math.abs(bb[1] - bb[3]) < Mat.eps));
             this.canvasWidth = w;
             this.canvasHeight = h;
 
-            if (isNaN(bb[0]) ||
-                (
-                    (this.attr.unitx !== undefined && this.attr.unity !== undefined) &&
-                    (Math.abs(bb[2] - bb[0]) < Mat.eps || Math.abs(bb[1] - bb[3]) < Mat.eps)
-                )
-            ) {
-                if (this._pendingBoundingBox) {
-                    // There was a setBoundingBox call while the board was invisible.
-                    // This has to be handled now.
-                    p = this._pendingBoundingBox;
-                    this._pendingBoundingBox = null;
-                    // this.canvasWidth = w;
-                    // this.canvasHeight = h;
-                    this.setBoundingBox(p.bbox, p.keepaspectratio, 'keep');
+            if (uninitialized && this._pendingBoundingBox) {
+                // A setBoundingBox call while hidden takes precedence.
+                p = this._pendingBoundingBox;
+                this._pendingBoundingBox = null;
+                this.setBoundingBox(p.bbox, p.keepaspectratio, 'keep');
+            } else if (uninitialized || changed) {
+                if (useUnits) {
+                    // Use the same defaults as initBoard for omitted attributes.
+                    this.unitX = Type.def(this.attr.unitx, 50) * this.zoomX;
+                    this.unitY = Type.def(this.attr.unity, 50) * this.zoomY;
+                    x = 1 * Type.def(this.attr.originx, 150);
+                    y = 1 * Type.def(this.attr.originy, 150);
+                    this.origin = {
+                        usrCoords: [1, 0, 0],
+                        scrCoords: [1, x, y]
+                    };
                 } else {
-                    if (this.attr.unitx !== undefined && this.attr.unity !== undefined) {
-                        // Coordinate system specified by attributes
-                        // unitX, unitY, originX, originY
-                        this.unitX = this.attr.unitx * this.zoomX;
-                        this.unitY = this.attr.unity * this.zoomY;
-                        x = 1 * this.attr.originx;
-                        y = 1 * this.attr.originy;
-                        this.origin = {
-                            usrCoords: [1, 0, 0],
-                            scrCoords: [1, x, y]
-                        };
-                    } else {
-                        // Coordinate system specified by attribute boundingBox
-                        // setBoundingBox() is not enough ???
-                        // this.setBoundingBox(this.attr.boundingbox, this.keepaspectratio, 'keep');
-                        // Instead, we do the same as in JXG.JSXGraphinitBoard():
-                        this.recomputeUnits(w, h, this.attr.boundingbox);
-                    }
-                    this.canvasWidth = w;
-                    this.canvasHeight = h;
-                }
-            } else {
-                if (Type.exists(this._prevDim) && (this._prevDim.w !== w || this._prevDim.w !== h)) {
-
-                    if (this.attr.unitx !== undefined && this.attr.unity !== undefined) {
-                        // Coordinate system specified by attributes
-                        // unitX, unitY, originX, originY
-                        this.unitX = this.attr.unitx * this.zoomX;
-                        this.unitY = this.attr.unity * this.zoomY;
-                        x = 1 * this.attr.originx;
-                        y = 1 * this.attr.originy;
-                        this.origin = {
-                            usrCoords: [1, 0, 0],
-                            scrCoords: [1, x, y]
-                        };
-                    } else {
-                        // this._prevDim does exist, therefore updateContainerDims was called before.
-                        // The dimensions have changed, therefore recompute unitX, ...
-                        // We take the coordinate system specified by attribute boundingBox.
-                        // It is not expected that it is specified by attr.unitX ...
-                        this.recomputeUnits(w, h, this.attr.boundingbox);
-                    }
+                    this.recomputeUnits(w, h, this.attr.boundingbox);
                 }
             }
 
-            // Do nothing if the dimension did not change since being visible
-            // the last time. Note that if the div had display:none in the mean time,
-            // we did not store this._prevDim.
-            if (Type.exists(this._prevDim) && this._prevDim.w === w && this._prevDim.h === h) {
+            if (Type.exists(this._prevDim) && !changed) {
                 return this;
             }
 
