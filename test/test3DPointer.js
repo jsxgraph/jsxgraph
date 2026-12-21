@@ -154,6 +154,37 @@ describe("View3D pointer navigation", function () {
         expect(wheel()).toBeFalse();
     });
 
+    it("detaches document and container listeners when a view is removed mid-drag", function () {
+        var view = createView({});
+
+        pointer("pointerdown");
+        expect(wheel()).toBeTrue();
+        board.removeObject(view);
+        expect(board._change3DView).toBeFalse();
+        expect(wheel()).toBeFalse();
+        pointer("pointermove", { screenX: 120 });
+        pointer("pointerup");
+        pointer("pointerdown");
+        expect(board._change3DView).toBeFalse();
+        expect(wheel()).toBeFalse();
+    });
+
+    it("keeps the other view active when one participant in a drag is removed", function () {
+        var removed = createView({}),
+            other = createView({}),
+            az = other.angles.az;
+
+        spyOn(removed, "_az_elEventHandler").and.callThrough();
+        pointer("pointerdown");
+        board.removeObject(removed);
+        expect(board._change3DView).toBeTrue();
+        pointer("pointermove", { screenX: 120 });
+        expect(removed._az_elEventHandler).not.toHaveBeenCalled();
+        expect(other.angles.az).toBeCloseTo(az + Math.PI / 10, 10);
+        pointer("pointercancel");
+        expect(board._change3DView).toBeFalse();
+    });
+
     it("cancels a trackball drag outside the board and removes its local listener", function () {
         var view = createView({ trackball: { enabled: true, outside: false } }),
             initial = view.matrix3DRot,

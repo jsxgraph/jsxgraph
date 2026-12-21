@@ -1038,6 +1038,13 @@ JXG.extend(
         return this;
     },
 
+    // Documented in GeometryElement.
+    remove: function () {
+        this.pointerUpHandler();
+        Env.removeEvent(this.board.containerObj, 'pointerdown', this.pointerDownHandler, this);
+        return GeometryElement.prototype.remove.call(this);
+    },
+
     removeObject: function (object, saveMethod) {
         var i, el, le, o, fst, face, gone, list;
 
@@ -2175,7 +2182,7 @@ JXG.extend(
 
         // A board can host several views, but only one pointer drives a drag.
         if (board.mode !== board.BOARD_MODE_NONE || this._navigationListeners ||
-            (Type.exists(board._view3DPointerId) && board._view3DPointerId !== pointerId)) {
+            (board._view3DPointer && board._view3DPointer.id !== pointerId)) {
             return;
         }
 
@@ -2289,7 +2296,10 @@ JXG.extend(
         this._lastPos.x = evt.screenX;
         this._lastPos.y = evt.screenY;
         this._navigationListeners = listeners;
-        board._view3DPointerId = pointerId;
+        if (!board._view3DPointer) {
+            board._view3DPointer = { id: pointerId, count: 0 };
+        }
+        board._view3DPointer.count++;
         board._change3DView = true;
         listen(board.document, 'pointerup', this.pointerUpHandler);
         listen(board.document, 'pointercancel', this.pointerUpHandler);
@@ -2316,8 +2326,13 @@ JXG.extend(
         this._hasMoveAz = false;
         this._hasMoveEl = false;
         this._hasMoveTrackball = false;
-        this.board._view3DPointerId = null;
-        this.board._change3DView = false;
+
+        // Removing one view must not end another view's drag.
+        this.board._view3DPointer.count--;
+        if (this.board._view3DPointer.count === 0) {
+            this.board._view3DPointer = null;
+            this.board._change3DView = false;
+        }
     }
 });
 
