@@ -196,6 +196,46 @@ describe("Test board events", function () {
     });
 });
 
+describe("HTML text drags", function () {
+    function dragText(options) {
+        var container = document.createElement("div"),
+            board, text, rect, x;
+
+        container.style.cssText = "position:relative;width:200px;height:200px";
+        document.body.appendChild(container);
+        board = JXG.JSXGraph.initBoard(container, options);
+        text = board.create("text", [0, 0, "Move me"], {display: "html"});
+        rect = container.getBoundingClientRect();
+
+        function pointer(type, x) {
+            return new PointerEvent(type, {
+                bubbles: true,
+                pointerId: 3,
+                pointerType: "touch",
+                clientX: rect.left + x,
+                clientY: rect.top + 100
+            });
+        }
+
+        text.rendNode.dispatchEvent(pointer("pointerdown", 100));
+        expect(board.mode).toBe(board.BOARD_MODE_DRAG);
+        board.pointerMoveListener(pointer("pointermove", 250));
+        board.pointerUpListener(pointer("pointerup", 250));
+        x = text.coords.scrCoords[1];
+        JXG.JSXGraph.freeBoard(board);
+        container.remove();
+        return x;
+    }
+
+    it("ignores touch moves outside the board by default", function () {
+        expect(dragText({})).toBeCloseTo(100);
+    });
+
+    it("allows dragging outside when moveTarget is document", function () {
+        expect(dragText({moveTarget: document})).toBeCloseTo(250);
+    });
+});
+
 describe("Canvas point drags", function () {
     var board, container, context;
 

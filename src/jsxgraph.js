@@ -207,7 +207,7 @@ JXG.JSXGraph = {
         // Treat moveTarget separately, because deepCopy will not work here.
         // Reason: moveTarget will be an HTML node and it is prevented that Type.deepCopy will copy it.
         attr.movetarget =
-            attributes.moveTarget || attributes.movetarget || options.board.moveTarget;
+            attributes.moveTarget || attributes.movetarget || options.board.movetarget;
 
         return attr;
     },
