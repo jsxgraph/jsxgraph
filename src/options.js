@@ -4883,6 +4883,8 @@ JXG.Options = {
 
         /**
          * Cyclically select colors for chart elements from this array.
+         * The same palette can be supplied as `colorArray`. An explicit `colors`
+         * attribute takes precedence when both are supplied.
          *
          * @name Chart#colors
          * @attribute
