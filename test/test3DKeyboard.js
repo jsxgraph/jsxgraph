@@ -141,6 +141,38 @@ describe("View3D keyboard navigation", function () {
         expect(view.matrix3DRot).toEqual(initial);
     });
 
+    it("leaves real arrow key codes to focused form controls and editable text", function () {
+        var view = createView({ az: { keyboard: { key: "none" } } }),
+            initial = view.matrix3DRot;
+
+        ["input", "textarea", "select", "div"].forEach(function (tag) {
+            var control = document.createElement(tag);
+
+            control.id = target.id + "_" + tag;
+            if (tag === "div") {
+                control.contentEditable = "true";
+            }
+            target.appendChild(control);
+            control.focus();
+            expect(document.activeElement).toBe(control);
+            expect(press("ArrowRight", { keyCode: 39 }, control)).withContext(tag).toBeFalse();
+            expect(press("PageUp", { keyCode: 33 }, control)).withContext(tag).toBeFalse();
+            expect(view.matrix3DRot).withContext(tag).toEqual(initial);
+            control.remove();
+        });
+    });
+
+    it("unregisters keyboard shortcuts when the view is removed", function () {
+        var view = createView({}),
+            other = createView({ values: [], az: { keyboard: { enabled: false } } });
+
+        board.removeObject(view);
+        expect(press("PageUp", { keyCode: 33 })).toBeFalse();
+        expect(press("ArrowRight", { keyCode: 39, ctrlKey: true })).toBeFalse();
+        expect(press("ArrowDown", { keyCode: 40, ctrlKey: true })).toBeTrue();
+        expect(other.angles.el).toBeCloseTo(0.3 + Math.PI / 18, 10);
+    });
+
     it("preserves an ongoing drag and its last pointer coordinates", function () {
         var view = createView({ el: { pointer: { enabled: false } } }),
             az = view.angles.az;

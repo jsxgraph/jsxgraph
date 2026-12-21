@@ -4151,6 +4151,21 @@ JXG.extend(
         },
 
         /**
+         * Leave native keyboard handling to form controls and editable content.
+         * Inside a shadow root, the event target may be the host.
+         * @private
+         */
+        _isKeyboardInput: function (evt) {
+            var doc = this.containerObj.shadowRoot || this.document;
+
+            function isInput(el) {
+                return el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/i.test(el.tagName));
+            }
+
+            return isInput(evt.target) || isInput(doc.activeElement);
+        },
+
+        /**
          * Allow moving of JSXGraph elements with arrow keys.
          * The selection of the element is done with the tab key. For this,
          * the attribute 'tabindex' of the element has to be set to some number (default=0).
@@ -4162,7 +4177,8 @@ JXG.extend(
          * Zooming is triggered with the keys +, o, -, if
          * the pan key (shift or ctrl - depending on the board attributes) is pressed.
          *
-         * Keyboard control (move, pan, and zoom) is disabled if an HTML element of type input or textarea has received focus.
+         * Keyboard control (move, pan, and zoom) is disabled when an input, textarea,
+         * select or editable element has focus.
          *
          * @param  {Event} evt The browser's event object
          *
@@ -4173,7 +4189,7 @@ JXG.extend(
          */
         keyDownListener: function (evt) {
             var id_node = evt.target.id,
-                id, el, res, doc,
+                id, el, res,
                 sX = 0,
                 sY = 0,
                 // dx, dy are provided in screen units and
@@ -4186,7 +4202,7 @@ JXG.extend(
                 dir,
                 actPos;
 
-            if (!this.attr.keyboard.enabled || id_node === '') {
+            if (!this.attr.keyboard.enabled || id_node === '' || this._isKeyboardInput(evt)) {
                 return false;
             }
 
@@ -4197,15 +4213,6 @@ JXG.extend(
 
             // dx = Math.round(dx * u) / u;
             // dy = Math.round(dy * u) / u;
-
-            // An element of type input or textarea has focus, get out of here.
-            doc = this.containerObj.shadowRoot || document;
-            if (doc.activeElement) {
-                el = doc.activeElement;
-                if (el.tagName === 'INPUT' || el.tagName === 'textarea') {
-                    return false;
-                }
-            }
 
             // Get the JSXGraph id from the id of the SVG node.
             id = id_node.replace(this.containerObj.id + '_', '');

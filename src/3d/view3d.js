@@ -3047,14 +3047,12 @@ JXG.createView3D = function (board, parents, attributes) {
     view.BOARD_MODE_NONE = 0x0000;
 
     // Add events for the keyboard navigation
-    Env.addEvent(board.containerObj, 'keydown', function (event) {
+    view.keyDownHandler = function (event) {
         var axis, neededKey, changingView,
-            key = event.key,
-            target = event.target;
+            key = event.key;
 
         if (!board.hasKeyboardHandlers || !board.attr.keyboard.enabled ||
-            board.mode === board.BOARD_MODE_DRAG ||
-            target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) {
+            board.mode === board.BOARD_MODE_DRAG || board._isKeyboardInput(event)) {
             return;
         }
 
@@ -3100,7 +3098,13 @@ JXG.createView3D = function (board, parents, attributes) {
                 board._change3DView = changingView;
             }
         }
-    }, view);
+    };
+    Env.addEvent(board.containerObj, 'keydown', view.keyDownHandler, view);
+
+    view.remove = function () {
+        Env.removeEvent(board.containerObj, 'keydown', this.keyDownHandler, this);
+        return JXG.View3D.prototype.remove.call(this);
+    };
 
     // Add events for the pointer navigation
     Env.addEvent(board.containerObj, 'pointerdown', view.pointerDownHandler, view);
