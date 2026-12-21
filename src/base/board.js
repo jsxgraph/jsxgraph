@@ -5693,6 +5693,12 @@ JXG.extend(
                 return this;
             }
 
+            // freeBoard visits each registered object directly. Recursing here can
+            // reach the same slider again through its baseline's childElements.
+            if (this._isFreeing && this.objects[object.id] === object) {
+                return this;
+            }
+
             // Already removed (e.g. reached again through a parent's childElements
             // or View3D.removeObject). Removing it twice used to splice a live element.
             if (object._pos === -1 && this.objects[object.id] !== object) {

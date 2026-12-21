@@ -775,11 +775,16 @@ JXG.JSXGraph = {
         board.removeEventHandlers();
         board.suspendUpdate();
 
-        // Remove all objects from the board.
-        for (el in board.objects) {
-            if (board.objects.hasOwnProperty(el)) {
-                board.objects[el].remove();
+        // Each registered object gets its own remove call, including parts of composite elements.
+        board._isFreeing = true;
+        try {
+            for (el in board.objects) {
+                if (board.objects.hasOwnProperty(el)) {
+                    board.objects[el].remove();
+                }
             }
+        } finally {
+            board._isFreeing = false;
         }
 
         // Remove all the other things, left on the board, XHTML save
