@@ -1894,7 +1894,7 @@ JXG.extend(
     },
 
     /**
-     * Controls 2-degree navigation in az direction using  pointer.
+     * Controls azimuth and elevation navigation using a pointer.
      *
      * @private
      *
@@ -1902,9 +1902,12 @@ JXG.extend(
      * @returns view
      */
     _az_elEventHandler: function (evt) {
-        var smax = this.az_slide._smax,
-            smin = this.az_slide._smin,
-            speed = (smax - smin) / this.board.canvasWidth * (this.evalVisProp('az.pointer.speed')),
+        var azMax = this.az_slide._smax,
+            azMin = this.az_slide._smin,
+            elMax = this.el_slide._smax,
+            elMin = this.el_slide._smin,
+            azSpeed = (azMax - azMin) / this.board.canvasWidth * this.evalVisProp('az.pointer.speed'),
+            elSpeed = (elMax - elMin) / this.board.canvasHeight * this.evalVisProp('el.pointer.speed'),
             deltaX, // = evt.movementX,
             deltaY, // = evt.movementY
             az = this.az_slide.Value(),
@@ -1922,34 +1925,32 @@ JXG.extend(
 
         if (this.evalVisProp('az.pointer.enabled') && (deltaX !== 0) && evt.key == null) {
             // delta *= (Math.abs(delta) > 100) ? 0.03 : 1;
-            az += deltaX * speed;
+            az += deltaX * azSpeed;
         }
         if (this.evalVisProp('el.pointer.enabled') && (deltaY !== 0) && evt.key == null) {
-            el += deltaY * speed;
+            el += deltaY * elSpeed;
         }
 
-        // Project the calculated az value to a usable value in the interval [smin,smax]
+        // Project the calculated az value into the azimuth slider range
         // Use modulo if continuous is true
         if (this.evalVisProp('az.continuous')) {
-            az = Mat.wrap(az, smin, smax);
+            az = Mat.wrap(az, azMin, azMax);
         } else {
             if (az > 0) {
-                az = Math.min(smax, az);
+                az = Math.min(azMax, az);
             } else if (az < 0) {
-                az = Math.max(smin, az);
+                az = Math.max(azMin, az);
             }
         }
-        // Project the calculated el value to a usable value in the interval [smin,smax]
+        // Project the calculated el value into the elevation slider range
         // Use modulo if continuous is true and the trackball is disabled
-        smax = this.el_slide._smax;
-        smin = this.el_slide._smin;
         if (this.evalVisProp('el.continuous') && !this.trackballEnabled) {
-            el = Mat.wrap(el, smin, smax);
+            el = Mat.wrap(el, elMin, elMax);
         } else {
             if (el > 0) {
-                el = Math.min(smax, el);
+                el = Math.min(elMax, el);
             } else if (el < 0) {
-                el = Math.max(smin, el);
+                el = Math.max(elMin, el);
             }
         }
 

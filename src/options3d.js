@@ -1955,7 +1955,7 @@ JXG.extend(Options, {
          *
          *  - `pointer` sub-attributes:
          *    - `enabled`: Boolean that specifies whether pointer navigation is allowed by elevation.
-         *    - `speed`: Number indicating how many passes the range of the el_slider makes when the cursor crosses the entire board once in the horizontal direction.
+         *    - `speed`: Number indicating how many passes the range of the el_slider makes when the cursor crosses the entire board once in the vertical direction.
          *    - `outside`: Boolean that specifies whether the pointer navigation is continued when the cursor leaves the board.
          *    - `button`: Which button of the pointer should be used? (`'-1'` (=no button), `'0'` or `'2'`)
          *    - `key`: Should an additional key be pressed? (`'none'`, `'shift'` or `'ctrl'`)
