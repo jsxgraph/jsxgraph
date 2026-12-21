@@ -1834,7 +1834,11 @@ JXG.extend(
                     val = null;
                 }
                 if (val !== el.visPropOld.tabindex) {
-                    el.rendNode.setAttribute("tabindex", val);
+                    if (Type.exists(val)) {
+                        el.rendNode.setAttribute("tabindex", val);
+                    } else {
+                        el.rendNode.removeAttribute("tabindex");
+                    }
                     el.visPropOld.tabindex = val;
                 }
             }
