@@ -145,6 +145,50 @@ describe("Test slider", function () {
         board.removeObject(s);
     });
 
+    it("Evaluates function bounds and keeps the relative slider position as they change", function () {
+        var low = -2, high = 6,
+            s = board.create("slider", [
+                [0, 0], [4, 0], [function () { return low; }, 0, function () { return high; }]
+            ], {withLabel: false, withTicks: false});
+
+        expect(s.X()).toBeCloseTo(1, 12);
+        expect(s.Value()).toBeCloseTo(0, 12);
+        low = 0;
+        high = 12;
+        board.update();
+        expect(s.Value()).toBeCloseTo(3, 12);
+        expect(s.getParents()[2]).toEqual([0, 3, 12]);
+
+        s.setMax(8);
+        low = 4;
+        high = 16;
+        board.update();
+        expect(s.Value()).toBeCloseTo(5, 12);
+        s.setMin(2).setValue(5);
+        board.update();
+        expect(s.X()).toBeCloseTo(2, 12);
+        expect(s.Value()).toBeCloseTo(5, 12);
+        board.removeObject(s);
+    });
+
+    it("Supports a bound driven by another slider, including an initially collapsed range", function () {
+        var end = board.create("slider", [[0, 1], [4, 1], [1, 1, 9]], {withLabel: false}),
+            s = board.create("slider", [
+                [0, 0], [4, 0], [1, 1, function () { return end.Value(); }]
+            ], {snapWidth: 0.5, withLabel: false});
+
+        expect(s.Value()).toBe(1);
+        expect(s.X()).toBe(0);
+        end.setValue(5);
+        board.update();
+        s.setValue(2.5);
+        board.update();
+        expect(s.Value()).toBe(2.5);
+        expect(s.X()).toBeCloseTo(1.5, 12);
+        board.removeObject(s);
+        board.removeObject(end);
+    });
+
     it("Slider ids", function () {
         expect(slider.id).toEqual("_glider");
         expect(slider.point1.id).toEqual("_point1");
