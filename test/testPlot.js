@@ -54,6 +54,17 @@ describe("Test plotting of curves", function () {
         expect(l).toBeGreaterThan(400);
     });
 
+    it("Traces a semicircle up to both limits of the square root domain", function () {
+        var c = board.create("implicitcurve", ["y - sqrt(9 - x^2)"]),
+            last = c.dataX.length - 1;
+
+        expect(c.dataX.every(Number.isFinite)).toBeTrue();
+        expect(c.dataY.every(Number.isFinite)).toBeTrue();
+        expect(Math.abs(c.dataX[0] - c.dataX[last])).toBeCloseTo(6, 4);
+        expect(c.dataY[0]).toBeCloseTo(0, 2);
+        expect(c.dataY[last]).toBeCloseTo(0, 2);
+    });
+
     it("Drops removed data points before computing curve bounds and visibility", function () {
         var c = board.create("curve", [[0, 1, 4], [0, 1, -3]]),
             observer = new MutationObserver(function () {}),

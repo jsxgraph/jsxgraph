@@ -727,6 +727,18 @@ Type.extend(
                     Math.abs(this.f(v[0], v[1])) > this.config.tol_newton
                 );
 
+                // The predictor or a Newton step may have left the function's domain.
+                // Retry from the last valid point, down to the critical step size.
+                if (!isFinite(v[0]) || !isFinite(v[1])) {
+                    if (h <= this.config.h_critical) {
+                        break;
+                    }
+                    h *= 0.5;
+                    point_added = false;
+                    steps++;
+                    continue;
+                }
+
                 delta = k0;
                 if (k > 1) {
                     kappa = k1 / k0;
