@@ -137,3 +137,90 @@ describe("Test board handling", function() {
 
 
 });
+
+describe("Board update recovery", function () {
+    var boards;
+
+    function createBoard(minimizeReflow) {
+        var board, container = document.createElement('div');
+
+        container.style.cssText = 'width: 100px; height: 100px';
+        document.body.appendChild(container);
+        board = JXG.JSXGraph.initBoard(container, {
+            renderer: 'svg',
+            minimizeReflow: minimizeReflow,
+            resize: {enabled: false},
+            showCopyright: false,
+            showNavigation: false
+        });
+        boards.push(board);
+        return board;
+    }
+
+    beforeEach(function () {
+        boards = [];
+    });
+
+    afterEach(function () {
+        boards.forEach(function (board) {
+            JXG.JSXGraph.freeBoard(board);
+            board.containerObj.remove();
+        });
+    });
+
+    it("updates again after a coordinate function throws", function () {
+        var board = createBoard('all'),
+            x = 1,
+            point = board.create('point', [function () {
+                if (x === null) {
+                    throw new Error('missing coordinate');
+                }
+                return x;
+            }, 0]),
+            input = document.createElement('input');
+
+        board.containerObj.appendChild(input);
+        input.focus();
+        x = null;
+        expect(function () { board.update(); }).toThrowError('missing coordinate');
+        expect(board.containerObj.parentNode).toBe(document.body);
+        expect(document.activeElement).toBe(input);
+
+        x = 2;
+        expect(board.update()).toBe(board);
+        expect(point.X()).toBe(2);
+    });
+
+    it("resumes redraw and restores the SVG after a failed full update", function () {
+        var board = createBoard('svg'),
+            point = board.create('point', [1, 0]),
+            render = spyOn(point, 'updateRenderer').and.throwError('render failed'),
+            resume = spyOn(board.renderer, 'unsuspendRedraw').and.callThrough();
+
+        expect(function () { board.fullUpdate(); }).toThrowError('render failed');
+        expect(resume).toHaveBeenCalledTimes(1);
+        expect(board.renderer.svgRoot.parentNode).toBe(board.containerObj);
+        expect(board.needsFullUpdate).toBeFalse();
+
+        render.and.callThrough();
+        board.update();
+        expect(render).toHaveBeenCalledTimes(2);
+    });
+
+    it("resumes a dependent renderer and lets the parent retry", function () {
+        var board = createBoard('none'),
+            child = createBoard('none'),
+            point = child.create('point', [1, 0]),
+            render, resume;
+
+        board.addChild(child);
+        render = spyOn(point, 'updateRenderer').and.throwError('child failed');
+        resume = spyOn(child.renderer, 'unsuspendRedraw').and.callThrough();
+        expect(function () { board.update(); }).toThrowError('child failed');
+        expect(resume).toHaveBeenCalledTimes(1);
+
+        render.and.callThrough();
+        board.update();
+        expect(render).toHaveBeenCalledTimes(2);
+    });
+});
