@@ -2176,24 +2176,23 @@ JXG.extend(
             view = this,
             board = this.board,
             pointerId = evt.pointerId,
-            listeners = [];
+            listeners = [],
+            listen = function (node, type, handler, options) {
+                    // Keep the original targets even if 'outside' changes during the drag.
+                    var listener = function (event) {
+                        if (type === 'wheel' || event.pointerId === pointerId) {
+                            handler.call(view, event);
+                        }
+                    };
+
+                Env.addEvent(node, type, listener, view, options);
+                listeners.push({ node: node, type: type, listener: listener });
+            };
 
         // A board can host several views, but only one pointer drives a drag.
         if (board.mode !== board.BOARD_MODE_NONE || this._navigationListeners ||
             (board._view3DPointer && board._view3DPointer.id !== pointerId)) {
             return;
-        }
-
-        // Keep the original targets even if 'outside' changes during the drag.
-        function listen(node, type, handler, options) {
-            var listener = function (event) {
-                if (type === 'wheel' || event.pointerId === pointerId) {
-                    handler.call(view, event);
-                }
-            };
-
-            Env.addEvent(node, type, listener, view, options);
-            listeners.push({ node: node, type: type, listener: listener });
         }
 
         if (this.evalVisProp('trackball.enabled')) {
