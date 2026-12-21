@@ -2324,9 +2324,9 @@ JXG.createTangent = function (board, parents, attributes) {
                     points, le;
 
                 if (c.bezierDegree === 1) {
-                    if (i === c.numberPoints - 1) {
-                        i--;
-                    }
+                    // A glider keeps its parameter when the data shrinks.
+                    // Match the last segment used for extrapolation by X and Y.
+                    i = Math.min(i, c.numberPoints - 2);
                 } else if (c.bezierDegree === 3) {
                     // i is start of the Bezier segment
                     // t is the position in the Bezier segment
@@ -2348,7 +2348,7 @@ JXG.createTangent = function (board, parents, attributes) {
                 }
 
                 if (i < 0) {
-                    return 1;
+                    return [1, 0, 0];
                 }
 
                 // The curve points are transformed (if there is a transformation)
@@ -2719,9 +2719,8 @@ JXG.createNormal = function (board, parents, attributes) {
                     points, le;
 
                 if (c.bezierDegree === 1) {
-                    if (i === c.numberPoints - 1) {
-                        i--;
-                    }
+                    // Use the same segment as the tangent when the data shrinks.
+                    i = Math.min(i, c.numberPoints - 2);
                     t = position;
                 } else if (c.bezierDegree === 3) {
                     // i is start of the Bezier segment
@@ -2744,7 +2743,7 @@ JXG.createNormal = function (board, parents, attributes) {
                 }
 
                 if (i < 0) {
-                    return 1;
+                    return [1, 0, 0];
                 }
 
                 lbda = t - i;

@@ -764,8 +764,12 @@ JXG.extend(
                 this.numberPoints = this.dataX.length;
                 len = this.numberPoints;
 
-                // It is possible, that the array length has increased.
-                this.allocatePoints();
+                // Bounds, visibility and RDP smoothing use the entire points array.
+                if (this.points.length > len) {
+                    this.points.length = len;
+                } else {
+                    this.allocatePoints();
+                }
 
                 for (i = 0; i < len; i++) {
                     x = i;
@@ -1355,7 +1359,7 @@ JXG.extend(
                 bezier,
                 up;
 
-            if (this.bezierDegree === 3) {
+            if (this.bezierDegree === 3 && l > 0) {
                 // Add methods X(), Y()
                 for (i = 0; i < l; i++) {
                     this.points[i].X = Type.bind(function () {
