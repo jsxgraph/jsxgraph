@@ -147,6 +147,32 @@ describe("Test text handling", function () {
         expect(input.rendNode.style.width).toBe("");
     });
 
+    it("Resolves input field styles from the board theme before applying overrides", function () {
+        var container = document.createElement("div"),
+            themed, inherited, custom;
+
+        container.style.cssText = "width:300px;height:300px";
+        document.body.appendChild(container);
+        JXG.themes.input_test = {text: {cssStyle: "border:3px solid red"}};
+        try {
+            themed = JXG.JSXGraph.initBoard(container, {
+                theme: "input_test", resize: {enabled: false},
+                showCopyright: false, showNavigation: false
+            });
+            inherited = themed.create("input", [0, 1, "", "Prompt"]);
+            custom = themed.create("input", [0, 0, "", ""], {cssStyle: "border:1px solid blue"});
+            expect(inherited.rendNodeInput.style.borderWidth).toBe("3px");
+            expect(inherited.rendNode.style.borderWidth).toBe("");
+            expect(custom.rendNodeInput.style.borderWidth).toBe("1px");
+        } finally {
+            delete JXG.themes.input_test;
+            if (themed) {
+                JXG.JSXGraph.freeBoard(themed);
+            }
+            container.remove();
+        }
+    });
+
     it("input + MathJax + function", function () {
         var A = board.create("point", [2, 4]),
             el = board.create("input", [-3, 1, "test", "\\(\\int\\) <value>X(A)</value>: "], {

@@ -266,7 +266,8 @@ JXG.createInput = function (board, parents, attributes) {
     var t,
         par,
         setTextBackup,
-        attr = Type.copyAttributes(attributes, board.options, 'input');
+        attr = Type.copyAttributes(attributes, board.options, 'input'),
+        cssStyle = Type.copyAttributes(attr, board.options, 'text').cssstyle;
 
     par = [
         parents[0],
@@ -283,9 +284,10 @@ JXG.createInput = function (board, parents, attributes) {
     Text.prototype.setText = Text.prototype._setText;
 
     // Defer the field style until the input exists so it does not size the wrapper.
-    t = board.create("text", par, Object.assign({}, attr, {cssstyle: ""}));
+    attr.cssstyle = "";
+    t = board.create("text", par, attr);
     t.type = Type.OBJECT_TYPE_INPUT;
-    t.visProp.cssstyle = Type.def(attr.cssstyle, board.options.text.cssStyle);
+    t.visProp.cssstyle = cssStyle;
 
     // Restore whichever setText method was set before this contructor was called.
     Text.prototype.setText = setTextBackup;
