@@ -1317,7 +1317,8 @@ JXG.extend(
                     // })
                     // Now, only the supplied label attributes are overwritten.
                     // Otherwise, the value of label would be {visible:false} only.
-                    if (Type.isObject(value) && Type.exists(this.visProp[key])) {
+                    // A null tabindex is a scalar setting, even though isObject(null) is true.
+                    if (key !== "tabindex" && Type.isObject(value) && Type.exists(this.visProp[key])) {
                         // this.visProp[key] = Type.merge(this.visProp[key], value);
                         if (!Type.isObject(this.visProp[key]) && value !== null && Type.isObject(value)) {
                             // Handle cases like key=firstarrow and
@@ -1484,7 +1485,11 @@ JXG.extend(
                             break;
                         case "tabindex":
                             if (Type.exists(this.rendNode)) {
-                                this.rendNode.setAttribute("tabindex", value);
+                                if (Type.exists(value)) {
+                                    this.rendNode.setAttribute("tabindex", value);
+                                } else {
+                                    this.rendNode.removeAttribute("tabindex");
+                                }
                                 this._set(key, value);
                             }
                             break;

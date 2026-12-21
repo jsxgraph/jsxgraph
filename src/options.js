@@ -2543,7 +2543,11 @@ JXG.Options = {
          * Controls if an element can get the focus with the tab key.
          * tabindex corresponds to the HTML attribute of the same name.
          * See <a href="https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/tabindex">description at MDN</a>.
-         * The additional value "null" completely disables focus of an element.
+         * Use `null` to remove the tabindex attribute. To also exclude a purely
+         * decorative SVG line from the accessibility tree, use
+         * `{tabindex: null, aria: {enabled: true, hidden: true}}`.
+         * For an interactive point use a meaningful name, for example
+         * `{tabindex: 0, aria: {enabled: true, label: 'Point A, draggable'}}`.
          * The value will be ignored if keyboard control of the board is not enabled or
          * if the element is not visible.
          *
