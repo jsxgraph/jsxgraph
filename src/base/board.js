@@ -1532,7 +1532,8 @@ JXG.extend(
                 ),
                 drag,
                 dragScrCoords,
-                newDragScrCoords;
+                newDragScrCoords,
+                canvasPoint;
 
             if (!(o && o.obj)) {
                 return;
@@ -1577,11 +1578,21 @@ JXG.extend(
                 o.targets[0].Xprev = newPos.scrCoords[1];
                 o.targets[0].Yprev = newPos.scrCoords[2];
             }
-            // This may be necessary for some gliders and labels
+            // Canvas draws points in layer order during the board update. Painting
+            // here would overdraw a translucent point even if snapping kept it still.
+            canvasPoint = this.renderer.type === 'canvas' && drag.type === Const.OBJECT_TYPE_POINT;
+
+            // Keep both coordinate updates for gliders and labels.
             if (Type.exists(drag.coords)) {
-                drag.prepareUpdate().update(false).updateRenderer();
+                drag.prepareUpdate().update(false);
+                if (!canvasPoint) {
+                    drag.updateRenderer();
+                }
                 this.updateInfobox(drag);
-                drag.prepareUpdate().update(true).updateRenderer();
+                drag.prepareUpdate().update(true);
+                if (!canvasPoint) {
+                    drag.updateRenderer();
+                }
             }
 
             if (drag.coords) {
@@ -1597,7 +1608,8 @@ JXG.extend(
                 // Update all elements of the board
                 this.update(drag);
             }
-            drag.highlight(true);
+            // Forcing a second Canvas redraw would erase drawings from update handlers.
+            drag.highlight(!canvasPoint);
             this.triggerEventHandlers(['mousehit', 'hit'], [evt, drag]);
 
             drag.lastDragTime = new Date();

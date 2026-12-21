@@ -195,3 +195,93 @@ describe("Test board events", function () {
         expect(p.Y()).toBeCloseTo(2, 15);
     });
 });
+
+describe("Canvas point drags", function () {
+    var board, container, context;
+
+    beforeEach(function () {
+        container = document.createElement("div");
+        container.style.cssText = "position:relative;width:200px;height:200px";
+        document.body.appendChild(container);
+        board = JXG.JSXGraph.initBoard(container, {
+            renderer: "canvas",
+            boundingbox: [-2, 2, 2, -2],
+            axis: false,
+            grid: false,
+            resize: {enabled: false},
+            showCopyright: false,
+            showNavigation: false,
+            showInfobox: false
+        });
+        context = board.renderer.context;
+    });
+
+    afterEach(function () {
+        JXG.JSXGraph.freeBoard(board);
+        container.remove();
+    });
+
+    function pointer(type, x) {
+        var rect = container.getBoundingClientRect();
+
+        return new PointerEvent(type, {
+            pointerId: 3,
+            pointerType: "mouse",
+            clientX: rect.left + x,
+            clientY: rect.top + 100,
+            buttons: type === "pointerup" ? 0 : 1
+        });
+    }
+
+    function pixel(x, y) {
+        var scale = context.canvas.width / board.canvasWidth;
+
+        return Array.from(context.getImageData(x * scale, y * scale, 1, 1).data);
+    }
+
+    it("Paints the highlighted point once and preserves drawing from the update event", function () {
+        var point = board.create("point", [0, 0], {
+                withLabel: false, highlightFillColor: "#00ff00", highlightFillOpacity: 1
+            }),
+            events = [];
+
+        board.pointerDownListener(pointer("pointerdown", 100));
+        spyOn(context, "clearRect").and.callThrough();
+        spyOn(board.renderer, "updatePoint").and.callThrough();
+        point.on("drag", function () {
+            events.push(["drag", point.X()]);
+        });
+        board.on("update", function () {
+            events.push(["update", point.X()]);
+            context.fillStyle = "#ff0000";
+            context.fillRect(10, 10, 10, 10);
+        });
+        board.on("hit", function () {
+            events.push(["hit", point.X()]);
+        });
+
+        board.pointerMoveListener(pointer("pointermove", 150));
+        expect(events).toEqual([["drag", 1], ["update", 1], ["hit", 1]]);
+        expect(context.clearRect).toHaveBeenCalledTimes(1);
+        expect(board.renderer.updatePoint).toHaveBeenCalledTimes(1);
+        expect(pixel(100, 100)[3]).toBe(0);
+        expect(pixel(150, 100)).toEqual([0, 255, 0, 255]);
+        expect(pixel(15, 15)).toEqual([255, 0, 0, 255]);
+        board.pointerUpListener(pointer("pointerup", 150));
+    });
+
+    it("Does not darken a translucent point when it snaps back to its position", function () {
+        var point = board.create("point", [0, 0], {
+                withLabel: false, highlight: false, snapToGrid: true, fillOpacity: 0.5
+            }),
+            before;
+
+        board.update();
+        board.pointerDownListener(pointer("pointerdown", 100));
+        before = pixel(100, 100);
+        board.pointerMoveListener(pointer("pointermove", 110));
+        expect(point.X()).toBe(0);
+        expect(pixel(100, 100)).toEqual(before);
+        board.pointerUpListener(pointer("pointerup", 110));
+    });
+});
