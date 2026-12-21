@@ -127,6 +127,24 @@ describe("Test plotting of curves", function () {
         expect(inFill(b)).toBeTrue();
     });
 
+    it("closes narrow hyperbola branches outside the visible area", function () {
+        var h = board.create("hyperbola", [[-2, 0], [2, 0], 0.03], {
+                fillColor: "red", fillOpacity: 1, hasInnerPoints: true
+            }),
+            context = document.createElement("canvas").getContext("2d"),
+            path = new Path2D(h.rendNode.getAttribute("d"));
+
+        // Both foci and points farther along the major axis are inside the fill.
+        [-8, -2, 2, 8].forEach(function (x) {
+            var sx = board.origin.scrCoords[1] + x * board.unitX,
+                sy = board.origin.scrCoords[2];
+
+            expect(context.isPointInPath(path, sx, sy)).toBeTrue();
+            expect(h.hasPoint(sx, sy)).toBeTrue();
+        });
+        expect(context.isPointInPath(path, 50, 50)).toBeFalse();
+    });
+
     it("Does not restore removed data points when smoothing a curve", function () {
         var c = board.create("curve", [[0, 1, 2], [0, 1, 0]], {rdpSmoothing: true});
 
