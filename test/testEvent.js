@@ -285,6 +285,21 @@ describe("Canvas point drags", function () {
         board.pointerUpListener(pointer("pointerup", 110));
     });
 
+    it("Keeps HTML text on a slide object current when the projected position is unchanged", function () {
+        var line = board.create("line", [[-1, 0], [1, 0]], {visible: false}),
+            content = "before",
+            text = board.create("text", [0, 0, function () { return content; }], {
+                slideObject: line, display: "html", parse: false
+            });
+
+        text.highlight();
+        expect(text.rendNode.textContent).toBe("before");
+        content = "after";
+        board.moveObject(100, 120, {obj: text}, pointer("pointermove", 100), "mouse");
+        expect(text.Y()).toBe(0);
+        expect(text.rendNode.textContent).toBe("after");
+    });
+
     it("Leaves the canvas untouched when a highlighted slider snaps back to the same tick", function () {
         var slider = board.create("slider", [[-1, 0], [1, 0], [0, 1, 2]], {
                 withLabel: false, withTicks: false, snapWidth: 1
