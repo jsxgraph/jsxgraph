@@ -1033,6 +1033,13 @@ JXG.extend(
         return this;
     },
 
+    // Documented in GeometryElement.
+    remove: function () {
+        this.pointerUpHandler();
+        Env.removeEvent(this.board.containerObj, 'pointerdown', this.pointerDownHandler, this);
+        return GeometryElement.prototype.remove.call(this);
+    },
+
     removeObject: function (object, saveMethod) {
         var i, el, le, o, fst, face, gone, list;
 
@@ -2165,22 +2172,29 @@ JXG.extend(
      * @returns view
      */
     pointerDownHandler: function (evt) {
-        var neededButton, neededKey, target;
+        var neededButton, neededKey, target,
+            view = this,
+            board = this.board,
+            pointerId = evt.pointerId,
+            listeners = [];
 
-        this._hasMoveAzEl = false;
-        this._hasMoveAz = false;
-        this._hasMoveEl = false;
-        this._hasMoveBank = false;
-        this._hasMoveTrackball = false;
-
-        if (this.board.mode !== this.board.BOARD_MODE_NONE) {
+        // A board can host several views, but only one pointer drives a drag.
+        if (board.mode !== board.BOARD_MODE_NONE || this._navigationListeners ||
+            (board._view3DPointer && board._view3DPointer.id !== pointerId)) {
             return;
         }
 
-        this.board._change3DView = true;
+        // Keep the original targets even if 'outside' changes during the drag.
+        function listen(node, type, handler, options) {
+            var listener = function (event) {
+                if (type === 'wheel' || event.pointerId === pointerId) {
+                    handler.call(view, event);
+                }
+            };
 
-        this._lastPos.x = evt.screenX;
-        this._lastPos.y = evt.screenY;
+            Env.addEvent(node, type, listener, view, options);
+            listeners.push({ node: node, type: type, listener: listener });
+        }
 
         if (this.evalVisProp('trackball.enabled')) {
             neededButton = this.evalVisProp('trackball.button');
@@ -2192,8 +2206,8 @@ JXG.extend(
                 (neededKey === 'none' || (neededKey.indexOf('shift') > -1 && evt.shiftKey) || (neededKey.indexOf('ctrl') > -1 && evt.ctrlKey))
             ) {
                 // If outside is true then the event listener is bound to the document, otherwise to the div
-                target = (this.evalVisProp('trackball.outside')) ? document : this.board.containerObj;
-                Env.addEvent(target, 'pointermove', this._trackballHandler, this);
+                target = (this.evalVisProp('trackball.outside')) ? board.document : board.containerObj;
+                listen(target, 'pointermove', this._trackballHandler);
                 this._hasMoveTrackball = true;
             }
         } else {
@@ -2210,10 +2224,10 @@ JXG.extend(
                             (neededKey.indexOf('ctrl') > -1 && evt.ctrlKey))
                     ) {
                         // If outside is true then the event listener is bound to the document, otherwise to the div
-                        target = (this.evalVisProp('az.pointer.outside')) ? document : this.board.containerObj;
+                        target = (this.evalVisProp('az.pointer.outside')) ? board.document : board.containerObj;
 
-                        if (target === ((this.evalVisProp('el.pointer.outside')) ? document : this.board.containerObj)) {
-                            Env.addEvent(target, 'pointermove', this._az_elEventHandler, this);
+                        if (target === ((this.evalVisProp('el.pointer.outside')) ? board.document : board.containerObj)) {
+                            listen(target, 'pointermove', this._az_elEventHandler);
                             this._hasMoveAzEl = true;
                         }
                     }
@@ -2230,8 +2244,8 @@ JXG.extend(
                         (neededKey === 'none' || (neededKey.indexOf('shift') > -1 && evt.shiftKey) || (neededKey.indexOf('ctrl') > -1 && evt.ctrlKey))
                     ) {
                         // If outside is true then the event listener is bound to the document, otherwise to the div
-                        target = (this.evalVisProp('az.pointer.outside')) ? document : this.board.containerObj;
-                        Env.addEvent(target, 'pointermove', this._azEventHandler, this);
+                        target = (this.evalVisProp('az.pointer.outside')) ? board.document : board.containerObj;
+                        listen(target, 'pointermove', this._azEventHandler);
                         this._hasMoveAz = true;
                     }
                 }
@@ -2246,8 +2260,8 @@ JXG.extend(
                         (neededKey === 'none' || (neededKey.indexOf('shift') > -1 && evt.shiftKey) || (neededKey.indexOf('ctrl') > -1 && evt.ctrlKey))
                     ) {
                         // If outside is true then the event listener is bound to the document, otherwise to the div
-                        target = (this.evalVisProp('el.pointer.outside')) ? document : this.board.containerObj;
-                        Env.addEvent(target, 'pointermove', this._elEventHandler, this);
+                        target = (this.evalVisProp('el.pointer.outside')) ? board.document : board.containerObj;
+                        listen(target, 'pointermove', this._elEventHandler);
                         this._hasMoveEl = true;
                     }
                 }
@@ -2265,53 +2279,58 @@ JXG.extend(
                     // the document. otherwise, we bind it to the div. we
                     // register the event listener as active so it can
                     // prevent the pointer wheel from scrolling the page
-                    target = (this.evalVisProp('bank.pointer.outside')) ? document : this.board.containerObj;
-                    Env.addEvent(target, 'wheel', this._bankEventHandler, this, { passive: false });
-                    this._hasMoveBank = true;
+                    target = (this.evalVisProp('bank.pointer.outside')) ? board.document : board.containerObj;
+                    listen(target, 'wheel', this._bankEventHandler, { passive: false });
                 }
             }
         }
-        Env.addEvent(document, 'pointerup', this.pointerUpHandler, this);
+
+        // A disabled view or an unmatched button/modifier must not suppress
+        // regular updates to the board's 2D elements.
+        if (listeners.length === 0) {
+            return;
+        }
+
+        this._lastPos.x = evt.screenX;
+        this._lastPos.y = evt.screenY;
+        this._navigationListeners = listeners;
+        if (!board._view3DPointer) {
+            board._view3DPointer = { id: pointerId, count: 0 };
+        }
+        board._view3DPointer.count++;
+        board._change3DView = true;
+        listen(board.document, 'pointerup', this.pointerUpHandler);
+        listen(board.document, 'pointercancel', this.pointerUpHandler);
     },
 
     /**
-     * Event handler for pointer up event. Triggers handling of all 3D navigation.
+     * End pointer navigation on release or cancellation.
      *
      * @private
-     * @param {event} evt
-     * @returns view
      */
-    pointerUpHandler: function (evt) {
-        var target;
+    pointerUpHandler: function () {
+        var i, entry;
 
-        if (this._hasMoveAzEl) {
-            target = (this.evalVisProp('az.pointer.outside')) ? document : this.board.containerObj;
-            Env.removeEvent(target, 'pointermove', this._az_elEventHandler, this);
-            this._hasMoveAzEl = false;
+        if (!this._navigationListeners) {
+            return;
         }
-        if (this._hasMoveAz) {
-            target = (this.evalVisProp('az.pointer.outside')) ? document : this.board.containerObj;
-            Env.removeEvent(target, 'pointermove', this._azEventHandler, this);
-            this._hasMoveAz = false;
+
+        for (i = 0; i < this._navigationListeners.length; i++) {
+            entry = this._navigationListeners[i];
+            Env.removeEvent(entry.node, entry.type, entry.listener, this);
         }
-        if (this._hasMoveEl) {
-            target = (this.evalVisProp('el.pointer.outside')) ? document : this.board.containerObj;
-            Env.removeEvent(target, 'pointermove', this._elEventHandler, this);
-            this._hasMoveEl = false;
+        this._navigationListeners = null;
+        this._hasMoveAzEl = false;
+        this._hasMoveAz = false;
+        this._hasMoveEl = false;
+        this._hasMoveTrackball = false;
+
+        // Removing one view must not end another view's drag.
+        this.board._view3DPointer.count--;
+        if (this.board._view3DPointer.count === 0) {
+            this.board._view3DPointer = null;
+            this.board._change3DView = false;
         }
-        if (this._hasMoveBank) {
-            target = (this.evalVisProp('bank.pointer.outside')) ? document : this.board.containerObj;
-            Env.removeEvent(target, 'wheel', this._bankEventHandler, this);
-            this._hasMoveBank = false;
-        }
-        if (this._hasMoveTrackball) {
-            target = (this.evalVisProp('trackball.outside')) ? document : this.board.containerObj;
-            Env.removeEvent(target, 'pointermove', this._trackballHandler, this);
-            this._hasMoveTrackball = false;
-        }
-        Env.removeEvent(document, 'pointerup', this.pointerUpHandler, this);
-        this.board._change3DView = false;
-        this.board.mode = this.board.BOARD_MODE_NONE;
     }
 });
 

@@ -641,6 +641,13 @@ JXG.Board = function (container, renderer, id,
     this._change3DView = false;
 
     /**
+     * The active pointer ID and number of 3D views using it for navigation.
+     * @type Object|null
+     * @private
+     */
+    this._view3DPointer = null;
+
+    /**
      * A bounding box for the selection
      * @type Array
      * @default [ [0,0], [0,0] ]
