@@ -713,7 +713,7 @@ JXG.extend(
          */
         generateEquidistantTicks: function (coordsZero, bounds) {
             var tickPosition,
-                eps = Mat.eps,
+                eps,
                 deltas, ticksDelta,
                 // ev_mia = this.evalVisProp('minorticksinarrow'),
                 // ev_maa = this.evalVisProp('minorticksinarrow'),
@@ -743,9 +743,14 @@ JXG.extend(
             ticksDelta /= (ev_mt + 1);
             this.ticksDelta = ticksDelta;
 
-            if (ticksDelta < Mat.eps) {
+            // A small step can still be many pixels at high zoom. It must
+            // be large enough to advance the loop at both bounds.
+            if (
+                ticksDelta <= Number.EPSILON * Math.max(Math.abs(bounds.lower), Math.abs(bounds.upper))
+            ) {
                 return;
             }
+            eps = Mat.eps * Math.min(1, ticksDelta);
             if (Math.abs(bounds.upper - bounds.lower) > ticksDelta * 2048) {
                 JXG.warn("JSXGraph ticks: too many ticks (>2048). Please increase ticksDistance.");
                 return;
@@ -1429,7 +1434,7 @@ JXG.extend(
             if (!Type.exists(value)) {
                 // could be null or undefined
                 distance = this.getDistanceFromZero(zero, tick);
-                if (Math.abs(distance) < Mat.eps) {
+                if (Math.abs(distance) < Mat.eps * Math.min(1, this.ticksDelta)) {
                     // Point is zero
                     return '0';
                 }

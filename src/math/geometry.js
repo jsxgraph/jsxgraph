@@ -2192,6 +2192,8 @@ JXG.extend(
         meetLineBoard: function (line, board, margin) {
             // Intersect the line with the four borders of the board.
             var s = [],
+                // Screen coefficients shrink as the board is zoomed in.
+                eps = Mat.eps * Math.max(Math.abs(line[1]), Math.abs(line[2])),
                 intersect1,
                 intersect2,
                 i, j;
@@ -2211,7 +2213,7 @@ JXG.extend(
 
             // Normalize the intersections
             for (i = 0; i < 4; i++) {
-                if (Math.abs(s[i][0]) > Mat.eps) {
+                if (Math.abs(s[i][0]) > eps) {
                     for (j = 2; j > 0; j--) {
                         s[i][j] /= s[i][0];
                     }
@@ -2220,11 +2222,11 @@ JXG.extend(
             }
 
             // line is parallel to "left", take "top" and "bottom"
-            if (Math.abs(s[1][0]) < Mat.eps) {
+            if (Math.abs(line[2]) <= eps) {
                 intersect1 = s[0]; // top
                 intersect2 = s[2]; // bottom
                 // line is parallel to "top", take "left" and "right"
-            } else if (Math.abs(s[0][0]) < Mat.eps) {
+            } else if (Math.abs(line[1]) <= eps) {
                 intersect1 = s[1]; // left
                 intersect2 = s[3]; // right
                 // left intersection out of board (above)
