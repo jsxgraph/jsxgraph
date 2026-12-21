@@ -1229,11 +1229,15 @@ JXG.createChart = function (board, parents, attributes) {
         len,
         table = Env.isBrowser ? board.document.getElementById(parents[0]) : null;
 
+    attr = Type.copyAttributes(attributes, board.options, 'chart');
+    if (attr.hasOwnProperty('colorarray') &&
+        !Type.keysToLowerCase(attributes || {}).hasOwnProperty('colors')) {
+        attr.colors = attr.colorarray;
+    }
+
     if (parents.length === 1 && Type.isString(parents[0])) {
         if (Type.exists(table)) {
             // extract the data
-            attr = Type.copyAttributes(attributes, board.options, 'chart');
-
             table = new DataSource().loadFromTable(
                 parents[0],
                 attr.withheaders,
@@ -1332,7 +1336,6 @@ JXG.createChart = function (board, parents, attributes) {
         return charts;
     }
 
-    attr = Type.copyAttributes(attributes, board.options, 'chart');
     return new JXG.Chart(board, parents, attr);
 };
 
