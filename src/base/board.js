@@ -1587,7 +1587,10 @@ JXG.extend(
             }
             // Canvas draws points in layer order during the board update. Painting
             // here would overdraw a translucent point even if snapping kept it still.
-            canvasPoint = this.renderer.type === 'canvas' && drag.type === Const.OBJECT_TYPE_POINT;
+            // Text and images can be gliders too. Keep their renderer updates.
+            canvasPoint = this.renderer.type === 'canvas' &&
+                drag.elementClass === Const.OBJECT_CLASS_POINT &&
+                (drag.type === Const.OBJECT_TYPE_POINT || drag.type === Const.OBJECT_TYPE_GLIDER);
 
             // Keep both coordinate updates for gliders and labels.
             if (Type.exists(drag.coords)) {
