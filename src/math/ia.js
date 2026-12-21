@@ -913,6 +913,55 @@ JXG.Math.IntervalArithmetic = {
     },
 
     /**
+     * Error function, increasing on the entire real line.
+     * @param {JXG.Math.Interval|Number} x
+     * @returns {JXG.Math.Interval}
+     */
+    erf: function (x) {
+        if (Type.isNumber(x)) {
+            x = this.Interval(x);
+        }
+        if (this.isEmpty(x)) {
+            return this.EMPTY.clone();
+        }
+        return new MatInterval(this.prev(Mat.erf(x.lo)), this.next(Mat.erf(x.hi)));
+    },
+
+    /**
+     * Complementary error function. The upper argument gives the lower bound.
+     * @param {JXG.Math.Interval|Number} x
+     * @returns {JXG.Math.Interval}
+     */
+    erfc: function (x) {
+        if (Type.isNumber(x)) {
+            x = this.Interval(x);
+        }
+        if (this.isEmpty(x)) {
+            return this.EMPTY.clone();
+        }
+        return new MatInterval(this.prev(Mat.erfc(x.hi)), this.next(Mat.erfc(x.lo)));
+    },
+
+    /**
+     * Inverse of erf, following {@link JXG.Math.erfi}.
+     * @param {JXG.Math.Interval|Number} x
+     * @returns {JXG.Math.Interval}
+     */
+    erfi: function (x) {
+        var lo, hi;
+
+        if (Type.isNumber(x)) {
+            x = this.Interval(x);
+        }
+        if (this.isEmpty(x) || x.hi < -1 || x.lo > 1) {
+            return this.EMPTY.clone();
+        }
+        lo = x.lo <= -1 ? -Infinity : this.prev(Mat.erfi(x.lo));
+        hi = x.hi >= 1 ? Infinity : this.next(Mat.erfi(x.hi));
+        return new MatInterval(lo, hi);
+    },
+
+    /**
      * Natural log
      * @param {JXG.Math.Interval|Number} x
      * @returns JXG.Math.Interval
