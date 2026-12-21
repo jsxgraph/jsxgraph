@@ -284,4 +284,42 @@ describe("Canvas point drags", function () {
         expect(pixel(100, 100)).toEqual(before);
         board.pointerUpListener(pointer("pointerup", 110));
     });
+
+    it("Leaves the canvas untouched when a highlighted slider snaps back to the same tick", function () {
+        var slider = board.create("slider", [[-1, 0], [1, 0], [0, 1, 2]], {
+                withLabel: false, withTicks: false, snapWidth: 1
+            }),
+            before;
+
+        board.pointerDownListener(pointer("pointerdown", 100));
+        before = pixel(100, 100);
+        spyOn(context, "clearRect").and.callThrough();
+        spyOn(board.renderer, "updatePoint").and.callThrough();
+        board.pointerMoveListener(pointer("pointermove", 110));
+        expect(slider.Value()).toBe(1);
+        expect(slider.X()).toBe(0);
+        expect(context.clearRect).not.toHaveBeenCalled();
+        expect(board.renderer.updatePoint).not.toHaveBeenCalled();
+        expect(pixel(100, 100)).toEqual(before);
+        board.pointerUpListener(pointer("pointerup", 110));
+    });
+
+    it("Paints a moved slider once and keeps the board update handler's drawing", function () {
+        var slider = board.create("slider", [[-1, 0], [1, 0], [0, 1, 2]], {
+            withLabel: false, withTicks: false, snapWidth: 1
+        });
+
+        board.pointerDownListener(pointer("pointerdown", 100));
+        board.on("update", function () {
+            context.fillStyle = "#ff0000";
+            context.fillRect(10, 10, 10, 10);
+        });
+        spyOn(context, "clearRect").and.callThrough();
+        board.pointerMoveListener(pointer("pointermove", 147));
+        expect(slider.Value()).toBe(2);
+        expect(slider.X()).toBe(1);
+        expect(context.clearRect).toHaveBeenCalledTimes(1);
+        expect(pixel(15, 15)).toEqual([255, 0, 0, 255]);
+        board.pointerUpListener(pointer("pointerup", 147));
+    });
 });
