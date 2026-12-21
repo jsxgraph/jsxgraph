@@ -89,6 +89,43 @@ describe("Test ticks", function () {
         document.body.removeChild(div);
     });
 
+    it("keeps axes and labelled ticks visible at high zoom", function () {
+        var div = document.createElement("div"),
+            brd, x, y;
+
+        div.id = "jxgbox_ticks_zoom";
+        div.style.width = "500px";
+        div.style.height = "500px";
+        document.body.appendChild(div);
+        brd = JXG.JSXGraph.initBoard(div.id, {
+            boundingbox: [-2, 8, 8, -2],
+            axis: true,
+            resize: {enabled: false},
+            zoom: {max: 9999999}
+        });
+        x = brd.defaultAxes.x;
+        y = brd.defaultAxes.y;
+
+        [20000, 9999999].forEach(function (zoom) {
+            brd.setBoundingBox([-2 / zoom, 8 / zoom, 8 / zoom, -2 / zoom]);
+            expect(x.rendNode.getTotalLength()).toBeGreaterThan(450);
+            expect(x.rendNode.y1.baseVal.value).toBeCloseTo(400);
+            expect(y.rendNode.getTotalLength()).toBeGreaterThan(450);
+            expect(y.rendNode.x1.baseVal.value).toBeCloseTo(100);
+            [x, y].forEach(function (axis) {
+                var ticks = axis.defaultTicks,
+                    labels = ticks.labelsData.filter(Boolean);
+
+                expect(ticks.ticks.length).toBeGreaterThan(10);
+                expect(labels.length).toBeGreaterThan(1);
+                expect(labels.map(function (label) { return label.t; })).not.toContain("0");
+            });
+        });
+
+        JXG.JSXGraph.freeBoard(brd);
+        document.body.removeChild(div);
+    });
+
     it("showElement shows ticks hidden by hideElement", function () {
         var brd, ticks, div;
 
