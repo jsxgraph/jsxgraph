@@ -1024,7 +1024,7 @@ JXG.extend(
                 // direction1 is a line
                 this.vec1 = this.direction1.vec.slice();
             } else if (Type.isFunction(this.direction1)) {
-                this.vec1 = Type.evaluate(this.direction1);
+                this.vec1 = Type.evaluate(this.direction1).slice();
                 if (this.vec1.length === 3) {
                     this.vec1.unshift(0);
                 }
@@ -1042,7 +1042,7 @@ JXG.extend(
             if (Type.exists(this.direction2.view) && this.direction2.type === Const.OBJECT_TYPE_LINE3D) {
                 this.vec2 = this.direction2.vec.slice();
             } else if (Type.isFunction(this.direction2)) {
-                this.vec2 = Type.evaluate(this.direction2);
+                this.vec2 = Type.evaluate(this.direction2).slice();
                 if (this.vec2.length === 3) {
                     this.vec2.unshift(0);
                 }
