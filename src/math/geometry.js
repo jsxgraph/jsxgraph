@@ -2791,6 +2791,9 @@ JXG.extend(
 
             // In case, no intersection will be found we will take this
             q = new Coords(Const.COORDS_BY_USER, [0, NaN, NaN], board);
+            if (len <= cu.bezierDegree) {
+                return q;
+            }
 
             if (lip1[0] === 0.0) {
                 lip1 = [1, lip2[1] + li.stdform[2], lip2[2] - li.stdform[1]];

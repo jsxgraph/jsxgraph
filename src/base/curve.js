@@ -1359,7 +1359,7 @@ JXG.extend(
                 bezier,
                 up;
 
-            if (this.bezierDegree === 3) {
+            if (this.bezierDegree === 3 && l > 0) {
                 // Add methods X(), Y()
                 for (i = 0; i < l; i++) {
                     this.points[i].X = Type.bind(function () {
