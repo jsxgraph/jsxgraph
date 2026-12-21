@@ -62,9 +62,9 @@ var priv = {
  * HTML form input element.
  * For this element, the attribute `display` has to have the value 'html' (which is the default).
  *
- * __Setting a CSS class:__ The attribute `cssClass` affects the HTML div element that contains the input element. To change the CSS properties of the HTML input element a selector of the form
- * `.myinput > input { ... }` has to be used. See the analog example for buttons:
- * {@link Button}.
+ * __Styling the input:__ The attributes `cssStyle` and `highlightCssStyle` apply to the input field.
+ * The attribute `cssClass` affects the surrounding HTML div. Use selectors such as
+ * `.myinput > span > label` and `.myinput > span > input` to style the label and field separately.
  *
  * __Access the input element with JavaScript:__
  * The underlying HTML button element can be accessed through the sub-object `rendNodeInput`, e.g. to add event listeners.
@@ -220,7 +220,7 @@ var priv = {
  *         }
  *
  *         // Label
- *         div.JXGtext_inp > span > span {
+ *         div.JXGtext_inp > span > label {
  *             padding: 3px;
  *         }
  *
@@ -242,7 +242,7 @@ var priv = {
  *                 font-weight: bold;
  *             }
  *
- *             div.JXGtext_inp > span > span {
+ *             div.JXGtext_inp > span > label {
  *                 padding: 3px;
  *             }
  *
@@ -266,7 +266,8 @@ JXG.createInput = function (board, parents, attributes) {
     var t,
         par,
         setTextBackup,
-        attr = Type.copyAttributes(attributes, board.options, 'input');
+        attr = Type.copyAttributes(attributes, board.options, 'input'),
+        cssStyle = Type.copyAttributes(attr, board.options, 'text').cssstyle;
 
     par = [
         parents[0],
@@ -282,9 +283,11 @@ JXG.createInput = function (board, parents, attributes) {
     setTextBackup = Text.prototype.setText;
     Text.prototype.setText = Text.prototype._setText;
 
-    // 1. Create input element with empty label
+    // Defer the field style until the input exists so it does not size the wrapper.
+    attr.cssstyle = "";
     t = board.create("text", par, attr);
     t.type = Type.OBJECT_TYPE_INPUT;
+    t.visProp.cssstyle = cssStyle;
 
     // Restore whichever setText method was set before this contructor was called.
     Text.prototype.setText = setTextBackup;
