@@ -2036,24 +2036,23 @@ JXG.createIntersectionLine3D = function (board, parents, attributes) {
     var view = parents[0],
         el1 = parents[1],
         el2 = parents[2],
-        ixnLine, i,// f,
+        ixnLine, i,
         attr = Type.copyAttributes(attributes, board.options, 'intersectionline3d'),
         pts = [];
 
-    // var func = Geometry.intersectionFunction3D(view, el1, el2);
+    // A point registers with the board before its coordinate function runs.
+    if (!el1 || !el2 || el1.type !== Const.OBJECT_TYPE_PLANE3D || el2.type !== Const.OBJECT_TYPE_PLANE3D) {
+        throw new Error(
+            "JSXGraph: Can't create IntersectionLine3D from the intersection of these types. Please check the intersecting elements."
+        );
+    }
+
     for (i = 0; i < 2; i++) {
-        try {
-            pts[i] = view.create('point3d', [
-                // Use closures
-                (function (ii) {
-                    return function () { return Geometry.intersectionFunction3D(view, el1, el2)[ii]; };
-                })(i)
-            ], attr['point' + (i + 1)]);
-        } catch (err) {
-            throw new Error(
-                "JSXGraph: Can't create IntersectionLine3D from the intersection of these types. Please check the intersecting elements."
-            );
-        }
+        pts[i] = view.create('point3d', [
+            (function (ii) {
+                return function () { return Geometry.intersectionFunction3D(view, el1, el2)[ii]; };
+            })(i)
+        ], attr['point' + (i + 1)]);
     }
     ixnLine = view.create('line3d', pts, attr);
 

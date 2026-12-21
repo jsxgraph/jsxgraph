@@ -411,14 +411,9 @@ JXG.createIntersectionCircle3D = function (board, parents, attributes) {
         ixnCircle, center, func,
         attr = Type.copyAttributes(attributes, board.options, 'intersectioncircle3d');
 
-    try {
-        func = Geometry.intersectionFunction3D(view, el1, el2);
-        center = view.create('point3d', func[0], { visible: false });
-        ixnCircle = view.create('circle3d', [center, func[1], func[2]], attr);
-
-        el1.addChild(ixnCircle);
-        el2.addChild(ixnCircle);
-    } catch (e) {
+    // Two planes yield endpoints, not a center, normal and radius.
+    func = el1 && el2 && Geometry.intersectionFunction3D(view, el1, el2);
+    if (!func || func.length !== 3) {
         throw new Error(
             "JSXGraph: Can't create 'intersection' with parent types '" +
             typeof parents[1] +
@@ -427,6 +422,11 @@ JXG.createIntersectionCircle3D = function (board, parents, attributes) {
             "'."
         );
     }
+
+    center = view.create('point3d', func[0], { visible: false });
+    ixnCircle = view.create('circle3d', [center, func[1], func[2]], attr);
+    el1.addChild(ixnCircle);
+    el2.addChild(ixnCircle);
 
     ixnCircle.type = Const.OBJECT_TYPE_INTERSECTION_CIRCLE3D;
     ixnCircle.elType = 'intersectioncircle3d';
