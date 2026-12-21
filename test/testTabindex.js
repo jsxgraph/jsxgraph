@@ -70,4 +70,18 @@ describe("SVG keyboard focus", function () {
         point.setAttribute({ tabindex: 0 });
         expect(point.rendNode.getAttribute("tabindex")).toBe("0");
     });
+
+    it("keeps the evaluated value when replacing the tabindex with a callback", function () {
+        var point = board.create("point", [0, 0], { tabindex: 0 }),
+            index = 0;
+
+        point.setAttribute({ tabindex: function () { return index; } });
+        expect(point.rendNode.getAttribute("tabindex")).toBe("0");
+        index = null;
+        board.update();
+        expect(point.rendNode.hasAttribute("tabindex")).toBeFalse();
+        index = 1;
+        board.update();
+        expect(point.rendNode.getAttribute("tabindex")).toBe("1");
+    });
 });

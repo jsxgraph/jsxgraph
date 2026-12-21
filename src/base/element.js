@@ -1484,13 +1484,15 @@ JXG.extend(
                             }
                             break;
                         case "tabindex":
-                            if (Type.exists(this.rendNode)) {
+                            this._set(key, value);
+                            if (this.board.renderer.type === 'svg') {
+                                this.board.renderer.setTabindex(this);
+                            } else if (Type.exists(this.rendNode)) {
                                 if (Type.exists(value)) {
                                     this.rendNode.setAttribute("tabindex", value);
                                 } else {
                                     this.rendNode.removeAttribute("tabindex");
                                 }
-                                this._set(key, value);
                             }
                             break;
                         // case "ticksdistance":
