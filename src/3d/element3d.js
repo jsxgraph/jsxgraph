@@ -125,7 +125,7 @@ JXG.extend(JXG.GeometryElement3D.prototype, {
                     case "stepsu":
                     case "stepsv":
                         if (Type.exists(this.visProp[key]) &&
-                        (!JXG.Validator[key] ||
+                            (!JXG.Validator[key] ||
                             (JXG.Validator[key] && JXG.Validator[key](value)) ||
                             (JXG.Validator[key] &&
                                 Type.isFunction(value) &&
