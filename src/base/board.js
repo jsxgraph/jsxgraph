@@ -4854,6 +4854,13 @@ JXG.extend(
                 vpinfoboxdigits = el.evalVisProp('infoboxdigits');
                 if (typeof el.infoboxText !== 'string') {
                     if (vpinfoboxdigits === 'auto') {
+                        // Suppress round-off on returning to an axis, unless visible at high zoom.
+                        if (Math.abs(xc) < 1e-14 && Math.abs(xc * this.unitX) < 0.5) {
+                            xc = 0;
+                        }
+                        if (Math.abs(yc) < 1e-14 && Math.abs(yc * this.unitY) < 0.5) {
+                            yc = 0;
+                        }
                         if (this.infobox.useLocale()) {
                             x = this.infobox.formatNumberLocale(xc);
                             y = this.infobox.formatNumberLocale(yc);

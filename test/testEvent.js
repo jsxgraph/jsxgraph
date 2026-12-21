@@ -160,6 +160,42 @@ describe("Test board events", function () {
         expect(p.Y()).toBeCloseTo(1, 15);
     });
 
+    it("Hides round-off near zero only in the automatic infobox display", function () {
+        var p = board.create("point", [1e-16, -1e-16]);
+
+        board.updateInfobox(p);
+        expect(board.infobox.plaintext).toBe("(0, 0)");
+        expect([p.X(), p.Y()]).toEqual([1e-16, -1e-16]);
+
+        p.setAttribute({infoboxDigits: "none"});
+        board.updateInfobox(p);
+        expect(board.infobox.plaintext).toBe("(1e-16, -1e-16)");
+
+        p.setAttribute({infoboxDigits: "auto"});
+        p.moveTo([1e-12, -1e-12]);
+        board.updateInfobox(p);
+        expect(board.infobox.plaintext).toBe("(1e-12, -1e-12)");
+    });
+
+    it("Preserves tiny coordinates that are visible at high zoom", function () {
+        var container = document.createElement("div"),
+            zoomed, p;
+
+        container.style.cssText = "width:500px;height:500px";
+        document.body.appendChild(container);
+        zoomed = JXG.JSXGraph.initBoard(container, {
+            boundingbox: [-5e-16, 5, 5e-16, -5],
+            resize: {enabled: false},
+            showCopyright: false,
+            showNavigation: false
+        });
+        p = zoomed.create("point", [1e-16, -1e-16]);
+        zoomed.updateInfobox(p);
+        expect(zoomed.infobox.plaintext).toBe("(1e-16, 0)");
+        JXG.JSXGraph.freeBoard(zoomed);
+        container.remove();
+    });
+
     it("Test keyboard / snapToGrid", function () {
         var p, evt;
 
