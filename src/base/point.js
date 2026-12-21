@@ -415,9 +415,9 @@ JXG.extend(
                     }
                 }
                 arr = Geometry.projectCoordsToPolygon(this.coords.usrCoords, el);
-                return Geometry.distance(this.coords.usrCoords, arr, 3) < tol;
+                return Type.exists(arr) && Geometry.distance(this.coords.usrCoords, arr, 3) < tol;
             } else if (el.type === Const.OBJECT_TYPE_TURTLE) {
-                crds = Geometry.projectPointToTurtle(this, el, this.board);
+                crds = Geometry.projectPointToTurtle(this, el, this.board)[0];
                 return Geometry.distance(this.coords.usrCoords, crds.usrCoords, 3) < tol;
             }
 

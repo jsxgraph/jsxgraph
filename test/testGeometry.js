@@ -137,6 +137,22 @@ describe("Test geometry functions", function () {
         expect(res).toEqual([[1, -1, 2], 1.5, 1]);
     });
 
+    it("Checks incidence on turtle strokes and excludes pen-up gaps", function () {
+        var turtle = board.create("turtle", [0, 0, 0]);
+
+        turtle.forward(2).penUp().forward(2).penDown().forward(2);
+        expect(board.create("point", [1, 0]).isOn(turtle)).toBeTrue();
+        expect(board.create("point", [3, 0]).isOn(turtle)).toBeFalse();
+        expect(board.create("point", [5, 0]).isOn(turtle)).toBeTrue();
+    });
+
+    it("Returns false when a polygon has no edge to project onto", function () {
+        var point = board.create("point", [0, 0]);
+
+        expect(point.isOn(board.create("polygon", []))).toBeFalse();
+        expect(point.isOn(board.create("polygon", [[1, 1]]))).toBeFalse();
+    });
+
     it("meetPathPath", function () {
         var pol1, pol2, p;
 
