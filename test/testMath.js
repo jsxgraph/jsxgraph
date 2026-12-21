@@ -314,3 +314,44 @@ describe("Test JXG.Math", function () {
 //     },
 
 // });
+
+describe("Interval evaluation of error functions", function () {
+    var ia = JXG.Math.IntervalArithmetic;
+
+    it("Encloses the endpoints and interior of monotone error functions", function () {
+        var x = ia.Interval(-0.5, 0.75);
+
+        ["erf", "erfc", "erfi"].forEach(function (name) {
+            var range = ia[name](x),
+                a = JXG.Math[name](x.lo),
+                b = JXG.Math[name](x.hi);
+
+            expect(range.lo).toBeLessThanOrEqual(Math.min(a, b));
+            expect(range.hi).toBeGreaterThanOrEqual(Math.max(a, b));
+            expect(range.lo).toBeCloseTo(Math.min(a, b), 12);
+            expect(range.hi).toBeCloseTo(Math.max(a, b), 12);
+            expect(ia.isEmpty(ia[name](ia.EMPTY))).toBeTrue();
+            expect(ia[name](0).lo).toBeCloseTo(JXG.Math[name](0), 12);
+        });
+    });
+
+    it("Keeps the last representable argument below 1 finite", function () {
+        var x = 0.9999999999999999,
+            v = JXG.Math.erfi(x);
+
+        expect(v).toBeCloseTo(5.863584748755169, 12);
+        expect(v).toBe(-JXG.Math.erfi(-x));
+        expect(ia.erfi(x).hi).toBeCloseTo(v, 12);
+        expect(JXG.Math.erfi(1)).toBe(Infinity);
+    });
+
+    it("Intersects the argument of the inverse error function with its domain", function () {
+        var range = ia.erfi(ia.Interval(-2, 0.5));
+
+        expect(range.lo).toBe(-Infinity);
+        expect(range.hi).toBeCloseTo(0.4769362762044699, 12);
+        expect(ia.erfi(ia.Interval(0, 1)).hi).toBe(Infinity);
+        expect(ia.isEmpty(ia.erfi(ia.Interval(1.1, 1.2)))).toBeTrue();
+        expect(ia.isEmpty(ia.erfi(ia.Interval(-2, -1.1)))).toBeTrue();
+    });
+});
