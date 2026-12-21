@@ -134,4 +134,45 @@ describe("View3D trackball", function () {
         board.unsuspendUpdate();
         expect(view.matrix3DRot).not.toEqual(initial);
     });
+
+    it("keeps a pending rotation when the next move is stationary", function () {
+        var initial = view.matrix3DRot;
+
+        board.suspendUpdate();
+        pointer("pointerdown", 200, 200);
+        pointer("pointermove", 220, 200);
+        pointer("pointermove", 220, 200);
+        expect(view.matrix3DRot).toEqual(initial);
+        board.unsuspendUpdate();
+        expect(view.matrix3DRot).not.toEqual(initial);
+        pointer("pointerup", 220, 200);
+    });
+
+    it("composes deferred turns in the same order as immediate updates", function () {
+        var initial, expected;
+
+        function turn() {
+            pointer("pointerdown", 200, 200);
+            pointer("pointermove", 230, 200);
+            pointer("pointermove", 230, 240);
+            pointer("pointerup", 230, 240);
+        }
+
+        view.bank_slide.setValue(0);
+        view.setView(1, 0.5);
+        initial = view.matrix3DRot;
+        turn();
+        expected = view.matrix3DRot;
+        expect(expected).not.toEqual(initial);
+
+        view.bank_slide.setValue(0);
+        view.setView(1, 0.5);
+        board.suspendUpdate();
+        turn();
+        expect(view.matrix3DRot).toEqual(initial);
+        board.unsuspendUpdate();
+        expect(view.matrix3DRot).toEqual(expected);
+        board.update();
+        expect(view.matrix3DRot).toEqual(expected);
+    });
 });

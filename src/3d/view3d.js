@@ -603,7 +603,7 @@ JXG.extend(
             mat[3][3] = c + n[2] * n[2] * t;
         }
 
-        mat = Mat.matMatMult(mat, this.matrix3DRot);
+        mat = Mat.matMatMult(mat, this._trackball.baseRotation || this.matrix3DRot);
         return mat;
     },
 
@@ -2144,7 +2144,10 @@ JXG.extend(
         this._lastPos.x = evt.screenX;
         this._lastPos.y = evt.screenY;
 
+        // When updates are suspended, compose earlier turns in pointer order
+        // without changing the displayed rotation or queuing pointer events.
         this._trackball = {
+            baseRotation: Type.exists(this._trackball) ? this.updateProjectionTrackball() : null,
             dx: dx,
             dy: -dy,
             x: x,
