@@ -1307,7 +1307,7 @@ JXG.extend(
         makeGlider: function (slide) {
             var slideobj = this.board.select(slide),
                 onPolygon = false,
-                min, i, dist;
+                min, i, dist, binding;
 
             if (slideobj.type === Const.OBJECT_TYPE_POLYGON) {
                 // Search for the closest edge of the polygon.
@@ -1333,14 +1333,30 @@ JXG.extend(
                 throw new Error("JSXGraph: gliders on ticks are not possible.");
             }
 
-            this.slideObject = this.board.select(slide);
-            this.slideObjects.push(this.slideObject);
-            this.addParents(slide);
+            // A slide can already be a parent or appear lower in the stack.
+            // Remember which dependencies this binding actually installed.
+            if (!this._slideBindings) {
+                this._slideBindings = [];
+            }
+            binding = {
+                addedParent: this.parents.indexOf(slideobj.id) === -1,
+                addedChild: slideobj.childElements[this.id] !== this,
+                previousSlide: this.slideObject,
+                onPolygon: this.onPolygon
+            };
+            this._slideBindings.push(binding);
+            this.slideObject = slideobj;
+            this.slideObjects.push(slideobj);
+            if (binding.addedParent) {
+                this.addParents(slideobj);
+            }
 
             this.type = Const.OBJECT_TYPE_GLIDER;
             this.elType = 'glider';
             this.visProp.snapwidth = -1; // By default, deactivate snapWidth
-            this.slideObject.addChild(this);
+            if (binding.addedChild) {
+                slideobj.addChild(this);
+            }
             this.isDraggable = true;
             this.onPolygon = onPolygon;
 
@@ -1361,15 +1377,23 @@ JXG.extend(
          * the second last element is the new active slideObject.
          */
         popSlideObject: function () {
-            if (this.slideObjects.length > 0) {
-                this.slideObjects.pop();
+            var slide, binding, index;
 
-                // It may not be sufficient to remove the point from
-                // the list of childElement. For complex dependencies
-                // one may have to go to the list of ancestor and descendants.  A.W.
-                // Yes indeed, see #51 on github bug tracker
-                //   delete this.slideObject.childElements[this.id];
-                this.slideObject.removeChild(this);
+            if (this.slideObjects.length > 0) {
+                // On a polygon, slideObject may now be a different edge.
+                slide = this.slideObjects.pop();
+                binding = this._slideBindings.pop();
+                if (binding.addedChild) {
+                    slide.removeChild(this);
+                }
+                if (binding.addedParent) {
+                    index = this.parents.indexOf(slide.id);
+                    if (index !== -1) {
+                        this.parents.splice(index, 1);
+                    }
+                }
+                this.slideObject = binding.previousSlide;
+                this.onPolygon = binding.onPolygon;
 
                 if (this.slideObjects.length === 0) {
                     this.type = this._org_type;
@@ -1382,10 +1406,6 @@ JXG.extend(
                     } else if (this.type === Const.OBJECT_TYPE_FOREIGNOBJECT) {
                         this.elType = 'foreignobject';
                     }
-
-                    this.slideObject = null;
-                } else {
-                    this.slideObject = this.slideObjects[this.slideObjects.length - 1];
                 }
             }
         },
@@ -1462,6 +1482,7 @@ JXG.extend(
             // Completely remove all slideObjects of the element
             this.slideObject = null;
             this.slideObjects = [];
+            this._slideBindings = null;
             if (this.elementClass === Const.OBJECT_CLASS_POINT) {
                 this.type = Const.OBJECT_TYPE_POINT;
                 this.elType = 'point';
