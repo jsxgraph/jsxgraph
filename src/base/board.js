@@ -6087,6 +6087,13 @@ JXG.extend(
                     pEl.updateSize();
                 }
 
+                // The faces and their 2D curves precede the polyhedron on the board.
+                // Updating them again would resample vertices after projection.
+                if (pEl.type === Const.OBJECT_TYPE_POLYHEDRON3D && pEl.update === pEl._updateFaces) {
+                    pEl.updateVisibility();
+                    continue;
+                }
+
                 // For updates of an element we distinguish if the dragged element is updated or
                 // other elements are updated.
                 // The difference lies in the treatment of gliders and points based on transformations.
