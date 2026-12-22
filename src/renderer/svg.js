@@ -1617,19 +1617,15 @@ JXG.extend(
 
         // documented in JXG.AbstractRenderer
         setObjectFillColor: function (el, color, opacity, rendNode) {
-            var node, c, rgbo, oo,
+            var node, c, rgbo, oo, same, settled, pending,
                 rgba = color,
                 o = opacity,
                 grad = el.evalVisProp('gradient');
 
             o = o > 0 ? o : 0;
 
-            // TODO  save gradient and gradientangle
-            if (
-                el.visPropOld.fillcolor === rgba &&
-                el.visPropOld.fillopacity === o &&
-                grad === null
-            ) {
+            same = el.visPropOld.fillcolor === rgba && el.visPropOld.fillopacity === o;
+            if (same && grad === null) {
                 return;
             }
             if (Type.exists(rgba) && rgba !== false) {
@@ -1650,7 +1646,15 @@ JXG.extend(
                     node = rendNode;
                 }
 
-                if (c !== "none" && c !== "" && c !== false) {
+                // Gradient stops may change even when the point's base paint is
+                // unchanged. Check the live node as well as the requested values.
+                settled = same && el.elementClass === Const.OBJECT_CLASS_POINT &&
+                    (grad === "linear" || grad === "radial") && !el._pendingSVGFill &&
+                    c !== "none" && node.getAttributeNS(null, "fill") === c &&
+                    node.getAttributeNS(null, "fill-opacity") === String(oo) &&
+                    node.getAttributeNS(null, "pointer-events") === "visiblePainted";
+
+                if (!settled && c !== "none" && c !== "" && c !== false) {
                     this._setAttribute(function () {
                         node.setAttributeNS(null, "fill", c);
                     }, el.visPropOld.fillcolor);
@@ -1661,7 +1665,7 @@ JXG.extend(
                         node.setAttributeNS(null, "opacity", oo);
                     }, el.visPropOld.fillopacity);
                     //node.style['opacity'] = oo;  // This would overwrite values set by CSS class.
-                } else {
+                } else if (!settled) {
                     if (c === 'none') {
                         // This is done only for non-images
                         // because images have no fill color.
@@ -1672,7 +1676,16 @@ JXG.extend(
                         // This is the default
                         node.setAttributeNS(null, "pointer-events", 'visiblePainted');
                     }
+                    // Opacity is the last write of a fill. An earlier timer may
+                    // still change the node, even after visPropOld is cleared.
+                    pending = el.elementClass === Const.OBJECT_CLASS_POINT && el.visPropOld.fillopacity !== "";
+                    if (pending) {
+                        el._pendingSVGFill = (el._pendingSVGFill || 0) + 1;
+                    }
                     this._setAttribute(function () {
+                        if (pending) {
+                            el._pendingSVGFill--;
+                        }
                         node.setAttributeNS(null, 'fill-opacity', oo);
                     }, el.visPropOld.fillopacity);
                 }
