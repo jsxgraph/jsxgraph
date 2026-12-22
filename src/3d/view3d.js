@@ -952,7 +952,7 @@ JXG.extend(
 
     updateDepthOrdering: function () {
         var id, el,
-            i, j, l, layers, lay;
+            i, j, l, layers, lay, group, node, before;
 
         // Collect elements for depth ordering layer-wise
         layers = this.evalVisProp('depthorder.layers');
@@ -984,20 +984,37 @@ JXG.extend(
         if (this.board.renderer && this.board.renderer.type === 'svg') {
             for (i = 0; i < layers.length; i++) {
                 lay = layers[i];
-                this.depthOrdered[lay].sort(this.compareDepth.bind(this));
-                // DEBUG
-                // if (this.depthOrdered[lay].length > 0) {
-                //     for (let k = 0; k < this.depthOrdered[lay].length; k++) {
-                //         let o = this.depthOrdered[lay][k]
-                //         console.log(o.visProp.fillcolor, o.zIndex)
-                //     }
-                // }
                 l = this.depthOrdered[lay];
+                if (l.length === 0) {
+                    continue;
+                }
+                if (l.length > 1) {
+                    l.sort(this.compareDepth.bind(this));
+                }
+
+                // Build the sorted tail from right to left. Only insert a node
+                // when it is not already next to its sorted successor.
+                group = this.board.renderer.layer && this.board.renderer.layer[lay];
+                node = group && group.lastChild;
+                before = null;
+                for (j = l.length - 1; j >= 0; j--) {
+                    el = l[j].element2D;
+                    if (!node || node !== el.rendNode) {
+                        if (!group || !this.board.renderer.setLayer._supportsBefore) {
+                            break;
+                        }
+                        this.board.renderer.setLayer(el, lay, before);
+                    }
+                    before = el.rendNode;
+                    node = before.previousSibling;
+                }
+                if (j < 0) {
+                    continue;
+                }
+
                 for (j = 0; j < l.length; j++) {
                     this.board.renderer.setLayer(l[j].element2D, lay);
                 }
-                // this.depthOrdered[lay].forEach((el) => this.board.renderer.setLayer(el.element2D, lay));
-                // Attention: forEach prevents deleting an element
             }
         }
 

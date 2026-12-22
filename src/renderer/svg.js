@@ -1018,7 +1018,7 @@ JXG.extend(
         },
 
         // Already documented in JXG.AbstractRenderer
-        setLayer: function (el, level) {
+        setLayer: function (el, level, before) {
             var node, elNode;
             if (!Type.exists(level)) {
                 level = 0;
@@ -1027,18 +1027,12 @@ JXG.extend(
             }
 
             node = this.layer[level];
-            // if ('moveBefore' in Element.prototype) {
-            if (Type.exists(node.moveBefore)) {
-                // node.moveBefore(el.rendNode, null);
-                elNode = el.rendNode;
-                if (elNode.isConnected && node.isConnected &&
-                    (elNode.ownerDocument === node.ownerDocument)) {
-                    node.moveBefore(elNode, null);
-                } else {
-                    node.insertBefore(elNode, null);
-                }
+            elNode = el.rendNode;
+            if (Type.exists(node.moveBefore) && elNode.isConnected && node.isConnected &&
+                elNode.ownerDocument === node.ownerDocument) {
+                node.moveBefore(elNode, before || null);
             } else {
-                node.appendChild(el.rendNode);
+                node.insertBefore(elNode, before || null);
             }
         },
 
@@ -2611,5 +2605,8 @@ JXG.extend(
         }
     }
 );
+
+// A custom two-argument setLayer still appends in forward order.
+JXG.SVGRenderer.prototype.setLayer._supportsBefore = true;
 
 export default JXG.SVGRenderer;
