@@ -3155,4 +3155,50 @@ JXG.createView3D = function (board, parents, attributes) {
 
 JXG.registerElement("view3d", JXG.createView3D);
 
+/**
+ * @class Intersect two planes or spheres in the same 3D view.
+ * Two planes give an {@link IntersectionLine3D}. A plane and a sphere in
+ * either order, or two spheres, give an {@link IntersectionCircle3D}.
+ * The returned element uses the attributes and update behavior of that construction.
+ *
+ * @pseudo
+ * @name Intersection3D
+ * @elementclass 3D
+ * @constructor
+ * @type {JXG.Line3D|JXG.Circle3D}
+ */
+/**
+ * @jsxgraphsignature Intersection3D
+ * @param {Plane3D|Sphere3D} el1
+ * @param {Plane3D|Sphere3D} el2
+ *
+ * @example
+ * var view = board.create('view3d', [[-4, -4], [8, 8], [[-3, 3], [-3, 3], [-3, 3]]]);
+ * var plane = view.create('plane3d', [[0, 0, 0], [1, 0, 0], [0, 1, 0]]);
+ * var sphere = view.create('sphere3d', [[0, 0, 1], 2]);
+ * var circle = view.create('intersection3d', [plane, sphere], {strokeColor: 'red'});
+ */
+JXG.createIntersection3D = function (board, parents, attributes) {
+    var view = parents[0],
+        a = parents[1],
+        b = parents[2];
+
+    function validParent(el) {
+        return el && (el.type === Const.OBJECT_TYPE_PLANE3D || el.type === Const.OBJECT_TYPE_SPHERE3D) &&
+            view.objects[el.id] === el;
+    }
+
+    if (parents.length !== 3 || !view || view.type !== Const.OBJECT_TYPE_VIEW3D ||
+        view.board !== board || !validParent(a) || !validParent(b)) {
+        throw new Error("JSXGraph: Can't create Intersection3D. Supply two planes or spheres from this view.");
+    }
+
+    if (a.type === Const.OBJECT_TYPE_PLANE3D && b.type === Const.OBJECT_TYPE_PLANE3D) {
+        return JXG.createIntersectionLine3D(board, parents, attributes);
+    }
+    return JXG.createIntersectionCircle3D(board, parents, attributes);
+};
+
+JXG.registerElement("intersection3d", JXG.createIntersection3D);
+
 export default JXG.View3D;
