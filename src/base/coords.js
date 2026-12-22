@@ -179,9 +179,13 @@ JXG.extend(
         setCoordinates: function (coord_type, coordinates, doRound, noevent) {
             var uc = this.usrCoords,
                 sc = this.scrCoords,
-                // Original values
-                ou = [uc[0], uc[1], uc[2]],
+                ou, os;
+
+            // Curve samples and silent updates do not need event snapshots.
+            if (!noevent && this.emitter) {
+                ou = [uc[0], uc[1], uc[2]];
                 os = [sc[0], sc[1], sc[2]];
+            }
 
             if (coord_type === Const.COORDS_BY_USER) {
                 if (coordinates.length === 2) {
@@ -210,7 +214,7 @@ JXG.extend(
                 this.screen2usr();
             }
 
-            if (this.emitter && !noevent && (os[1] !== sc[1] || os[2] !== sc[2])) {
+            if (os && (os[1] !== sc[1] || os[2] !== sc[2])) {
                 this.triggerEventHandlers(["update"], [ou, os]);
             }
 
