@@ -746,20 +746,35 @@ JXG.extend(
             return node;
         },
 
+        /**
+         * A coordinate change need not change the anchor, or vice versa.
+         * Check potentially unchanged values against the live node.
+         *
+         * @param {JXG.Text} el
+         * @param {String} name
+         * @param {String} value
+         * @param {Boolean} changed
+         */
+        setTextPosition: function (el, name, value, changed) {
+            if (changed || el.rendNode.getAttributeNS(null, name) !== value) {
+                el.rendNode.setAttributeNS(null, name, value);
+            }
+        },
+
         // Already documented in JXG.AbstractRenderer
         updateInternalText: function (el) {
             var content = el.plaintext,
                 old = el.visPropOld,
                 v, css,
                 ev_ax = el.getAnchorX(),
-                ev_ay = el.getAnchorY(),
-                // A coordinate change need not change the anchor, or vice versa.
-                // Check potentially unchanged values against the live node.
-                setPosition = function (name, value, changed) {
-                    if (changed || el.rendNode.getAttributeNS(null, name) !== value) {
-                        el.rendNode.setAttributeNS(null, name, value);
-                    }
-                };
+                ev_ay = el.getAnchorY();
+                // // A coordinate change need not change the anchor, or vice versa.
+                // // Check potentially unchanged values against the live node.
+                // setPosition = function (name, value, changed) {
+                //     if (changed || el.rendNode.getAttributeNS(null, name) !== value) {
+                //         el.rendNode.setAttributeNS(null, name, value);
+                //     }
+                // };
 
             css = el.evalVisProp('cssclass');
             if (el.rendNode.getAttributeNS(null, 'class') !== css) {
@@ -771,14 +786,14 @@ JXG.extend(
                 // Horizontal
                 v = el.coords.scrCoords[1];
                 if (old.left !== v || old.anchorx !== ev_ax) {
-                    setPosition("x", v + 'px', old.left !== v);
+                    this.setTextPosition(el, "x", v + 'px', old.left !== v);
 
                     if (ev_ax === 'left') {
-                        setPosition("text-anchor", 'start');
+                        this.setTextPosition(el, "text-anchor", 'start');
                     } else if (ev_ax === 'right') {
-                        setPosition("text-anchor", 'end');
+                        this.setTextPosition(el, "text-anchor", 'end');
                     } else if (ev_ax === 'middle') {
-                        setPosition("text-anchor", 'middle');
+                        this.setTextPosition(el, "text-anchor", 'middle');
                     }
                     old.left = v;
                     old.anchorx = ev_ax;
@@ -787,7 +802,7 @@ JXG.extend(
                 // Vertical
                 v = el.coords.scrCoords[2];
                 if (old.top !== v || old.anchory !== ev_ay) {
-                    setPosition("y", v + this.vOffsetText * 0.5 + 'px', old.top !== v);
+                    this.setTextPosition(el, "y", v + this.vOffsetText * 0.5 + 'px', old.top !== v);
 
                     // Not supported by IE, edge
                     // el.rendNode.setAttributeNS(null, "dy", '0');
@@ -800,14 +815,14 @@ JXG.extend(
                     // }
 
                     if (ev_ay === 'bottom') {
-                        setPosition("dy", '0');
-                        setPosition('dominant-baseline', 'auto');
+                        this.setTextPosition(el, "dy", '0');
+                        this.setTextPosition(el, 'dominant-baseline', 'auto');
                     } else if (ev_ay === 'top') {
-                        setPosition("dy", '1.6ex');
-                        setPosition('dominant-baseline', 'auto');
+                        this.setTextPosition(el, "dy", '1.6ex');
+                        this.setTextPosition(el, 'dominant-baseline', 'auto');
                     } else if (ev_ay === 'middle') {
-                        setPosition("dy", '0.6ex');
-                        setPosition('dominant-baseline', 'auto');
+                        this.setTextPosition(el, "dy", '0.6ex');
+                        this.setTextPosition(el, 'dominant-baseline', 'auto');
                     }
                     old.top = v;
                     old.anchory = ev_ay;
