@@ -418,6 +418,7 @@ JXG.createIntersectionCircle3D = function (board, parents, attributes) {
     }
 
     center = view.create('point3d', func[0], { visible: false });
+    center._is_new = true;
     ixnCircle = view.create('circle3d', [center, func[1], func[2]], attr);
     el1.addChild(ixnCircle);
     el2.addChild(ixnCircle);
