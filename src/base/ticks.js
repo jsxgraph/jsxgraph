@@ -48,17 +48,6 @@ import GeometryElement from "./element.js";
 import Coords from "./coords.js";
 import Type from "../utils/type.js";
 
-// Match the string parsing branches in Text._createFctUpdateText.
-function tickLabelMode(label) {
-    if (!label.evalVisProp('parse')) {
-        return 'plain';
-    }
-    if (label.evalVisProp('useasciimathml')) {
-        return 'ascii';
-    }
-    return label.evalVisProp('usemathjax') || label.evalVisProp('usekatex') ? 'tex' : 'parsed';
-}
-
 /**
  * Creates ticks for an axis.
  * @class Ticks provides methods for creation and management
@@ -1568,7 +1557,7 @@ JXG.extend(
                     label = this.labels[j];
                     // setCoords already updates the text and renderer. Avoid
                     // reparsing identical strings and measuring them a second time.
-                    mode = tickLabelMode(label);
+                    mode = this.tickLabelMode(label);
                     if (!Type.isString(ld.t) || ld.t !== label.orgText || mode !== label._tickLabelMode) {
                         label.setText(ld.t);
                         label._tickLabelMode = mode;
@@ -1591,7 +1580,7 @@ JXG.extend(
                     attr.id = this.id + ld.i + "Label" + this.labelCounter;
 
                     label = JXG.createText(this.board, [ld.x, ld.y, ld.t], attr);
-                    label._tickLabelMode = tickLabelMode(label);
+                    label._tickLabelMode = this.tickLabelMode(label);
                     this.addChild(label);
                     label.setParents(this);
                     label.elType = 'label';
@@ -1658,7 +1647,24 @@ JXG.extend(
             }
 
             return this;
+        },
+
+        /**
+         * Match the string parsing branches in Text._createFctUpdateText.
+         *
+         * @param {Label} label
+         * @returns {String} one out of ['plain', 'ascii', 'usemathjax', 'tex', 'parsed']
+         */
+        tickLabelMode: function(label) {
+            if (!label.evalVisProp('parse')) {
+                return 'plain';
+            }
+            if (label.evalVisProp('useasciimathml')) {
+                return 'ascii';
+            }
+            return label.evalVisProp('usemathjax') || label.evalVisProp('usekatex') ? 'tex' : 'parsed';
         }
+
     }
 );
 
