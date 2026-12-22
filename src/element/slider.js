@@ -59,6 +59,9 @@ import Point from "../base/point.js";
  * The first two arrays give the start and the end positions of the slider line on the board.
  * The third array gives range of the slider: the first resp. the third component of the array are the start and the end of the range.
  * The second component of the array determines the initial value of the slider.
+ * The start and end of the range may also be functions. On a board update, a change
+ * in either bound keeps the handle at the same relative position along the slider.
+ * Calling setMin or setMax replaces the corresponding function with a fixed value.
  * @param {Array} start `[x, y]`
  * @param {Array} end `[x, y]`
  * @param {Array} range `[start, initial, end]`
@@ -222,7 +225,7 @@ import Point from "../base/point.js";
  */
 JXG.createSlider = function (board, parents, attributes) {
     var pos0, pos1,
-        smin, start, smax, diff,
+        min, max, smin, start, smax, diff, update,
         p1, p2, p3, l1, l2,
         ticks, ti, t,
         startx, starty,
@@ -253,9 +256,11 @@ JXG.createSlider = function (board, parents, attributes) {
 
     pos0 = p1.coords.usrCoords.slice(1);
     pos1 = p2.coords.usrCoords.slice(1);
-    smin = parents[2][0];
+    min = parents[2][0];
+    max = parents[2][2];
+    smin = Type.evaluate(min);
     start = parents[2][1];
-    smax = parents[2][2];
+    smax = Type.evaluate(max);
     diff = smax - smin;
 
     sw = Type.evaluate(snapWidth);
@@ -263,8 +268,14 @@ JXG.createSlider = function (board, parents, attributes) {
         start :
         Math.round((start - smin)/ sw) * sw + smin;
         // Math.round(start / sw) * sw;
-    startx = pos0[0] + ((pos1[0] - pos0[0]) * (s - smin)) / (smax - smin);
-    starty = pos0[1] + ((pos1[1] - pos0[1]) * (s - smin)) / (smax - smin);
+    // A range driven by another element can initially have zero length.
+    if (diff === 0) {
+        startx = pos0[0];
+        starty = pos0[1];
+    } else {
+        startx = pos0[0] + ((pos1[0] - pos0[0]) * (s - smin)) / diff;
+        starty = pos0[1] + ((pos1[1] - pos0[1]) * (s - smin)) / diff;
+    }
 
     // glider point
     // attr = Type.copyAttributes(attributes, board.options, 'slider');
@@ -320,6 +331,19 @@ JXG.createSlider = function (board, parents, attributes) {
      */
     p3._smin = smin;
 
+    // Snapping, labels and Value() read the same numeric bounds. Leave
+    // ordinary sliders on the native glider update path.
+    if (Type.isFunction(min) || Type.isFunction(max)) {
+        update = p3.update;
+        p3.update = function (fromParent) {
+            if (this.needsUpdate) {
+                this._smin = Type.evaluate(min);
+                this._smax = Type.evaluate(max);
+            }
+            return update.call(this, fromParent);
+        };
+    }
+
     /**
      * Sets the maximum value of the slider.
      * @memberOf Slider.prototype
@@ -329,7 +353,7 @@ JXG.createSlider = function (board, parents, attributes) {
      * @returns {Object} this object
      */
     p3.setMax = function (val) {
-        this._smax = val;
+        max = this._smax = val;
         return this;
     };
 
@@ -363,7 +387,7 @@ JXG.createSlider = function (board, parents, attributes) {
      * @returns {Object} this object
      */
     p3.setMin = function (val) {
-        this._smin = val;
+        min = this._smin = val;
         return this;
     };
 
@@ -499,7 +523,7 @@ JXG.createSlider = function (board, parents, attributes) {
                         return 0;
                     }
 
-                    return (d / dFull) * diff + smin;
+                    return (d / dFull) * (p3._smax - p3._smin) + p3._smin;
                 }
             ],
             attr.ticks
