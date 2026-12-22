@@ -73,7 +73,7 @@ describe("Transformed points in board exports", function () {
             try {
                 base = board.create("point", [1, 2]);
                 shift = board.create("transform", [2, 3], {type: "translate"});
-                turn = board.create("transform", [Math.PI / 2], {type: "rotate"});
+                turn = board.create("transform", [Math.PI / 2, [1, 2]], {type: "rotate"});
                 translated = board.create("point", [base, shift]);
                 rotated = board.create("point", [base, [shift, turn]]);
                 scale = board.create("transform", [[[2, 0], [0, 3]]], {type: "affinematrix"});
@@ -92,15 +92,15 @@ describe("Transformed points in board exports", function () {
                 mapped = board.objects[mapped.id];
                 expect(translated.X()).toBe(3);
                 expect(translated.Y()).toBe(5);
-                expect(rotated.X()).toBeCloseTo(-5, 10);
-                expect(rotated.Y()).toBeCloseTo(3, 10);
+                expect(rotated.X()).toBeCloseTo(-2, 10);
+                expect(rotated.Y()).toBeCloseTo(4, 10);
                 expect(mapped.X()).toBe(8);
                 expect(mapped.Y()).toBe(6);
                 board.objects[base.id].moveTo([-3, 1]);
                 expect(translated.X()).toBe(-1);
                 expect(translated.Y()).toBe(4);
-                expect(rotated.X()).toBeCloseTo(-4, 10);
-                expect(rotated.Y()).toBeCloseTo(-1, 10);
+                expect(rotated.X()).toBeCloseTo(-1, 10);
+                expect(rotated.Y()).toBeCloseTo(0, 10);
                 expect(mapped.X()).toBe(-3);
                 expect(mapped.Y()).toBe(3);
             } finally {

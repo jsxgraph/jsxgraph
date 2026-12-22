@@ -428,7 +428,7 @@ JXG.Dump = {
      * @private
      */
     _scriptParents: function (board, element, jessie) {
-        var point, i, t, values, transforms,
+        var point, i, t, values, transforms, numeric,
             parents = element.parents.join(", ");
 
         if (element.type !== "point" || element.parents.length !== 1) {
@@ -444,9 +444,10 @@ JXG.Dump = {
             t = point.transformations[i];
             // Matrix and affinematrix take nested arrays, so isNumericMatrix
             // is false even when every entry is a constant.
-            if (t.is3D || (!t.isNumericMatrix && (
-                !Type.isArray(t.evalParam) || ![].concat.apply([], t.evalParam).every(Number.isFinite)
-            ))) {
+            numeric = t.isNumericMatrix ||
+                (t.transformationType === 'rotate' && t._numericRotation) ||
+                (Type.isArray(t.evalParam) && [].concat.apply([], t.evalParam).every(Number.isFinite));
+            if (t.is3D || !numeric) {
                 return parents;
             }
             t.update();
