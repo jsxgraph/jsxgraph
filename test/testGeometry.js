@@ -66,6 +66,24 @@ describe("Test geometry functions", function () {
         });
     });
 
+    it("restores foreign objects and images to their own types after freeing a glider", function () {
+        var line = board.create("line", [[0, 0], [1, 0]]),
+            foreign = board.create("foreignobject", ["<div>Test</div>", [1, 2], [1, 1]]),
+            image = board.create("image", ["data:,", [1, 2], [1, 1]]);
+
+        [foreign, image].forEach(function (element) {
+            var type = element.type, elType = element.elType;
+
+            element.makeGlider(line);
+            expect(element.elType).toBe("glider");
+            element.free();
+            board.update();
+            expect(element.type).toBe(type);
+            expect(element.elType).toBe(elType);
+            expect(element.slideObject).toBeNull();
+        });
+    });
+
     it("circumcenterMidpoint returns the circumcenter", function () {
         var A = board.create("point", [0, 0]),
             B = board.create("point", [2, 0]),
