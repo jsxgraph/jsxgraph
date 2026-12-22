@@ -149,7 +149,7 @@ highlightElement(graph_f, "graph", "highlightDarkBlue");
  * x0 and f(x0)
  */
 
-// coordonate for parallel line to x-axis
+// coordinate for parallel line to x-axis
 var cx = -0.5;
 
 // start x0
@@ -238,7 +238,7 @@ var line_x0_fx0_0_fx0 = board.create('line', [point_x0_fx0, point_0_fx0], {
  * epsilon
  */
 
-// coordonate for parallel line to y-axis
+// coordinate for parallel line to y-axis
 var cx = -1.1;
 
 // point (cx;f(x0))
@@ -381,7 +381,7 @@ var line_cx_fx0_minus_epsilon_0_fx0_minus_epsilon = board.create('line', [point_
  * delta
  */
 
-// coordonate for parallel line to x-axis
+// coordinate for parallel line to x-axis
 var cy = -1.25;
 
 // point (x0;cy)
