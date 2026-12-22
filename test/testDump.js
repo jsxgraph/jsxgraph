@@ -27,6 +27,40 @@
     and <https://opensource.org/licenses/MIT/>.
  */
 
+describe("Text literals in board exports", function () {
+    ["toJessie", "toJavaScript"].forEach(function (method) {
+        it("preserves quotes and backslashes in " + method, function () {
+            var container = document.createElement("div"),
+                values = ['He said "hello"', '"quoted"', "'single'", "C:\\notes\\test"],
+                board, ids, script;
+
+            container.style.cssText = "width: 200px; height: 200px;";
+            document.body.appendChild(container);
+            board = JXG.JSXGraph.initBoard(container, {renderer: "no", resize: {enabled: false}});
+            try {
+                ids = values.map(function (value, index) {
+                    return board.create("text", [0, index, value]).id;
+                });
+                script = JXG.Dump[method](board);
+                ids.forEach(function (id) {
+                    board.removeObject(id);
+                });
+                if (method === "toJessie") {
+                    board.jc.parse(script);
+                } else {
+                    new Function("board", script)(board);
+                }
+                ids.forEach(function (id, index) {
+                    expect(board.objects[id].plaintext).toBe(values[index]);
+                });
+            } finally {
+                JXG.JSXGraph.freeBoard(board);
+                container.remove();
+            }
+        });
+    });
+});
+
 describe("Test JXG.Dump", function () {
     var board;
 
@@ -75,7 +109,7 @@ describe("Test JXG.Dump", function () {
         txt = JXG.Dump.toJessie(board);
 
         expect(txt.indexOf("point(2, 1) <<")).toBeGreaterThan(-1);
-        expect(txt.indexOf('text(1, 3, 2, "test") <<')).not.toBeNull();
+        expect(txt).toContain('text(1, 3, 2, "test") <<');
 
         // 16.7.2026:
         // Before we added 2 board.sketches

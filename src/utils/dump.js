@@ -332,10 +332,11 @@ JXG.Dump = {
                     if (
                         !(json === true) && // This is needed in Dump.toJSON()
                         Type.isString(element.parents[s]) &&
-                        element.parents[s][0] !== "'" &&
-                        element.parents[s][0] !== '"'
+                        (element.type === "text" ||
+                            (element.parents[s][0] !== "'" && element.parents[s][0] !== '"'))
                     ) {
-                        element.parents[s] = '"' + element.parents[s] + '"';
+                        // Text content is a literal even when it starts with a quote.
+                        element.parents[s] = '"' + element.parents[s].replace(/["\\]/g, "\\$&") + '"';
                     } else if (Type.isArray(element.parents[s])) {
                         element.parents[s] = "[" + element.parents[s].toString() + "]";
                     }
