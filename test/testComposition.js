@@ -44,6 +44,30 @@ describe("Test JXG.Composition", function () {
         showNavigation: false
     });
 
+    it("restores the current integral bounds from JessieCode", function () {
+        var container = document.createElement("div"),
+            plot, curve, integral, script;
+
+        container.style.cssText = "width: 200px; height: 200px;";
+        document.body.appendChild(container);
+        plot = JXG.JSXGraph.initBoard(container, {renderer: "no", resize: {enabled: false}});
+        try {
+            curve = plot.create("functiongraph", ["x^2", -3, 3]);
+            integral = plot.create("integral", [[-1, 2], curve]);
+            integral.curveLeft.moveTo([1, 1]);
+            script = JXG.Dump.toJessie(plot);
+            plot.removeObject(curve);
+            plot.jc.parse(script);
+            integral = plot.objects[integral.id];
+            expect(integral.curveLeft.X()).toBeCloseTo(1, 8);
+            expect(integral.curveRight.X()).toBeCloseTo(2, 8);
+            expect(integral.Value()).toBeCloseTo(7 / 3, 8);
+        } finally {
+            JXG.JSXGraph.freeBoard(plot);
+            container.remove();
+        }
+    });
+
     it("constructor", function () {
         var p = board.create("point", [0, 0], { id: "elId" }),
             c = new JXG.Composition({
