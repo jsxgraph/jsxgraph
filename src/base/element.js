@@ -544,52 +544,53 @@ JXG.extend(
          * @returns {JXG.Object} reference to the object itself
          */
         removeChild: function (obj) {
-            //var el, el2;
+            var id;
 
+            if (this.childElements[obj.id] !== obj) {
+                return this;
+            }
             delete this.childElements[obj.id];
+
+            // Only paths to this child and its descendants can have changed.
             this.removeDescendants(obj);
-            delete obj.ancestors[this.id];
-
-            /*
-             // I do not know if these addDescendants stuff has to be adapted to removeChild. A.W.
-            for (el in this.descendants) {
-                if (this.descendants.hasOwnProperty(el)) {
-                    delete this.descendants[el].ancestors[this.id];
-
-                    for (el2 in this.ancestors) {
-                        if (this.ancestors.hasOwnProperty(el2)) {
-                            this.descendants[el].ancestors[this.ancestors[el2].id] = this.ancestors[el2];
-                        }
-                    }
+            for (id in obj.descendants) {
+                if (obj.descendants.hasOwnProperty(id)) {
+                    this.removeDescendants(obj.descendants[id]);
                 }
             }
-
-            for (el in this.ancestors) {
-                if (this.ancestors.hasOwnProperty(el)) {
-                    for (el2 in this.descendants) {
-                        if (this.descendants.hasOwnProperty(el2)) {
-                            this.ancestors[el].descendants[this.descendants[el2].id] = this.descendants[el2];
-                        }
-                    }
-                }
-            }
-            */
             return this;
         },
 
         /**
-         * Removes the given object from the descendants list of this object and all its child objects.
-         * @param {JXG.GeometryElement} obj The element that is to be removed from the descendants list.
+         * Drop a dependency only when the last path to obj has disappeared.
+         * Propagate that change to direct parents, keeping both maps in sync.
+         * @param {JXG.GeometryElement} obj The former child or one of its descendants.
          * @private
-         * @returns {JXG.Object} reference to the object itself
+         * @returns {JXG.GeometryElement} Reference to this element.
          */
         removeDescendants: function (obj) {
-            var el;
+            var id, child, parent;
+
+            if (this.descendants[obj.id] !== obj) {
+                return this;
+            }
+            for (id in this.childElements) {
+                if (this.childElements.hasOwnProperty(id)) {
+                    child = this.childElements[id];
+                    if (child === obj || child.descendants[obj.id] === obj) {
+                        return this;
+                    }
+                }
+            }
 
             delete this.descendants[obj.id];
-            for (el in obj.childElements) {
-                if (obj.childElements.hasOwnProperty(el)) {
-                    this.removeDescendants(obj.childElements[el]);
+            delete obj.ancestors[this.id];
+            for (id in this.ancestors) {
+                if (this.ancestors.hasOwnProperty(id)) {
+                    parent = this.ancestors[id];
+                    if (parent.childElements[this.id] === this) {
+                        parent.removeDescendants(obj);
+                    }
                 }
             }
             return this;
