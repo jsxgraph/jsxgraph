@@ -1088,7 +1088,9 @@ JXG.extend(
             if (str === "") {
                 str = "M 0 0";
             }
-            node.setAttributeNS(null, "d", str);
+            if (node.getAttributeNS(null, "d") !== str) {
+                node.setAttributeNS(null, "d", str);
+            }
         },
 
         // Already documented in JXG.AbstractRenderer
@@ -1147,7 +1149,7 @@ JXG.extend(
             var i,
                 points = el._getPathPoints ? el._getPathPoints() : el.points,
                 scr, scx, scy,
-                len,
+                cache, xy, len,
                 symbm = ' M ',
                 symbl = ' L ',
                 symbc = ' C ',
@@ -1161,18 +1163,49 @@ JXG.extend(
                 // xl, xr, yl, yr,
                 pStr = '';
 
-            if (el.numberPoints <= 0) {
+            len = el.numberPoints <= 0 ? 0 : Math.min(points.length, el.numberPoints);
+            if (el.visPropOld && (el.bezierDegree !== 1 || len < 2)) {
+                el.visPropOld.svgPath = null;
+            }
+            if (len <= 0) {
                 return '';
             }
 
-            len = Math.min(points.length, el.numberPoints);
-
             if (el.bezierDegree === 1) {
+                // Samples are mutable. Compare screen coordinates, including
+                // NaN pen lifts, before converting them to decimal strings.
+                if (el.visPropOld && len >= 2 && Number.isInteger(len)) {
+                    cache = el.visPropOld.svgPath;
+                    if (cache && cache.xy.length === 2 * len && cache.limit === M) {
+                        xy = cache.xy;
+                        for (i = 0; i < len; i++) {
+                            scr = points[i] && points[i].scrCoords;
+                            if (!scr || !Object.is(scr[1], xy[2 * i]) || !Object.is(scr[2], xy[2 * i + 1])) {
+                                break;
+                            }
+                        }
+                        if (i === len) {
+                            return cache.path;
+                        }
+                    } else {
+                        xy = new Float64Array(2 * len);
+                    }
+                    el.visPropOld.svgPath = null;
+                }
                 for (i = 0; i < len; i++) {
                     if (points[i] === undefined) {
+                        xy = null;
                         continue;
                     }
                     scr = points[i].scrCoords;
+                    if (xy) {
+                        if (typeof scr[1] === 'number' && typeof scr[2] === 'number') {
+                            xy[2 * i] = scr[1];
+                            xy[2 * i + 1] = scr[2];
+                        } else {
+                            xy = null;
+                        }
+                    }
                     if (isNaN(scr[1]) || isNaN(scr[2])) {
                         // PenUp
                         nextSymb = symbm;
@@ -1255,6 +1288,9 @@ JXG.extend(
                         pStr += nextSymb + scx + ' ' + scy; // '+' seems to be faster than 'join' now (webkit and firefox)
                         nextSymb = symbl;
                     }
+                }
+                if (xy) {
+                    el.visPropOld.svgPath = {xy: xy, limit: M, path: pStr};
                 }
             } else if (el.bezierDegree === 3) {
                 i = 0;
