@@ -952,7 +952,7 @@ JXG.extend(
 
     updateDepthOrdering: function () {
         var id, el,
-            i, j, l, layers, lay, group, node;
+            i, j, l, layers, lay, group, node, before;
 
         // Collect elements for depth ordering layer-wise
         layers = this.evalVisProp('depthorder.layers');
@@ -992,16 +992,21 @@ JXG.extend(
                     l.sort(this.compareDepth.bind(this));
                 }
 
-                // setLayer appends the sorted nodes after all other objects.
-                // Check the actual tail, since a 2D element or another view
-                // can change the SVG order even when the depths are unchanged.
+                // Build the sorted tail from right to left. Only insert a node
+                // when it is not already next to its sorted successor.
                 group = this.board.renderer.layer && this.board.renderer.layer[lay];
                 node = group && group.lastChild;
+                before = null;
                 for (j = l.length - 1; j >= 0; j--) {
-                    if (!node || node !== l[j].element2D.rendNode) {
-                        break;
+                    el = l[j].element2D;
+                    if (!node || node !== el.rendNode) {
+                        if (!group || !this.board.renderer.setLayer._supportsBefore) {
+                            break;
+                        }
+                        this.board.renderer.setLayer(el, lay, before);
                     }
-                    node = node.previousSibling;
+                    before = el.rendNode;
+                    node = before.previousSibling;
                 }
                 if (j < 0) {
                     continue;

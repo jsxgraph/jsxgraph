@@ -142,4 +142,65 @@ describe("View3D SVG depth order", function () {
         expect(a.element2D.rendNode.previousSibling).toBe(other.rendNode);
         expect(updateAndCountMoves(layer)).toBe(0);
     });
+
+    it("moves just one node when two points cross inside a layer", function () {
+        var z = -0.25,
+            a = point(-0.5, 14),
+            b = point(function () { return z; }, 14),
+            c = point(0, 14),
+            d = point(0.5, 14),
+            layer = board.renderer.layer[14],
+            observer = new MutationObserver(function () {}),
+            added = [];
+
+        board.update();
+        observer.observe(layer, { childList: true });
+        z = 0.25;
+        board.update();
+        observer.takeRecords().forEach(function (change) {
+            added.push.apply(added, change.addedNodes);
+        });
+        observer.disconnect();
+        expect(added.length).toBe(1);
+        expect(view.depthOrdered[14]).toEqual([a, c, b, d]);
+        expect(layer.lastChild).toBe(d.element2D.rendNode);
+        expect(layer.lastChild.previousSibling).toBe(b.element2D.rendNode);
+        expect(b.element2D.rendNode.previousSibling).toBe(c.element2D.rendNode);
+        expect(c.element2D.rendNode.previousSibling).toBe(a.element2D.rendNode);
+    });
+
+    it("inserts detached nodes in place without moveBefore", function () {
+        var a = point(-0.5, 14),
+            b = point(0.5, 14),
+            layer = board.renderer.layer[14],
+            insert;
+
+        board.update();
+        layer.moveBefore = undefined;
+        a.element2D.rendNode.remove();
+        insert = spyOn(layer, "insertBefore").and.callThrough();
+        board.update();
+        expect(insert).toHaveBeenCalledWith(a.element2D.rendNode, b.element2D.rendNode);
+        expect(layer.lastChild).toBe(b.element2D.rendNode);
+        expect(b.element2D.rendNode.previousSibling).toBe(a.element2D.rendNode);
+    });
+
+    it("keeps the forward append order for a two-argument setLayer override", function () {
+        var a = point(-0.5, 14),
+            b = point(0.5, 14),
+            layer = board.renderer.layer[14],
+            original = board.renderer.setLayer,
+            moved = [];
+
+        board.update();
+        layer.appendChild(a.element2D.rendNode);
+        board.renderer.setLayer = function (element, level) {
+            moved.push(element);
+            original.call(this, element, level);
+        };
+        board.update();
+        expect(moved).toEqual([a.element2D, b.element2D]);
+        expect(layer.lastChild).toBe(b.element2D.rendNode);
+        expect(b.element2D.rendNode.previousSibling).toBe(a.element2D.rendNode);
+    });
 });
