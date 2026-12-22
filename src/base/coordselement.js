@@ -1491,7 +1491,7 @@ JXG.extend(
                 this.elType = 'text';
             } else if (this.elementClass === Const.OBJECT_CLASS_OTHER) {
                 this.type = this._org_type;
-                this.elType = 'image';
+                this.elType = this.type === Const.OBJECT_TYPE_FOREIGNOBJECT ? 'foreignobject' : 'image';
             }
         },
 
