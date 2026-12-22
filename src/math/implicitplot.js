@@ -550,7 +550,7 @@ Type.extend(
                 steps = 0,
                 k = 0,
                 loop_closed = false,
-                k0, k1, denom, dist, progress,
+                k0, k1, denom, dist, progress, residual,
                 kappa, delta, alpha,
                 factor,
                 point_added = false,
@@ -722,10 +722,21 @@ Type.extend(
 
                     v[0] = w[0];
                     v[1] = w[1];
+                    residual = this.f(v[0], v[1]);
                     k++;
-                } while (k < 20 &&
-                    Math.abs(this.f(v[0], v[1])) > this.config.tol_newton
-                );
+                } while (k < 20 && Math.abs(residual) > this.config.tol_newton);
+
+                // The predictor or a Newton step may have left the function's domain.
+                // Retry from the last valid point, down to the critical step size.
+                if (!isFinite(residual) || !isFinite(v[0]) || !isFinite(v[1])) {
+                    if (h <= this.config.h_critical) {
+                        break;
+                    }
+                    h *= 0.5;
+                    point_added = false;
+                    steps++;
+                    continue;
+                }
 
                 delta = k0;
                 if (k > 1) {

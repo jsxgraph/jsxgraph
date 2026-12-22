@@ -54,6 +54,30 @@ describe("Test plotting of curves", function () {
         expect(l).toBeGreaterThan(400);
     });
 
+    it("Traces a semicircle up to both limits of the square root domain", function () {
+        var c = board.create("implicitcurve", ["y - sqrt(9 - x^2)"]),
+            last = c.dataX.length - 1;
+
+        expect(c.dataX.every(Number.isFinite)).toBeTrue();
+        expect(c.dataY.every(Number.isFinite)).toBeTrue();
+        expect(Math.abs(c.dataX[0] - c.dataX[last])).toBeCloseTo(6, 4);
+        expect(c.dataY[0]).toBeCloseTo(0, 2);
+        expect(c.dataY[last]).toBeCloseTo(0, 2);
+    });
+
+    it("Retries a finite Newton correction outside the implicit function domain", function () {
+        var f = function (x, y) {
+                return x < 0 ? NaN : y - 20 * x * x;
+            },
+            plotter = new JXG.Math.ImplicitPlot([-1, 1, 1, -1], {}, f),
+            path = plotter.tracing([1, 0.05, 0.05], 1),
+            last = path[0].length - 1;
+
+        expect(path[0][last]).toBeGreaterThanOrEqual(0);
+        expect(path[0][last]).toBeLessThan(0.001);
+        expect(f(path[0][last], path[1][last])).toBeCloseTo(0, 6);
+    });
+
     it("Drops removed data points before computing curve bounds and visibility", function () {
         var c = board.create("curve", [[0, 1, 4], [0, 1, -3]]),
             observer = new MutationObserver(function () {}),
