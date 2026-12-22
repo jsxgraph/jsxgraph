@@ -940,13 +940,9 @@ JXG.extend(
         },
 
         /**
-         * Template for dynamic charts update.
-         * This method is used to compute new entries
-         * for the arrays this.dataX and
-         * this.dataY. It is used in update.
-         * Default is an empty method, can be overwritten
-         * by the user.
+         * Internal placeholder called by the chart's update method.
          *
+         * @private
          * @returns {JXG.Chart} Reference to this chart object.
          */
         updateDataArray: function () {
@@ -962,7 +958,7 @@ JXG.extend(
  * @elementclass various
  * @augments JXG.Chart
  * @constructor
- * @type JXG.Chart
+ * @type Array
  * @throws {Exception} If the element cannot be constructed with the given parent objects an exception is thrown.
  *
  * For more examples see
@@ -987,6 +983,10 @@ JXG.extend(
  * separated list of strings of the possible chart types
  * 'bar', 'fit', 'line',  'pie', 'point', 'radar', 'spline'.
  *
+ * For data supplied in arrays, the result contains one entry per chart style,
+ * in `chartStyle` order. The entry for `'bar'` is an array of polygons, one
+ * for each bar.
+ *
  * @see JXG.Chart#drawBar
  * @see JXG.Chart#drawFit
  * @see JXG.Chart#drawLine
@@ -997,6 +997,17 @@ JXG.extend(
  *
  * @param {Array} [x] Array of `x`-coordinates (default case, see below for alternatives)
  * @param {Array} y Array of `y`-coordinates (default case, see below for alternatives)
+ *
+ * @example <caption>Update bar heights from an external event</caption>
+ * const values = [1, 2, 3];
+ * const heights = values.map((_, i) => () => values[i]);
+ * board.create('chart', [[0, 1, 2], heights], { chartStyle: 'bar' });
+ *
+ * // Call this from an event handler after the board and chart are set up.
+ * function updateBars() {
+ *     values[1] += 1;
+ *     board.update();
+ * }
  *
  * @example <caption>Bar chart</caption>
  * board = JXG.JSXGraph.initBoard('jxgbox', {
