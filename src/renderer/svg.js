@@ -54,7 +54,7 @@ import Numerics from "../math/numerics.js";
  * @see JXG.NoRenderer
  */
 JXG.SVGRenderer = function (container, dim) {
-    var i;
+    var i, clipContainerId, clipURL, clipCSS;
 
     // docstring in AbstractRenderer
     this.type = 'svg';
@@ -274,10 +274,22 @@ JXG.SVGRenderer = function (container, dim) {
 
     // Already documented in JXG.AbstractRenderer
     this.setClipPath = function(el, val) {
+        var style = el.rendNode.style;
+
         if (val) {
-            el.rendNode.style.clipPath = this.toURL(this.uniqName('ClipFull'));
-        } else {
-            el.rendNode.style.removeProperty('clip-path');
+            if (clipContainerId !== this.container.id) {
+                clipContainerId = this.container.id;
+                clipURL = this.toURL(this.uniqName('ClipFull'));
+                clipCSS = null;
+            }
+            // CSS may quote the URL. Compare its serialized form with the
+            // live style so that outside changes and new nodes are handled.
+            if (style.clipPath !== clipCSS || style.getPropertyPriority('clip-path')) {
+                style.clipPath = clipURL;
+                clipCSS = style.clipPath;
+            }
+        } else if (style.clipPath) {
+            style.removeProperty('clip-path');
         }
         return this;
     };
