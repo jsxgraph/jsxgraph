@@ -42,6 +42,16 @@ import Color from "../utils/color.js";
 import Base64 from "../utils/base64.js";
 import Numerics from "../math/numerics.js";
 
+// Even writing the same value can invalidate SVG geometry or paint.
+// Compare with the live attribute so outside edits are still repaired.
+function setAttributeIfChanged(node, name, value) {
+    var str = String(value);
+
+    if (node.getAttributeNS(null, name) !== str) {
+        node.setAttributeNS(null, name, str);
+    }
+}
+
 /**
  * @class Uses SVG to implement the rendering methods defined in {@link JXG.AbstractRenderer}.
  *
@@ -1942,22 +1952,22 @@ JXG.extend(
             op = op > 0 ? op : 0;
             col = el.evalVisProp('fillcolor');
 
-            node2.setAttributeNS(null, "style", "stop-color:" + col + ";stop-opacity:" + op);
-            node3.setAttributeNS(
-                null,
+            setAttributeIfChanged(node2, "style", "stop-color:" + col + ";stop-opacity:" + op);
+            setAttributeIfChanged(
+                node3,
                 "style",
                 "stop-color:" +
                 el.evalVisProp('gradientsecondcolor') +
                 ";stop-opacity:" +
                 el.evalVisProp('gradientsecondopacity')
             );
-            node2.setAttributeNS(
-                null,
+            setAttributeIfChanged(
+                node2,
                 "offset",
                 el.evalVisProp('gradientstartoffset') * 100 + "%"
             );
-            node3.setAttributeNS(
-                null,
+            setAttributeIfChanged(
+                node3,
                 "offset",
                 el.evalVisProp('gradientendoffset') * 100 + "%"
             );
@@ -2000,18 +2010,18 @@ JXG.extend(
             }
 
             if (co >= 0) {
-                node.setAttributeNS(null, "x1", 0);
-                node.setAttributeNS(null, "x2", co * f);
+                setAttributeIfChanged(node, "x1", 0);
+                setAttributeIfChanged(node, "x2", co * f);
             } else {
-                node.setAttributeNS(null, "x1", -co * f);
-                node.setAttributeNS(null, "x2", 0);
+                setAttributeIfChanged(node, "x1", -co * f);
+                setAttributeIfChanged(node, "x2", 0);
             }
             if (si >= 0) {
-                node.setAttributeNS(null, "y1", 0);
-                node.setAttributeNS(null, "y2", si * f);
+                setAttributeIfChanged(node, "y1", 0);
+                setAttributeIfChanged(node, "y2", si * f);
             } else {
-                node.setAttributeNS(null, "y1", -si * f);
-                node.setAttributeNS(null, "y2", 0);
+                setAttributeIfChanged(node, "y1", -si * f);
+                setAttributeIfChanged(node, "y2", 0);
             }
         },
 
@@ -2028,12 +2038,12 @@ JXG.extend(
          * @param {Number} fr  SVG value fr (value between 0 and 1)
          */
         updateGradientCircle: function (node, cx, cy, r, fx, fy, fr) {
-            node.setAttributeNS(null, "cx", cx * 100 + "%"); // Center first color
-            node.setAttributeNS(null, "cy", cy * 100 + "%");
-            node.setAttributeNS(null, "r", r * 100 + "%");
-            node.setAttributeNS(null, "fx", fx * 100 + "%"); // Center second color / focal point
-            node.setAttributeNS(null, "fy", fy * 100 + "%");
-            node.setAttributeNS(null, "fr", fr * 100 + "%");
+            setAttributeIfChanged(node, "cx", cx * 100 + "%"); // Center first color
+            setAttributeIfChanged(node, "cy", cy * 100 + "%");
+            setAttributeIfChanged(node, "r", r * 100 + "%");
+            setAttributeIfChanged(node, "fx", fx * 100 + "%"); // Center second color / focal point
+            setAttributeIfChanged(node, "fy", fy * 100 + "%");
+            setAttributeIfChanged(node, "fr", fr * 100 + "%");
         },
 
         /* ********* Renderer control *********** */
