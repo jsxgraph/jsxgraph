@@ -153,6 +153,72 @@ describe("Test geometry functions", function () {
         expect(res).toEqual([[1, -1, 2], 1.5, 1]);
     });
 
+    it("Checks the finite end of a ray in either direction", function () {
+        var first = false,
+            last = true,
+            line = board.create("line", [[2, 3], [4, 1]], {
+                straightFirst: function () { return first; },
+                straightLast: function () { return last; }
+            }),
+            before = board.create("point", [1, 4]),
+            after = board.create("point", [5, 0]);
+
+        expect(before.isOn(line)).toBeFalse();
+        expect(after.isOn(line)).toBeTrue();
+        expect(line.point1.isOn(line)).toBeTrue();
+        first = true;
+        last = false;
+        expect(before.isOn(line)).toBeTrue();
+        expect(after.isOn(line)).toBeFalse();
+        expect(line.point2.isOn(line)).toBeTrue();
+        last = true;
+        expect(after.isOn(line)).toBeTrue();
+    });
+
+    it("Checks a bounded line like a segment unless alwaysIntersect is set", function () {
+        var segment = board.create("segment", [[2, 1], [2, 3]]),
+            line = board.create("line", [segment.point1, segment.point2], {
+                straightFirst: false, straightLast: false
+            });
+
+        [segment, line].forEach(function (el) {
+            expect(board.create("point", [2, 0]).isOn(el)).toBeFalse();
+            expect(board.create("point", [2, 4]).isOn(el)).toBeFalse();
+            expect(board.create("point", [2, 2]).isOn(el)).toBeTrue();
+            expect(board.create("point", [2, 4], {alwaysIntersect: true}).isOn(el)).toBeTrue();
+            expect(board.create("point", [3, 2], {alwaysIntersect: true}).isOn(el)).toBeFalse();
+        });
+    });
+
+    it("Evaluates a point's alwaysIntersect callback on each incidence test", function () {
+        var extend = false,
+            ray = board.create("line", [[2, 0], [3, 0]], {straightFirst: false}),
+            point = board.create("point", [1, 0], {
+                alwaysIntersect: function (p) { return extend && p.X() === 1; }
+            });
+
+        expect(point.isOn(ray)).toBeFalse();
+        extend = true;
+        expect(point.isOn(ray)).toBeTrue();
+        extend = false;
+        expect(point.isOn(ray)).toBeFalse();
+    });
+
+    it("Uses the ideal endpoint of a ray as a direction", function () {
+        var origin = board.create("point", [3, 2]),
+            direction = board.create("point", [0, 1, 0]),
+            forward = board.create("line", [origin, direction], {straightFirst: false}),
+            reverse = board.create("line", [direction, origin], {straightLast: false}),
+            before = board.create("point", [2, 2]),
+            after = board.create("point", [4, 2]);
+
+        [forward, reverse].forEach(function (ray) {
+            expect(before.isOn(ray)).toBeFalse();
+            expect(origin.isOn(ray)).toBeTrue();
+            expect(after.isOn(ray)).toBeTrue();
+        });
+    });
+
     it("Checks incidence on turtle strokes and excludes pen-up gaps", function () {
         var turtle = board.create("turtle", [0, 0, 0]);
 

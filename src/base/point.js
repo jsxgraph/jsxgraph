@@ -310,6 +310,7 @@ JXG.extend(
 
         /**
          * Test if the point is on (is incident with) element "el".
+         * For lines, respect straightFirst and straightLast unless the point has alwaysIntersect set.
          *
          * @param {JXG.GeometryElement} el
          * @param {Number} tol
@@ -369,31 +370,42 @@ JXG.extend(
          *
          */
         isOn: function (el, tol) {
-            var arr, crds;
+            var arr, crds, first, last, a, b, p, dx, dy;
 
             tol = tol || Mat.eps;
 
             if (Type.isPoint(el)) {
                 return this.Dist(el) < tol;
             } else if (el.elementClass === Const.OBJECT_CLASS_LINE) {
-                if (el.elType === "segment" && !this.evalVisProp('alwaysintersect')) {
-                    arr = JXG.Math.Geometry.projectCoordsToSegment(
-                        this.coords.usrCoords,
-                        el.point1.coords.usrCoords,
-                        el.point2.coords.usrCoords
-                    );
-                    if (
-                        arr[1] >= 0 &&
-                        arr[1] <= 1 &&
-                        Geometry.distPointLine(this.coords.usrCoords, el.stdform) < tol
-                    ) {
-                        return true;
-                    } else {
-                        return false;
-                    }
-                } else {
-                    return Geometry.distPointLine(this.coords.usrCoords, el.stdform) < tol;
+                p = this.coords.usrCoords;
+                if (!(Geometry.distPointLine(p, el.stdform) < tol)) {
+                    return false;
                 }
+                // Most extents are booleans. Callbacks and inherited values
+                // still need the full attribute evaluation.
+                first = el.visProp.straightfirst;
+                last = el.visProp.straightlast;
+                if (typeof first !== 'boolean' || typeof last !== 'boolean') {
+                    first = el.evalVisProp('straightfirst');
+                    last = el.evalVisProp('straightlast');
+                }
+                if ((first && last) ||
+                    (this.visProp.alwaysintersect && this.evalVisProp('alwaysintersect'))) {
+                    return true;
+                }
+
+                // Project onto the direction from a to b. An ideal endpoint
+                // supplies a direction but does not bound the line.
+                a = el.point1.coords.usrCoords;
+                b = el.point2.coords.usrCoords;
+                dx = a[0] * b[1] - b[0] * a[1];
+                dy = a[0] * b[2] - b[0] * a[2];
+                return (
+                    (first || Math.abs(a[0]) <= Mat.eps ||
+                        (p[1] - a[1]) * dx + (p[2] - a[2]) * dy >= 0) &&
+                    (last || Math.abs(b[0]) <= Mat.eps ||
+                        (p[1] - b[1]) * dx + (p[2] - b[2]) * dy <= 0)
+                );
             } else if (el.elementClass === Const.OBJECT_CLASS_CIRCLE) {
                 if (el.evalVisProp('hasinnerpoints')) {
                     return this.Dist(el.center) < el.Radius() + tol;
