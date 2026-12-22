@@ -2040,23 +2040,24 @@ Mat.Plot = {
     },
 
     getInterval: function (curve, ta, tb) {
-        var t_int,
-            // x_int,
-            y_int;
+        var board = curve.board,
+            mathLib = board.mathLib,
+            mathLibJXG = board.mathLibJXG,
+            prev = IntervalArithmetic.prev,
+            next = IntervalArithmetic.next;
 
-        //console.log('critical point', ta, tb);
-        IntervalArithmetic.disable();
-
-        t_int = IntervalArithmetic.Interval(ta, tb);
-        curve.board.mathLib = IntervalArithmetic;
-        curve.board.mathLibJXG = IntervalArithmetic;
-        // x_int = curve.X(t_int, true);
-        y_int = curve.Y(t_int, true);
-        curve.board.mathLib = Math;
-        curve.board.mathLibJXG = JXG.Math;
-
-        //console.log(x_int, y_int);
-        return y_int;
+        // JessieCode reads the board's math libraries while evaluating Y.
+        // Rounding is shared by all boards, including nested evaluations.
+        try {
+            IntervalArithmetic.disable();
+            board.mathLib = board.mathLibJXG = IntervalArithmetic;
+            return curve.Y(IntervalArithmetic.Interval(ta, tb), true);
+        } finally {
+            board.mathLib = mathLib;
+            board.mathLibJXG = mathLibJXG;
+            IntervalArithmetic.prev = prev;
+            IntervalArithmetic.next = next;
+        }
     },
 
     sign: function (v) {

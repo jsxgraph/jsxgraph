@@ -62,6 +62,52 @@ describe("Test ticks", function () {
         expect(board.defaultAxes.x.ticks[0].labels[1].plaintext).toEqual("1");
     });
 
+    it("respects the inset margin at both ends of a diagonal axis and its ticks", function () {
+        var axis = board.create("axis", [[0, 0], [1, -1.125]], {
+                margin: -50,
+                lastArrow: false,
+                ticks: {majorHeight: 10, minorHeight: 4, drawLabels: false}
+            }),
+            centers = axis.defaultTicks.ticks.map(function (tick) {
+                return tick[1][1];
+            });
+
+        // At x = 50 and 450 the axis is outside the inset rectangle.
+        expect(axis.rendNode.y1.baseVal.value).toBeCloseTo(50);
+        expect(axis.rendNode.y2.baseVal.value).toBeCloseTo(450);
+        expect(centers.length).toBeGreaterThan(1);
+        expect(Math.min.apply(null, centers)).toBeGreaterThanOrEqual(50);
+        expect(Math.max.apply(null, centers)).toBeLessThanOrEqual(450);
+        board.removeObject(axis);
+    });
+
+    it("ends a Canvas axis at the same inset as its ticks", function () {
+        var div = document.createElement("div"),
+            brd, context, scale;
+
+        function alpha(x) {
+            return context.getImageData(x * scale, 100 * scale, 1, 1).data[3];
+        }
+
+        div.style.cssText = "position:relative;width:200px;height:200px";
+        document.body.appendChild(div);
+        brd = JXG.JSXGraph.initBoard(div, {
+            renderer: "canvas",
+            boundingbox: [-10, 10, 10, -10],
+            resize: {enabled: false}
+        });
+        context = brd.renderer.context;
+        scale = context.canvas.width / brd.canvasWidth;
+        brd.create("axis", [[0, 0], [1, 0]], {margin: -50, strokeWidth: 2});
+
+        expect(alpha(25)).toBe(0);
+        expect(alpha(55)).toBeGreaterThan(0);
+        expect(alpha(145)).toBeGreaterThan(0);
+        expect(alpha(175)).toBe(0);
+        JXG.JSXGraph.freeBoard(brd);
+        div.remove();
+    });
+
     it("Test minTicksDistance when the minimal distance is a power of ten", function () {
         var brd, ticks, delta, div;
 
@@ -85,6 +131,43 @@ describe("Test ticks", function () {
         delta = ticks.getDistanceMajorTicks();
         expect(delta).toBeGreaterThanOrEqual(1000);
         expect(delta * brd.unitX / (ticks.evalVisProp('minorticks') + 1)).toBeGreaterThanOrEqual(50);
+        JXG.JSXGraph.freeBoard(brd);
+        document.body.removeChild(div);
+    });
+
+    it("keeps axes and labelled ticks visible at high zoom", function () {
+        var div = document.createElement("div"),
+            brd, x, y;
+
+        div.id = "jxgbox_ticks_zoom";
+        div.style.width = "500px";
+        div.style.height = "500px";
+        document.body.appendChild(div);
+        brd = JXG.JSXGraph.initBoard(div.id, {
+            boundingbox: [-2, 8, 8, -2],
+            axis: true,
+            resize: {enabled: false},
+            zoom: {max: 9999999}
+        });
+        x = brd.defaultAxes.x;
+        y = brd.defaultAxes.y;
+
+        [20000, 9999999].forEach(function (zoom) {
+            brd.setBoundingBox([-2 / zoom, 8 / zoom, 8 / zoom, -2 / zoom]);
+            expect(x.rendNode.getTotalLength()).toBeGreaterThan(450);
+            expect(x.rendNode.y1.baseVal.value).toBeCloseTo(400);
+            expect(y.rendNode.getTotalLength()).toBeGreaterThan(450);
+            expect(y.rendNode.x1.baseVal.value).toBeCloseTo(100);
+            [x, y].forEach(function (axis) {
+                var ticks = axis.defaultTicks,
+                    labels = ticks.labelsData.filter(Boolean);
+
+                expect(ticks.ticks.length).toBeGreaterThan(10);
+                expect(labels.length).toBeGreaterThan(1);
+                expect(labels.map(function (label) { return label.t; })).not.toContain("0");
+            });
+        });
+
         JXG.JSXGraph.freeBoard(brd);
         document.body.removeChild(div);
     });
@@ -117,5 +200,30 @@ describe("Test ticks", function () {
         expect(ticks.rendNode.style.visibility).toEqual("inherit");
         JXG.JSXGraph.freeBoard(brd);
         document.body.removeChild(div);
+    });
+
+    it("places major ticks every 100 units on a vertical axis", function () {
+        var div = document.createElement("div"),
+            brd, axis, ticks;
+
+        div.style.cssText = "width: 500px; height: 500px";
+        document.body.appendChild(div);
+        brd = JXG.JSXGraph.initBoard(div, {
+            boundingbox: [-4, 450, 4, -450],
+            resize: {enabled: false}
+        });
+        try {
+            axis = brd.create("line", [[0, 0], [0, 1]]);
+            ticks = brd.create("ticks", [axis], {
+                insertTicks: false, ticksDistance: 100, minorTicks: 0, drawLabels: true
+            });
+            expect(ticks.ticksDelta).toBe(100);
+            expect(ticks.labels.map(function (label) {
+                return label.plaintext;
+            })).toEqual(jasmine.arrayContaining(["100", "200", "300", "400"]));
+        } finally {
+            JXG.JSXGraph.freeBoard(brd);
+            div.remove();
+        }
     });
 });

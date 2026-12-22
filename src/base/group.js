@@ -39,6 +39,7 @@
 
 import JXG from "../jxg.js";
 import Const from "./constants.js";
+import GeometryElement from "./element.js";
 import Mat from "../math/math.js";
 import Geometry from "../math/geometry.js";
 import Type from "../utils/type.js";
@@ -154,44 +155,18 @@ JXG.extend(
         },
 
         /**
-         * Adds ids of elements to the array this.parents. This is a copy
-         * of {@link Element.addParents}.
-         * @param {Array} parents Array of elements or ids of elements.
-         * Alternatively, one can give a list of objects as parameters.
-         * @returns {JXG.Object} reference to the object itself.
-         **/
-        addParents: function (parents) {
-            var i, len, par;
-
-            if (Type.isArray(parents)) {
-                par = parents;
-            } else {
-                par = arguments;
-            }
-
-            len = par.length;
-            for (i = 0; i < len; ++i) {
-                if (Type.isId(this.board, par[i])) {
-                    this.parents.push(par[i]);
-                } else if (Type.exists(par[i].id)) {
-                    this.parents.push(par[i].id);
-                }
-            }
-
-            this.parents = Type.uniqueArray(this.parents);
-        },
+         * Adds parent ids to this group.
+         * @see JXG.GeometryElement#addParents
+         */
+        addParents: GeometryElement.prototype.addParents,
 
         /**
-         * Sets ids of elements to the array this.parents. This is a copy
-         * of {@link Element.setParents}
-         * First, this.parents is cleared. See {@link JXG.Group#addParents}.
-         * @param {Array} parents Array of elements or ids of elements.
-         * Alternatively, one can give a list of objects as parameters.
-         * @returns {JXG.Object} reference to the object itself.
-         **/
+         * Sets the parent ids of this group.
+         * @see JXG.GeometryElement#setParents
+         * @returns {JXG.Group} Reference to this group.
+         */
         setParents: function (parents) {
-            this.parents = [];
-            this.addParents(parents);
+            GeometryElement.prototype.setParents.apply(this, arguments);
             return this;
         },
 

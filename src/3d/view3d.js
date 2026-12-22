@@ -1033,6 +1033,13 @@ JXG.extend(
         return this;
     },
 
+    // Documented in GeometryElement.
+    remove: function () {
+        this.pointerUpHandler();
+        Env.removeEvent(this.board.containerObj, 'pointerdown', this.pointerDownHandler, this);
+        return GeometryElement.prototype.remove.call(this);
+    },
+
     removeObject: function (object, saveMethod) {
         var i, el, le, o, fst, face, gone, list;
 
@@ -1840,13 +1847,7 @@ JXG.extend(
      * @returns {Object} Reference to the view.
      */
     nextView: function () {
-        var views = this.evalVisProp('values'),
-            n = this.visProp._currentview;
-
-        n = (n + 1) % views.length;
-        this.setCurrentView(n);
-
-        return this;
+        return this.setCurrentView(this.visProp._currentview + 1);
     },
 
     /**
@@ -1861,13 +1862,7 @@ JXG.extend(
      * @returns {Object} Reference to the view.
      */
     previousView: function () {
-        var views = this.evalVisProp('values'),
-            n = this.visProp._currentview;
-
-        n = (n + views.length - 1) % views.length;
-        this.setCurrentView(n);
-
-        return this;
+        return this.setCurrentView(this.visProp._currentview - 1);
     },
 
     /**
@@ -1885,6 +1880,9 @@ JXG.extend(
     setCurrentView: function (n) {
         var views = this.evalVisProp('values');
 
+        if (views.length === 0) {
+            return this;
+        }
         if (n < 0 || n >= views.length) {
             n = ((n % views.length) + views.length) % views.length;
         }
@@ -1896,7 +1894,7 @@ JXG.extend(
     },
 
     /**
-     * Controls 2-degree navigation in az direction using  pointer.
+     * Controls azimuth and elevation navigation using a pointer.
      *
      * @private
      *
@@ -1904,9 +1902,12 @@ JXG.extend(
      * @returns view
      */
     _az_elEventHandler: function (evt) {
-        var smax = this.az_slide._smax,
-            smin = this.az_slide._smin,
-            speed = (smax - smin) / this.board.canvasWidth * (this.evalVisProp('az.pointer.speed')),
+        var azMax = this.az_slide._smax,
+            azMin = this.az_slide._smin,
+            elMax = this.el_slide._smax,
+            elMin = this.el_slide._smin,
+            azSpeed = (azMax - azMin) / this.board.canvasWidth * this.evalVisProp('az.pointer.speed'),
+            elSpeed = (elMax - elMin) / this.board.canvasHeight * this.evalVisProp('el.pointer.speed'),
             deltaX, // = evt.movementX,
             deltaY, // = evt.movementY
             az = this.az_slide.Value(),
@@ -1924,34 +1925,32 @@ JXG.extend(
 
         if (this.evalVisProp('az.pointer.enabled') && (deltaX !== 0) && evt.key == null) {
             // delta *= (Math.abs(delta) > 100) ? 0.03 : 1;
-            az += deltaX * speed;
+            az += deltaX * azSpeed;
         }
         if (this.evalVisProp('el.pointer.enabled') && (deltaY !== 0) && evt.key == null) {
-            el += deltaY * speed;
+            el += deltaY * elSpeed;
         }
 
-        // Project the calculated az value to a usable value in the interval [smin,smax]
+        // Project the calculated az value into the azimuth slider range
         // Use modulo if continuous is true
         if (this.evalVisProp('az.continuous')) {
-            az = Mat.wrap(az, smin, smax);
+            az = Mat.wrap(az, azMin, azMax);
         } else {
             if (az > 0) {
-                az = Math.min(smax, az);
+                az = Math.min(azMax, az);
             } else if (az < 0) {
-                az = Math.max(smin, az);
+                az = Math.max(azMin, az);
             }
         }
-        // Project the calculated el value to a usable value in the interval [smin,smax]
+        // Project the calculated el value into the elevation slider range
         // Use modulo if continuous is true and the trackball is disabled
-        smax = this.el_slide._smax;
-        smin = this.el_slide._smin;
         if (this.evalVisProp('el.continuous') && !this.trackballEnabled) {
-            el = Mat.wrap(el, smin, smax);
+            el = Mat.wrap(el, elMin, elMax);
         } else {
             if (el > 0) {
-                el = Math.min(smax, el);
+                el = Math.min(elMax, el);
             } else if (el < 0) {
-                el = Math.max(smin, el);
+                el = Math.max(elMin, el);
             }
         }
 
@@ -1975,8 +1974,10 @@ JXG.extend(
             az = this.az_slide.Value(),
             el = this.el_slide.Value();
 
-        delta = evt.screenX - this._lastPos.x;
-        this._lastPos.x = evt.screenX;
+        if (evt.key == null) {
+            delta = evt.screenX - this._lastPos.x;
+            this._lastPos.x = evt.screenX;
+        }
 
         // Doesn't allow navigation if another moving event is triggered
         if (this.board.mode === this.board.BOARD_MODE_DRAG || !this.board._change3DView) {
@@ -2030,8 +2031,10 @@ JXG.extend(
             az = this.az_slide.Value(),
             el = this.el_slide.Value();
 
-        delta = evt.screenY - this._lastPos.y;
-        this._lastPos.y = evt.screenY;
+        if (evt.key == null) {
+            delta = evt.screenY - this._lastPos.y;
+            this._lastPos.y = evt.screenY;
+        }
 
         // Doesn't allow navigation if another moving event is triggered
         if (this.board.mode === this.board.BOARD_MODE_DRAG || !this.board._change3DView) {
@@ -2165,22 +2168,28 @@ JXG.extend(
      * @returns view
      */
     pointerDownHandler: function (evt) {
-        var neededButton, neededKey, target;
+        var neededButton, neededKey, target,
+            view = this,
+            board = this.board,
+            pointerId = evt.pointerId,
+            listeners = [],
+            listen = function (node, type, handler, options) {
+                    // Keep the original targets even if 'outside' changes during the drag.
+                    var listener = function (event) {
+                        if (type === 'wheel' || event.pointerId === pointerId) {
+                            handler.call(view, event);
+                        }
+                    };
 
-        this._hasMoveAzEl = false;
-        this._hasMoveAz = false;
-        this._hasMoveEl = false;
-        this._hasMoveBank = false;
-        this._hasMoveTrackball = false;
+                Env.addEvent(node, type, listener, view, options);
+                listeners.push({ node: node, type: type, listener: listener });
+            };
 
-        if (this.board.mode !== this.board.BOARD_MODE_NONE) {
+        // A board can host several views, but only one pointer drives a drag.
+        if (board.mode !== board.BOARD_MODE_NONE || this._navigationListeners ||
+            (board._view3DPointer && board._view3DPointer.id !== pointerId)) {
             return;
         }
-
-        this.board._change3DView = true;
-
-        this._lastPos.x = evt.screenX;
-        this._lastPos.y = evt.screenY;
 
         if (this.evalVisProp('trackball.enabled')) {
             neededButton = this.evalVisProp('trackball.button');
@@ -2192,8 +2201,8 @@ JXG.extend(
                 (neededKey === 'none' || (neededKey.indexOf('shift') > -1 && evt.shiftKey) || (neededKey.indexOf('ctrl') > -1 && evt.ctrlKey))
             ) {
                 // If outside is true then the event listener is bound to the document, otherwise to the div
-                target = (this.evalVisProp('trackball.outside')) ? document : this.board.containerObj;
-                Env.addEvent(target, 'pointermove', this._trackballHandler, this);
+                target = (this.evalVisProp('trackball.outside')) ? board.document : board.containerObj;
+                listen(target, 'pointermove', this._trackballHandler);
                 this._hasMoveTrackball = true;
             }
         } else {
@@ -2210,10 +2219,10 @@ JXG.extend(
                             (neededKey.indexOf('ctrl') > -1 && evt.ctrlKey))
                     ) {
                         // If outside is true then the event listener is bound to the document, otherwise to the div
-                        target = (this.evalVisProp('az.pointer.outside')) ? document : this.board.containerObj;
+                        target = (this.evalVisProp('az.pointer.outside')) ? board.document : board.containerObj;
 
-                        if (target === ((this.evalVisProp('el.pointer.outside')) ? document : this.board.containerObj)) {
-                            Env.addEvent(target, 'pointermove', this._az_elEventHandler, this);
+                        if (target === ((this.evalVisProp('el.pointer.outside')) ? board.document : board.containerObj)) {
+                            listen(target, 'pointermove', this._az_elEventHandler);
                             this._hasMoveAzEl = true;
                         }
                     }
@@ -2230,8 +2239,8 @@ JXG.extend(
                         (neededKey === 'none' || (neededKey.indexOf('shift') > -1 && evt.shiftKey) || (neededKey.indexOf('ctrl') > -1 && evt.ctrlKey))
                     ) {
                         // If outside is true then the event listener is bound to the document, otherwise to the div
-                        target = (this.evalVisProp('az.pointer.outside')) ? document : this.board.containerObj;
-                        Env.addEvent(target, 'pointermove', this._azEventHandler, this);
+                        target = (this.evalVisProp('az.pointer.outside')) ? board.document : board.containerObj;
+                        listen(target, 'pointermove', this._azEventHandler);
                         this._hasMoveAz = true;
                     }
                 }
@@ -2246,8 +2255,8 @@ JXG.extend(
                         (neededKey === 'none' || (neededKey.indexOf('shift') > -1 && evt.shiftKey) || (neededKey.indexOf('ctrl') > -1 && evt.ctrlKey))
                     ) {
                         // If outside is true then the event listener is bound to the document, otherwise to the div
-                        target = (this.evalVisProp('el.pointer.outside')) ? document : this.board.containerObj;
-                        Env.addEvent(target, 'pointermove', this._elEventHandler, this);
+                        target = (this.evalVisProp('el.pointer.outside')) ? board.document : board.containerObj;
+                        listen(target, 'pointermove', this._elEventHandler);
                         this._hasMoveEl = true;
                     }
                 }
@@ -2265,53 +2274,58 @@ JXG.extend(
                     // the document. otherwise, we bind it to the div. we
                     // register the event listener as active so it can
                     // prevent the pointer wheel from scrolling the page
-                    target = (this.evalVisProp('bank.pointer.outside')) ? document : this.board.containerObj;
-                    Env.addEvent(target, 'wheel', this._bankEventHandler, this, { passive: false });
-                    this._hasMoveBank = true;
+                    target = (this.evalVisProp('bank.pointer.outside')) ? board.document : board.containerObj;
+                    listen(target, 'wheel', this._bankEventHandler, { passive: false });
                 }
             }
         }
-        Env.addEvent(document, 'pointerup', this.pointerUpHandler, this);
+
+        // A disabled view or an unmatched button/modifier must not suppress
+        // regular updates to the board's 2D elements.
+        if (listeners.length === 0) {
+            return;
+        }
+
+        this._lastPos.x = evt.screenX;
+        this._lastPos.y = evt.screenY;
+        this._navigationListeners = listeners;
+        if (!board._view3DPointer) {
+            board._view3DPointer = { id: pointerId, count: 0 };
+        }
+        board._view3DPointer.count++;
+        board._change3DView = true;
+        listen(board.document, 'pointerup', this.pointerUpHandler);
+        listen(board.document, 'pointercancel', this.pointerUpHandler);
     },
 
     /**
-     * Event handler for pointer up event. Triggers handling of all 3D navigation.
+     * End pointer navigation on release or cancellation.
      *
      * @private
-     * @param {event} evt
-     * @returns view
      */
-    pointerUpHandler: function (evt) {
-        var target;
+    pointerUpHandler: function () {
+        var i, entry;
 
-        if (this._hasMoveAzEl) {
-            target = (this.evalVisProp('az.pointer.outside')) ? document : this.board.containerObj;
-            Env.removeEvent(target, 'pointermove', this._az_elEventHandler, this);
-            this._hasMoveAzEl = false;
+        if (!this._navigationListeners) {
+            return;
         }
-        if (this._hasMoveAz) {
-            target = (this.evalVisProp('az.pointer.outside')) ? document : this.board.containerObj;
-            Env.removeEvent(target, 'pointermove', this._azEventHandler, this);
-            this._hasMoveAz = false;
+
+        for (i = 0; i < this._navigationListeners.length; i++) {
+            entry = this._navigationListeners[i];
+            Env.removeEvent(entry.node, entry.type, entry.listener, this);
         }
-        if (this._hasMoveEl) {
-            target = (this.evalVisProp('el.pointer.outside')) ? document : this.board.containerObj;
-            Env.removeEvent(target, 'pointermove', this._elEventHandler, this);
-            this._hasMoveEl = false;
+        this._navigationListeners = null;
+        this._hasMoveAzEl = false;
+        this._hasMoveAz = false;
+        this._hasMoveEl = false;
+        this._hasMoveTrackball = false;
+
+        // Removing one view must not end another view's drag.
+        this.board._view3DPointer.count--;
+        if (this.board._view3DPointer.count === 0) {
+            this.board._view3DPointer = null;
+            this.board._change3DView = false;
         }
-        if (this._hasMoveBank) {
-            target = (this.evalVisProp('bank.pointer.outside')) ? document : this.board.containerObj;
-            Env.removeEvent(target, 'wheel', this._bankEventHandler, this);
-            this._hasMoveBank = false;
-        }
-        if (this._hasMoveTrackball) {
-            target = (this.evalVisProp('trackball.outside')) ? document : this.board.containerObj;
-            Env.removeEvent(target, 'pointermove', this._trackballHandler, this);
-            this._hasMoveTrackball = false;
-        }
-        Env.removeEvent(document, 'pointerup', this.pointerUpHandler, this);
-        this.board._change3DView = false;
-        this.board.mode = this.board.BOARD_MODE_NONE;
     }
 });
 
@@ -3050,62 +3064,64 @@ JXG.createView3D = function (board, parents, attributes) {
     view.BOARD_MODE_NONE = 0x0000;
 
     // Add events for the keyboard navigation
-    Env.addEvent(board.containerObj, 'keydown', function (event) {
-        var neededKey,
-            catchEvt = false;
+    view.keyDownHandler = function (event) {
+        var axis, neededKey, changingView,
+            key = event.key;
 
-        // this.board._change3DView = true;
-        if (view.evalVisProp('el.keyboard.enabled') &&
-            (event.key === 'ArrowUp' || event.key === 'ArrowDown')
-        ) {
-            neededKey = view.evalVisProp('el.keyboard.key');
-            if (neededKey === 'none' ||
-                (neededKey.indexOf('shift') > -1 && event.shiftKey) ||
-                (neededKey.indexOf('ctrl') > -1 && event.ctrlKey)) {
-                view._elEventHandler(event);
-                catchEvt = true;
+        if (!board.hasKeyboardHandlers || !board.attr.keyboard.enabled ||
+            board.mode === board.BOARD_MODE_DRAG || board._isKeyboardInput(event)) {
+            return;
+        }
+
+        if (key === 'PageUp' || key === 'PageDown') {
+            if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
+                view.evalVisProp('values').length === 0) {
+                return;
             }
-
-        }
-
-        if (view.evalVisProp('az.keyboard.enabled') &&
-            (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
-        ) {
-            neededKey = view.evalVisProp('az.keyboard.key');
-            if (neededKey === 'none' ||
-                (neededKey.indexOf('shift') > -1 && event.shiftKey) ||
-                (neededKey.indexOf('ctrl') > -1 && event.ctrlKey)
-            ) {
-                view._azEventHandler(event);
-                catchEvt = true;
+            if (key === 'PageUp') {
+                view.nextView();
+            } else {
+                view.previousView();
             }
-        }
-
-        if (view.evalVisProp('bank.keyboard.enabled') && (event.key === ',' || event.key === '<' || event.key === '.' || event.key === '>')) {
-            neededKey = view.evalVisProp('bank.keyboard.key');
-            if (neededKey === 'none' || (neededKey.indexOf('shift') > -1 && event.shiftKey) || (neededKey.indexOf('ctrl') > -1 && event.ctrlKey)) {
-                view._bankEventHandler(event);
-                catchEvt = true;
-            }
-        }
-
-        if (event.key === 'PageUp') {
-            view.nextView();
-            catchEvt = true;
-        } else if (event.key === 'PageDown') {
-            view.previousView();
-            catchEvt = true;
-        }
-
-        if (catchEvt) {
-            // We stop event handling only in the case if the keypress could be
-            // used for the 3D view. If this is not done, input fields et al
-            // can not be used any more.
             event.preventDefault();
+            return;
         }
-        this.board._change3DView = false;
 
-    }, view);
+        if (key === 'ArrowUp' || key === 'ArrowDown') {
+            axis = 'el';
+        } else if (key === 'ArrowLeft' || key === 'ArrowRight') {
+            axis = 'az';
+        } else if (key === ',' || key === '<' || key === '.' || key === '>') {
+            axis = 'bank';
+        } else {
+            return;
+        }
+
+        if (!view.evalVisProp(axis + '.keyboard.enabled')) {
+            return;
+        }
+        neededKey = view.evalVisProp(axis + '.keyboard.key');
+        if (neededKey === 'none' ||
+            (neededKey.indexOf('shift') > -1 && event.shiftKey) ||
+            (neededKey.indexOf('ctrl') > -1 && event.ctrlKey)) {
+            // The angle handlers share the pointer navigation update path.
+            // A keypress must not end a drag already in progress.
+            changingView = board._change3DView;
+            board._change3DView = true;
+            try {
+                view['_' + axis + 'EventHandler'](event);
+                event.preventDefault();
+            } finally {
+                board._change3DView = changingView;
+            }
+        }
+    };
+    Env.addEvent(board.containerObj, 'keydown', view.keyDownHandler, view);
+
+    view.remove = function () {
+        Env.removeEvent(board.containerObj, 'keydown', this.keyDownHandler, this);
+        return JXG.View3D.prototype.remove.call(this);
+    };
 
     // Add events for the pointer navigation
     Env.addEvent(board.containerObj, 'pointerdown', view.pointerDownHandler, view);

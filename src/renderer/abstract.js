@@ -1446,6 +1446,10 @@ JXG.extend(
                     );
                     // Set the CSS style properties - without deleting other properties
                     for (node = 0; node < lenN; node++) if (Type.exists(el[nodeList[node]])) {
+                        if (el.type === Type.OBJECT_TYPE_INPUT && styleList[style] === "cssstyle" &&
+                            el[nodeList[node]] !== el.rendNodeInput) {
+                            continue;
+                        }
                         if (cssString !== "" && el.visPropOld[styleList[style] + '_' + node] !== cssString) {
                             cssList = Type.css2js(cssString);
                             for (prop in cssList) if (cssList.hasOwnProperty(prop)) {

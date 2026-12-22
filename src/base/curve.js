@@ -287,7 +287,8 @@ JXG.extend(
 
             // Handle inner points of the curve
             if (this.bezierDegree === 1 && this.evalVisProp('hasinnerpoints')) {
-                isIn = Geometry.windingNumber([1, x, y], this.points, true);
+                points = this._getPathPoints ? this._getPathPoints(true) : this.points;
+                isIn = Geometry.windingNumber([1, x, y], points, true);
                 if (isIn !== 0) {
                     return true;
                 }
@@ -1431,6 +1432,10 @@ JXG.extend(
 
             if (this.parents.length !== 0) {
                 p = this.parents;
+            } else if (Type.isArray(this.xterm) && !Type.exists(this.yterm)) {
+                // Export coordinate pairs using the two arrays produced by generateTerm.
+                p[0] = this.dataX;
+                p[1] = this.dataY;
             }
 
             return p;

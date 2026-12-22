@@ -52,6 +52,40 @@ describe("Test board handling", function() {
         showNavigation: false
     });
 
+    it("hides Canvas arrowheads until the segment is long enough", function () {
+        var div = document.createElement("div"),
+            brd, segment, context, scale;
+
+        function alpha(x, y) {
+            return context.getImageData(x * scale, y * scale, 1, 1).data[3];
+        }
+
+        div.style.cssText = "position:relative;width:200px;height:200px";
+        document.body.appendChild(div);
+        brd = JXG.JSXGraph.initBoard(div, {
+            renderer: "canvas",
+            boundingbox: [-2, 2, 2, -2],
+            resize: {enabled: false}
+        });
+        context = brd.renderer.context;
+        scale = context.canvas.width / brd.canvasWidth;
+        segment = brd.create("segment", [[0, 0], [0.1, 0]], {
+            strokeWidth: 1.5,
+            firstArrow: true,
+            lastArrow: true
+        });
+
+        // Both 9px heads would extend past the opposite end of the 5px segment.
+        expect(alpha(102, 100)).toBeGreaterThan(0);
+        expect(alpha(97, 102)).toBe(0);
+        expect(alpha(107, 102)).toBe(0);
+        segment.point2.moveTo([1, 0]);
+        expect(alpha(107, 102)).toBeGreaterThan(0);
+        expect(alpha(143, 102)).toBeGreaterThan(0);
+        JXG.JSXGraph.freeBoard(brd);
+        div.remove();
+    });
+
     it("suspendUpdate interruption", function() {
         var el = board.create('text', [0, 10, 'test']);
 

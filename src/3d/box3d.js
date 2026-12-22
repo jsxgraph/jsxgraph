@@ -121,6 +121,7 @@ JXG.createAxes3D = function (board, parents, attributes) {
             // attr[na.toLowerCase()].lastArrow = false;
             axes[na] = view.create('axis3d', [from, to], attr[na.toLowerCase()]);
             axes[na].view = view;
+            view.inherits.push(axes[na]);
 
             ticks_attr = attr[na.toLowerCase()].ticks3d;
             ticks_attr.element3d = true;  // Needed to avoid update during change of view
@@ -133,6 +134,11 @@ JXG.createAxes3D = function (board, parents, attributes) {
                 axes[na + "Ticks"] = view.create("ticks3d", [from, [0, 0, 1], len, [0, 1, 0]], ticks_attr);
             }
             axes[na + "Ticks"].view = view;
+            axes[na].inherits.push(axes[na + "Ticks"]);
+            // View3D has no default visibility to pass down on the first update.
+            if (axes[na].evalVisProp('visible') === 'inherit') {
+                axes[na].prepareUpdate().updateVisibility(true);
+            }
         }
     }
 

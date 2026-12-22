@@ -1238,11 +1238,12 @@ Mat.Clip = {
      * @param  {Array} S           Subject path
      * @param  {Array} S_intersect Array containing the intersection vertices of the subject path
      * @param  {String} clip_type  contains the Boolean operation: 'intersection', 'union', or 'difference'
+     * @param  {String} [startType='X'] Type of intersection to start tracing from.
      * @return {Array}             Array consisting of two arrays containing the x-coordinates and the y-coordintaes of
      *      the resulting path.
      * @memberof JXG.Math.Clip
      */
-    tracing: function (S, S_intersect, clip_type) {
+    tracing: function (S, S_intersect, clip_type, startType) {
         var P, status, current, start,
             cnt = 0,
             maxCnt = 10000,
@@ -1262,7 +1263,7 @@ Mat.Clip = {
             current = S_intersect[S_idx];
             if (
                 current.data.done ||
-                current.data.type !== "X" /*|| !this._isCrossing(current, reverse)*/
+                current.data.type !== (startType || "X")
             ) {
                 S_idx++;
                 continue;
@@ -1458,12 +1459,13 @@ Mat.Clip = {
      * @private
      * @param  {Array} S        First path, array of JXG.Coords
      * @param  {Array} C        Second path, array of JXG.Coords
-     * @param  {String} clip_type Type of Boolean operation: 'intersection', 'union', 'differrence'.
+     * @param  {String} clip_type Type of Boolean operation: 'intersection', 'union', 'difference'.
+     * @param  {Array} [intersections] Subject intersections if both paths have a single component.
      * @return {Array}          Array consisting of two arrays containing the x-coordinates and the y-coordinates of
      *      the resulting path.
      * @memberof JXG.Math.Clip
      */
-    handleEmptyIntersection: function (S, C, clip_type) {
+    handleEmptyIntersection: function (S, C, clip_type, intersections) {
         var P,
             Q,
             doClose = false,
@@ -1526,6 +1528,14 @@ Mat.Clip = {
                     Type.concat(path, S);
                     path.push(S[0]);
                 } else if (clip_type === 'difference') {
+                    // When the contained path shares edges with the subject,
+                    // switch paths at both ends of each shared chain (delayed bounce).
+                    // Drawing a separate hole would stroke the shared edges twice.
+                    if (intersections && intersections.some(function (p) {
+                        return p.data.type === 'DB' && p.neighbour.data.type === 'DB';
+                    })) {
+                        return this.tracing(S, intersections, clip_type, 'DB');
+                    }
                     Type.concat(path, S);
                     path.push(S[0]);
                     if (Geometry.signedPolygon(S) * Geometry.signedPolygon(C) > 0) {
@@ -1566,6 +1576,60 @@ Mat.Clip = {
         }
 
         return this._getCoordsArrays(path, doClose);
+    },
+
+    /**
+     * Remove a whole disjoint component if its boundary equals the clip path.
+     * Return null for partial matches or nested rings.
+     * @private
+     */
+    _subtractComponent: function (S, C, starts, intersections) {
+        var i, j, start, end, step, component,
+            n = C.length,
+            path = [];
+
+        if (n < 3 || intersections.length !== n) {
+            return null;
+        }
+
+        // All intersections must pair consecutive vertices of one complete
+        // component with the clip vertices, in either direction.
+        start = intersections[0].pos;
+        if (starts.indexOf(start) < 0) {
+            return null;
+        }
+        j = intersections[0].neighbour.pos;
+        step = intersections[1].neighbour === C[(j + 1) % n] ? 1 : -1;
+        for (i = 0; i < n; i++) {
+            if (intersections[i] !== S[start + i] || intersections[i].neighbour !== C[j] ||
+                Geometry.distance(S[start + i].coords.usrCoords, C[j].coords.usrCoords, 3) > Mat.eps) {
+                return null;
+            }
+            j = (j + step + n) % n;
+        }
+
+        for (i = 0; i < starts.length; i++) {
+            end = i + 1 < starts.length ? starts[i + 1] - 1 : S.length;
+            component = S.slice(starts[i], end);
+            if (Geometry.distance(S[starts[i]].coords.usrCoords, S[end - 1].coords.usrCoords, 3) > Mat.eps) {
+                return null;
+            }
+            if (starts[i] === start) {
+                if (component.length !== n + 1) {
+                    return null;
+                }
+            } else {
+                if (Geometry.windingNumber(component[0].coords.usrCoords, C) !== 0 ||
+                    Geometry.windingNumber(C[0].coords.usrCoords, component) !== 0) {
+                    return null;
+                }
+                if (path.length > 0) {
+                    path.push([NaN, NaN]);
+                }
+                Type.concat(path, component);
+            }
+        }
+        return this._getCoordsArrays(path, false);
     },
 
     /**
@@ -1983,6 +2047,13 @@ Mat.Clip = {
         res = this.findIntersections(S, C, board);
         S_intersect = res[0];
 
+        if (clip_type === 'difference' && S_starters.length > 1 && C_starters.length === 1) {
+            res = this._subtractComponent(S, C, S_starters, S_intersect);
+            if (res !== null) {
+                return res;
+            }
+        }
+
         this._handleFullyDegenerateCase(S, C, board);
 
         // Phase 2: mark intersection points as entry or exit points
@@ -1998,7 +2069,8 @@ Mat.Clip = {
 
         // Handle cases without intersections
         if (this._countCrossingIntersections(S_intersect) === 0) {
-            return this.handleEmptyIntersection(S, C, clip_type);
+            return this.handleEmptyIntersection(S, C, clip_type,
+                S_starters.length === 1 && C_starters.length === 1 ? S_intersect : null);
         }
 
         // Phase 3: tracing

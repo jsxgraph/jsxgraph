@@ -109,7 +109,7 @@ JXG.extend(Options, {
          */
         xAxisBorder: {
             name: 'x',
-            visible: 'ìnherit',
+            visible: 'inherit',
             withLabel: false,
             label: {
                 position: '50% left',
@@ -119,8 +119,9 @@ JXG.extend(Options, {
             strokeWidth: 1,
             lastArrow: false,
             ticks3d: {
-                visible: 'ìnherit',
+                visible: 'inherit',
                 label: {
+                    visible: 'inherit',
                     anchorX: 'middle',
                     anchorY: 'middle'
                 }
@@ -154,7 +155,7 @@ JXG.extend(Options, {
          */
         yAxisBorder: {
             name: 'y',
-            visible: 'ìnherit',
+            visible: 'inherit',
             withLabel: false,
             label: {
                 position: '50% right',
@@ -164,8 +165,9 @@ JXG.extend(Options, {
             strokeWidth: 1,
             lastArrow: false,
             ticks3d: {
-                visible: 'ìnherit',
+                visible: 'inherit',
                 label: {
+                    visible: 'inherit',
                     anchorX: 'middle'
                 }
             }
@@ -199,7 +201,7 @@ JXG.extend(Options, {
          */
         zAxisBorder: {
             name: 'z',
-            visible: 'ìnherit',
+            visible: 'inherit',
             withLabel: false,
             label: {
                 position: '50% right',
@@ -209,8 +211,9 @@ JXG.extend(Options, {
             strokeWidth: 1,
             lastArrow: false,
             ticks3d: {
-                visible: 'ìnherit',
+                visible: 'inherit',
                 label: {
+                    visible: 'inherit',
                     anchorX: 'middle',
                     anchorY: 'middle'
                 }
@@ -969,7 +972,17 @@ JXG.extend(Options, {
         fillColor: "#bbbbbb",
         fillOpacity: 0.3,
 
-        type: 'shader', // 'wireframe', 'shader', 'colormap', 'colorarray'
+        /**
+         * Rendering type of a finite plane, chosen at construction. The supported types
+         * are 'wireframe', 'shader', 'colormap', 'colorarray', and 'none'. Choose 'none'
+         * to omit the outline, mesh, and faces while keeping the plane's geometry for
+         * intersections. This can be used with hidden View3D walls.
+         * @type {String}
+         * @name Plane3D#type
+         * @attribute
+         * @default 'shader'
+         */
+        type: 'shader',
         tiling: 'rectangle', // 'triangle', 'rectangle'
 
         /**
@@ -1952,7 +1965,7 @@ JXG.extend(Options, {
          *
          *  - `pointer` sub-attributes:
          *    - `enabled`: Boolean that specifies whether pointer navigation is allowed by elevation.
-         *    - `speed`: Number indicating how many passes the range of the el_slider makes when the cursor crosses the entire board once in the horizontal direction.
+         *    - `speed`: Number indicating how many passes the range of the el_slider makes when the cursor crosses the entire board once in the vertical direction.
          *    - `outside`: Boolean that specifies whether the pointer navigation is continued when the cursor leaves the board.
          *    - `button`: Which button of the pointer should be used? (`'-1'` (=no button), `'0'` or `'2'`)
          *    - `key`: Should an additional key be pressed? (`'none'`, `'shift'` or `'ctrl'`)
@@ -2228,8 +2241,10 @@ JXG.extend(Options, {
         fov: 1 / 5 * 2 * Math.PI,
 
         /**
-         * Fixed values for the view, which can be changed using keyboard keys `picture-up` and `picture-down`.
-         * Array of the form: `[[el0, az0, r0], [el1, az1, r1, ...[eln, azn, rn]]`
+         * Preset views in the form `[[az0, el0, r0], [az1, el1, r1], ...]`.
+         * The radius is optional. Use PageUp and PageDown to cycle through the presets.
+         * Set `values: []` to disable these shortcuts without affecting angle navigation.
+         * All View3D keyboard shortcuts require keyboard control on the board.
          *
          * @name View3D#values
          * @attribute

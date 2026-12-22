@@ -641,6 +641,13 @@ JXG.Board = function (container, renderer, id,
     this._change3DView = false;
 
     /**
+     * The active pointer ID and number of 3D views using it for navigation.
+     * @type Object|null
+     * @private
+     */
+    this._view3DPointer = null;
+
+    /**
      * A bounding box for the selection
      * @type Array
      * @default [ [0,0], [0,0] ]
@@ -1533,6 +1540,7 @@ JXG.extend(
                 drag,
                 dragScrCoords,
                 newDragScrCoords,
+                moved,
                 canvasPoint;
 
             if (!(o && o.obj)) {
@@ -1580,7 +1588,10 @@ JXG.extend(
             }
             // Canvas draws points in layer order during the board update. Painting
             // here would overdraw a translucent point even if snapping kept it still.
-            canvasPoint = this.renderer.type === 'canvas' && drag.type === Const.OBJECT_TYPE_POINT;
+            // Text and images can be gliders too. Keep their renderer updates.
+            canvasPoint = this.renderer.type === 'canvas' &&
+                drag.elementClass === Const.OBJECT_CLASS_POINT &&
+                (drag.type === Const.OBJECT_TYPE_POINT || drag.type === Const.OBJECT_TYPE_GLIDER);
 
             // Keep both coordinate updates for gliders and labels.
             if (Type.exists(drag.coords)) {
@@ -1588,7 +1599,6 @@ JXG.extend(
                 if (!canvasPoint) {
                     drag.updateRenderer();
                 }
-                this.updateInfobox(drag);
                 drag.prepareUpdate().update(true);
                 if (!canvasPoint) {
                     drag.updateRenderer();
@@ -1599,12 +1609,17 @@ JXG.extend(
                 newDragScrCoords = drag.coords.scrCoords;
             }
             // No updates for very small movements of coordsElements
-            if (
-                !drag.coords ||
+            moved = !drag.coords ||
                 dragScrCoords[1] !== newDragScrCoords[1] ||
-                dragScrCoords[2] !== newDragScrCoords[2]
-            ) {
+                dragScrCoords[2] !== newDragScrCoords[2];
+            if (moved) {
                 drag.triggerEventHandlers([type + 'drag', 'drag'], [evt]);
+            }
+            // A drag handler may have snapped the point with moveTo().
+            if (drag.coords) {
+                this.updateInfobox(drag);
+            }
+            if (moved) {
                 // Update all elements of the board
                 this.update(drag);
             }
@@ -2847,7 +2862,8 @@ JXG.extend(
             }
 
             if (Type.evaluate(this.attr.movetarget) === null &&
-                Type.exists(evt.target) && Type.exists(evt.target.releasePointerCapture)) {
+                Type.exists(evt.target) && Type.exists(evt.target.hasPointerCapture) &&
+                evt.target.hasPointerCapture(evt.pointerId)) {
                 evt.target.releasePointerCapture(evt.pointerId);
             }
 
@@ -4163,6 +4179,21 @@ JXG.extend(
         },
 
         /**
+         * Leave native keyboard handling to form controls and editable content.
+         * Inside a shadow root, the event target may be the host.
+         * @private
+         */
+        _isKeyboardInput: function (evt) {
+            var doc = this.containerObj.shadowRoot || this.document;
+
+            function isInput(el) {
+                return el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/i.test(el.tagName));
+            }
+
+            return isInput(evt.target) || isInput(doc.activeElement);
+        },
+
+        /**
          * Allow moving of JSXGraph elements with arrow keys.
          * The selection of the element is done with the tab key. For this,
          * the attribute 'tabindex' of the element has to be set to some number (default=0).
@@ -4174,7 +4205,8 @@ JXG.extend(
          * Zooming is triggered with the keys +, o, -, if
          * the pan key (shift or ctrl - depending on the board attributes) is pressed.
          *
-         * Keyboard control (move, pan, and zoom) is disabled if an HTML element of type input or textarea has received focus.
+         * Keyboard control (move, pan, and zoom) is disabled when an input, textarea,
+         * select or editable element has focus.
          *
          * @param  {Event} evt The browser's event object
          *
@@ -4185,7 +4217,7 @@ JXG.extend(
          */
         keyDownListener: function (evt) {
             var id_node = evt.target.id,
-                id, el, res, doc,
+                id, el, res,
                 sX = 0,
                 sY = 0,
                 // dx, dy are provided in screen units and
@@ -4198,7 +4230,7 @@ JXG.extend(
                 dir,
                 actPos;
 
-            if (!this.attr.keyboard.enabled || id_node === '') {
+            if (!this.attr.keyboard.enabled || id_node === '' || this._isKeyboardInput(evt)) {
                 return false;
             }
 
@@ -4209,15 +4241,6 @@ JXG.extend(
 
             // dx = Math.round(dx * u) / u;
             // dy = Math.round(dy * u) / u;
-
-            // An element of type input or textarea has focus, get out of here.
-            doc = this.containerObj.shadowRoot || document;
-            if (doc.activeElement) {
-                el = doc.activeElement;
-                if (el.tagName === 'INPUT' || el.tagName === 'textarea') {
-                    return false;
-                }
-            }
 
             // Get the JSXGraph id from the id of the SVG node.
             id = id_node.replace(this.containerObj.id + '_', '');
@@ -4334,7 +4357,6 @@ JXG.extend(
                     // Otherwise the position is set by a translation.
                     if (Type.exists(el.coords)) {
                         el.setPosition(JXG.COORDS_BY_USER, dir);
-                        this.updateInfobox(el);
                     } else {
                         this.displayInfobox(false);
                         el.setPositionDirectly(
@@ -4346,8 +4368,14 @@ JXG.extend(
 
                     this.triggerEventHandlers(['keymove', 'move'], [evt, this.mode]);
                     el.triggerEventHandlers(['keydrag', 'drag'], [evt]);
+                    if (Type.exists(el.coords)) {
+                        this.updateInfobox(el);
+                    }
                     this.mode = this.BOARD_MODE_NONE;
                 }
+            } else {
+                // An unassigned modifier may belong to a View3D shortcut or the browser.
+                done = false;
             }
 
             this.update();
@@ -4854,6 +4882,13 @@ JXG.extend(
                 vpinfoboxdigits = el.evalVisProp('infoboxdigits');
                 if (typeof el.infoboxText !== 'string') {
                     if (vpinfoboxdigits === 'auto') {
+                        // Suppress round-off on returning to an axis, unless visible at high zoom.
+                        if (Math.abs(xc) < 1e-14 && Math.abs(xc * this.unitX) < 0.5) {
+                            xc = 0;
+                        }
+                        if (Math.abs(yc) < 1e-14 && Math.abs(yc * this.unitY) < 0.5) {
+                            yc = 0;
+                        }
                         if (this.infobox.useLocale()) {
                             x = this.infobox.formatNumberLocale(xc);
                             y = this.infobox.formatNumberLocale(yc);

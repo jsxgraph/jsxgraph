@@ -51,7 +51,7 @@ import Geometry from '../math/geometry.js';
  * @see JXG.Board#generateName
  */
 JXG.Circle3D = function (view, center, normal, radius, attributes) {
-    var altFrame1, that;
+    var that;
 
     this.constructor(view.board, attributes, Const.OBJECT_TYPE_CIRCLE3D, Const.OBJECT_CLASS_3D);
     this.constructor3D(view, 'circle3d');
@@ -110,27 +110,7 @@ JXG.Circle3D = function (view, center, normal, radius, attributes) {
     this.updateRadius = Type.createFunction(radius, this.board);
     this.addParentsFromJCFunctions([this.updateRadius]);
 
-    // initialize normal
-    this.updateNormal();
-
-    // initialize the first frame vector by taking the cross product with
-    // [1, 0, 0] or [-0.5, sqrt(3)/2, 0]---whichever is further away on the unit
-    // sphere. every vector is at least 60 degrees from one of these, which
-    // should be good enough to make the frame vector numerically accurate
-    this.frame1 = Mat.crossProduct(this.normal.slice(1), [1, 0, 0]);
-    this.frame1.unshift(0);
-    altFrame1 = Mat.crossProduct(this.normal.slice(1), [-0.5, 0.8660254037844386, 0]); // [1/2, sqrt(3)/2, 0]
-    altFrame1.unshift(0);
-    if (Mat.norm(altFrame1) > Mat.norm(this.frame1)) {
-        this.frame1 = altFrame1;
-    }
-
-    // initialize the second frame vector
-    this.frame2 = Mat.crossProduct(this.normal.slice(1), this.frame1.slice(1));
-    this.frame2.unshift(0);
-
-    // scale both frame vectors to unit length
-    this.normalizeFrame();
+    this.updateNormal().updateFrame();
 
     // create the underlying curve
     that = this;
@@ -247,9 +227,23 @@ JXG.extend(
          * @returns {JXG.Circle3D} Reference to this sphere
          */
         updateFrame: function () {
-            this.frame1 = Mat.crossProduct(this.frame2.slice(1), this.normal.slice(1));
+            var normal = this.normal.slice(1),
+                altFrame1;
+
+            if (this.frame2) {
+                this.frame1 = Mat.crossProduct(this.frame2.slice(1), normal);
+            }
+            // Initialize the frame, or rebuild it if the new normal is
+            // parallel to the previous second vector after a quarter turn.
+            if (!this.frame1 || !(Mat.norm(this.frame1) > Mat.eps)) {
+                this.frame1 = Mat.crossProduct(normal, [1, 0, 0]);
+                altFrame1 = Mat.crossProduct(normal, [-0.5, 0.8660254037844386, 0]);
+                if (Mat.norm(altFrame1) > Mat.norm(this.frame1)) {
+                    this.frame1 = altFrame1;
+                }
+            }
             this.frame1.unshift(0);
-            this.frame2 = Mat.crossProduct(this.normal.slice(1), this.frame1.slice(1));
+            this.frame2 = Mat.crossProduct(normal, this.frame1.slice(1));
             this.frame2.unshift(0);
             this.normalizeFrame();
 
@@ -411,14 +405,9 @@ JXG.createIntersectionCircle3D = function (board, parents, attributes) {
         ixnCircle, center, func,
         attr = Type.copyAttributes(attributes, board.options, 'intersectioncircle3d');
 
-    try {
-        func = Geometry.intersectionFunction3D(view, el1, el2);
-        center = view.create('point3d', func[0], { visible: false });
-        ixnCircle = view.create('circle3d', [center, func[1], func[2]], attr);
-
-        el1.addChild(ixnCircle);
-        el2.addChild(ixnCircle);
-    } catch (e) {
+    // Two planes yield endpoints, not a center, normal and radius.
+    func = el1 && el2 && Geometry.intersectionFunction3D(view, el1, el2);
+    if (!func || func.length !== 3) {
         throw new Error(
             "JSXGraph: Can't create 'intersection' with parent types '" +
             typeof parents[1] +
@@ -427,6 +416,11 @@ JXG.createIntersectionCircle3D = function (board, parents, attributes) {
             "'."
         );
     }
+
+    center = view.create('point3d', func[0], { visible: false });
+    ixnCircle = view.create('circle3d', [center, func[1], func[2]], attr);
+    el1.addChild(ixnCircle);
+    el2.addChild(ixnCircle);
 
     ixnCircle.type = Const.OBJECT_TYPE_INTERSECTION_CIRCLE3D;
     ixnCircle.elType = 'intersectioncircle3d';

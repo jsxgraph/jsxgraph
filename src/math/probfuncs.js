@@ -637,6 +637,11 @@ Mat.ProbFuncs = {
      * @memberof JXG.Math.ProbFuncs
      */
     erfi: function (x) {
+        // Near 1, (1 + x) / 2 can round to 1 for a finite quantile.
+        // Use odd symmetry to evaluate the smaller tail directly.
+        if (x > 0) {
+            return -this.ndtri((1 - x) * 0.5) * this.SQRTH;
+        }
         return this.ndtri((x + 1) * 0.5) * this.SQRTH;
     }
 };

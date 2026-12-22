@@ -27,6 +27,40 @@
     and <https://opensource.org/licenses/MIT/>.
  */
 
+describe("Text literals in board exports", function () {
+    ["toJessie", "toJavaScript"].forEach(function (method) {
+        it("preserves quotes and backslashes in " + method, function () {
+            var container = document.createElement("div"),
+                values = ['He said "hello"', '"quoted"', "'single'", "C:\\notes\\test"],
+                board, ids, script;
+
+            container.style.cssText = "width: 200px; height: 200px;";
+            document.body.appendChild(container);
+            board = JXG.JSXGraph.initBoard(container, {renderer: "no", resize: {enabled: false}});
+            try {
+                ids = values.map(function (value, index) {
+                    return board.create("text", [0, index, value]).id;
+                });
+                script = JXG.Dump[method](board);
+                ids.forEach(function (id) {
+                    board.removeObject(id);
+                });
+                if (method === "toJessie") {
+                    board.jc.parse(script);
+                } else {
+                    new Function("board", script)(board);
+                }
+                ids.forEach(function (id, index) {
+                    expect(board.objects[id].plaintext).toBe(values[index]);
+                });
+            } finally {
+                JXG.JSXGraph.freeBoard(board);
+                container.remove();
+            }
+        });
+    });
+});
+
 describe("Test JXG.Dump", function () {
     var board;
 
@@ -42,6 +76,27 @@ describe("Test JXG.Dump", function () {
         showNavigation: false
     });
 
+    it("round trips curves given as coordinate pairs through JessieCode", function () {
+        var container = document.createElement("div"),
+            options = {renderer: "no", resize: {enabled: false}},
+            plot, curve, script;
+
+        container.style.cssText = "width: 200px; height: 200px;";
+        document.body.appendChild(container);
+        plot = JXG.JSXGraph.initBoard(container, options);
+        try {
+            curve = plot.create("curve", [[[1, 4], [2, 5], [3, 6]]]);
+            script = JXG.Dump.toJessie(plot);
+            plot.removeObject(curve);
+            plot.jc.parse(script);
+            expect(plot.objects[curve.id].dataX).toEqual([1, 2, 3]);
+            expect(plot.objects[curve.id].dataY).toEqual([4, 5, 6]);
+        } finally {
+            JXG.JSXGraph.freeBoard(plot);
+            container.remove();
+        }
+    });
+
     it("toJessie", function () {
         var s, p, txt,
         id, re;
@@ -54,7 +109,7 @@ describe("Test JXG.Dump", function () {
         txt = JXG.Dump.toJessie(board);
 
         expect(txt.indexOf("point(2, 1) <<")).toBeGreaterThan(-1);
-        expect(txt.indexOf('text(1, 3, 2, "test") <<')).not.toBeNull();
+        expect(txt).toContain('text(1, 3, 2, "test") <<');
 
         // 16.7.2026:
         // Before we added 2 board.sketches

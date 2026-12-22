@@ -825,7 +825,7 @@ JXG.createSector = function (board, parents, attributes) {
             vecy = (vecy * (len + dy)) / len;
             vec = [pmc[1] + vecx, pmc[2] + vecy];
 
-            l_vp.position = Geometry.calcLabelQuadrant(Geometry.rad([1, 0], [0, 0], vec));
+            l_vp.position = Geometry.calcLabelQuadrant(Math.atan2(vecy, vecx));
 
             return new Coords(Const.COORDS_BY_USER, vec, this.board);
         } else {
@@ -1951,7 +1951,7 @@ JXG.createAngle = function (board, parents, attributes) {
                 B[2] + ((vec[2] - B[2]) * (r + dx)) / d
             ];
 
-            l_vp.position = Geometry.calcLabelQuadrant(Geometry.rad([1, 0], [0, 0], vec));
+            l_vp.position = Geometry.calcLabelQuadrant(Math.atan2(vec[2] - B[2], vec[1] - B[1]));
 
             return new Coords(Const.COORDS_BY_USER, vec, this.board);
         } else {

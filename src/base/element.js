@@ -439,7 +439,7 @@ JXG.extend(
          * can not be detected automatically by JSXGraph. For example if a function graph is given by a function
          * which refers to coordinates of a point, calling addParents() is necessary.
          *
-         * @param {Array} parents Array of elements or ids of elements.
+         * @param {Array} parents Array of elements, their ids or their names.
          * Alternatively, one can give a list of objects as parameters.
          * @returns {JXG.Object} reference to the object itself.
          *
@@ -491,6 +491,8 @@ JXG.extend(
                 }
                 if (Type.isId(this.board, par[i])) {
                     this.parents.push(par[i]);
+                } else if (par[i] !== "" && Type.isName(this.board, par[i])) {
+                    this.parents.push(this.board.elementsByName[par[i]].id);
                 } else if (Type.exists(par[i].id)) {
                     this.parents.push(par[i].id);
                 }
@@ -501,13 +503,13 @@ JXG.extend(
         /**
          * Sets ids of elements to the array this.parents.
          * First, this.parents is cleared. See {@link JXG.GeometryElement#addParents}.
-         * @param {Array} parents Array of elements or ids of elements.
+         * @param {Array} parents Array of elements, their ids or their names.
          * Alternatively, one can give a list of objects as parameters.
          * @returns {JXG.Object} reference to the object itself.
          **/
         setParents: function (parents) {
             this.parents = [];
-            this.addParents(parents);
+            this.addParents.apply(this, arguments);
         },
 
         /**
@@ -1317,7 +1319,8 @@ JXG.extend(
                     // })
                     // Now, only the supplied label attributes are overwritten.
                     // Otherwise, the value of label would be {visible:false} only.
-                    if (Type.isObject(value) && Type.exists(this.visProp[key])) {
+                    // A null tabindex is a scalar setting, even though isObject(null) is true.
+                    if (key !== "tabindex" && Type.isObject(value) && Type.exists(this.visProp[key])) {
                         // this.visProp[key] = Type.merge(this.visProp[key], value);
                         if (!Type.isObject(this.visProp[key]) && value !== null && Type.isObject(value)) {
                             // Handle cases like key=firstarrow and
@@ -1483,9 +1486,15 @@ JXG.extend(
                             }
                             break;
                         case "tabindex":
-                            if (Type.exists(this.rendNode)) {
-                                this.rendNode.setAttribute("tabindex", value);
-                                this._set(key, value);
+                            this._set(key, value);
+                            if (this.board.renderer.type === 'svg') {
+                                this.board.renderer.setTabindex(this);
+                            } else if (Type.exists(this.rendNode)) {
+                                if (Type.exists(value)) {
+                                    this.rendNode.setAttribute("tabindex", value);
+                                } else {
+                                    this.rendNode.removeAttribute("tabindex");
+                                }
                             }
                             break;
                         // case "ticksdistance":

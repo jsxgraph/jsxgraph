@@ -2543,7 +2543,11 @@ JXG.Options = {
          * Controls if an element can get the focus with the tab key.
          * tabindex corresponds to the HTML attribute of the same name.
          * See <a href="https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/tabindex">description at MDN</a>.
-         * The additional value "null" completely disables focus of an element.
+         * Use `null` to remove the tabindex attribute. To also exclude a purely
+         * decorative SVG line from the accessibility tree, use
+         * `{tabindex: null, aria: {enabled: true, hidden: true}}`.
+         * For an interactive point use a meaningful name, for example
+         * `{tabindex: 0, aria: {enabled: true, label: 'Point A, draggable'}}`.
          * The value will be ignored if keyboard control of the board is not enabled or
          * if the element is not visible.
          *
@@ -3489,9 +3493,10 @@ JXG.Options = {
         digits: 3,
 
         /**
-         * The default distance (in user coordinates, not  pixels) between two ticks. Please be aware that this value is overruled
-         * if {@link Ticks#insertTicks} is set to true. In case, {@link Ticks#insertTicks} is false, the maximum number of ticks
-         * is hard coded to be less than 2048.
+         * Distance between consecutive major ticks in user units, multiplied by {@link Ticks#scale}.
+         * Set {@link Ticks#insertTicks} to false to use this distance. Automatic spacing ignores it.
+         * JSXGraph skips drawing the ticks if the visible range spans more than 2048 tick intervals,
+         * including minor ticks.
          *
          * @type Number
          * @name Ticks#ticksDistance
@@ -4879,6 +4884,8 @@ JXG.Options = {
 
         /**
          * Cyclically select colors for chart elements from this array.
+         * The same palette can be supplied as `colorArray`. An explicit `colors`
+         * attribute takes precedence when both are supplied.
          *
          * @name Chart#colors
          * @attribute
@@ -4930,8 +4937,8 @@ JXG.Options = {
         fillOpacity: 0.6,
 
         /**
-         * Display lines (edges) of chart elements displayed by polygons.
-         * Unused?
+         * Display the bar polygons' edges. Set their style with the `borders`
+         * attribute, which accepts the same options as {@link Polygon#borders}.
          * @name Chart#withLines
          * @attribute
          * @type Boolean
