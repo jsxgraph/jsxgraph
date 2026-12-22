@@ -190,6 +190,20 @@ describe("Test geometry functions", function () {
         });
     });
 
+    it("Evaluates a point's alwaysIntersect callback on each incidence test", function () {
+        var extend = false,
+            ray = board.create("line", [[2, 0], [3, 0]], {straightFirst: false}),
+            point = board.create("point", [1, 0], {
+                alwaysIntersect: function (p) { return extend && p.X() === 1; }
+            });
+
+        expect(point.isOn(ray)).toBeFalse();
+        extend = true;
+        expect(point.isOn(ray)).toBeTrue();
+        extend = false;
+        expect(point.isOn(ray)).toBeFalse();
+    });
+
     it("Uses the ideal endpoint of a ray as a direction", function () {
         var origin = board.create("point", [3, 2]),
             direction = board.create("point", [0, 1, 0]),

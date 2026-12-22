@@ -381,9 +381,16 @@ JXG.extend(
                 if (!(Geometry.distPointLine(p, el.stdform) < tol)) {
                     return false;
                 }
-                first = el.evalVisProp('straightfirst');
-                last = el.evalVisProp('straightlast');
-                if ((first && last) || this.evalVisProp('alwaysintersect')) {
+                // Most extents are booleans. Callbacks and inherited values
+                // still need the full attribute evaluation.
+                first = el.visProp.straightfirst;
+                last = el.visProp.straightlast;
+                if (typeof first !== 'boolean' || typeof last !== 'boolean') {
+                    first = el.evalVisProp('straightfirst');
+                    last = el.evalVisProp('straightlast');
+                }
+                if ((first && last) ||
+                    (this.visProp.alwaysintersect && this.evalVisProp('alwaysintersect'))) {
                     return true;
                 }
 
