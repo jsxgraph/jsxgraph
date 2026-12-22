@@ -52,6 +52,23 @@ describe("Test dependencies", function () {
         showNavigation: false
     });
 
+    it("stores IDs for parents given by name, ID or reference", function () {
+        var p = board.create("point", [0, 0], {name: "Start"}),
+            q = board.create("point", [1, 1], {name: "End"}),
+            line = board.create("line", [p, q]),
+            group = board.create("group", [p, q]);
+
+        [line, group].forEach(function (element) {
+            element.setParents(["Start", q.id, q, "missing"]);
+            expect(element.parents).toEqual([p.id, q.id]);
+            element.setParents("End", "Start");
+            expect(element.parents).toEqual([q.id, p.id]);
+            element.setParents([]);
+            element.addParents("Start", "End", q);
+            expect(element.parents).toEqual([p.id, q.id]);
+        });
+    });
+
     it("point depends on X(A)", function () {
         var p1 = board.create("point", [0, 0], { face: "+", name: "A" });
         var p2 = board.create("point", ['X(A)', 2], { face: "o", name: "B" });
