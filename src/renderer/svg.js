@@ -749,9 +749,17 @@ JXG.extend(
         // Already documented in JXG.AbstractRenderer
         updateInternalText: function (el) {
             var content = el.plaintext,
+                old = el.visPropOld,
                 v, css,
                 ev_ax = el.getAnchorX(),
-                ev_ay = el.getAnchorY();
+                ev_ay = el.getAnchorY(),
+                // A coordinate change need not change the anchor, or vice versa.
+                // Check potentially unchanged values against the live node.
+                setPosition = function (name, value, changed) {
+                    if (changed || el.rendNode.getAttributeNS(null, name) !== value) {
+                        el.rendNode.setAttributeNS(null, name, value);
+                    }
+                };
 
             css = el.evalVisProp('cssclass');
             if (el.rendNode.getAttributeNS(null, 'class') !== css) {
@@ -762,23 +770,24 @@ JXG.extend(
             if (!isNaN(el.coords.scrCoords[1] + el.coords.scrCoords[2])) {
                 // Horizontal
                 v = el.coords.scrCoords[1];
-                if (el.visPropOld.left !== ev_ax + v) {
-                    el.rendNode.setAttributeNS(null, "x", v + 'px');
+                if (old.left !== v || old.anchorx !== ev_ax) {
+                    setPosition("x", v + 'px', old.left !== v);
 
                     if (ev_ax === 'left') {
-                        el.rendNode.setAttributeNS(null, "text-anchor", 'start');
+                        setPosition("text-anchor", 'start');
                     } else if (ev_ax === 'right') {
-                        el.rendNode.setAttributeNS(null, "text-anchor", 'end');
+                        setPosition("text-anchor", 'end');
                     } else if (ev_ax === 'middle') {
-                        el.rendNode.setAttributeNS(null, "text-anchor", 'middle');
+                        setPosition("text-anchor", 'middle');
                     }
-                    el.visPropOld.left = ev_ax + v;
+                    old.left = v;
+                    old.anchorx = ev_ax;
                 }
 
                 // Vertical
                 v = el.coords.scrCoords[2];
-                if (el.visPropOld.top !== ev_ay + v) {
-                    el.rendNode.setAttributeNS(null, "y", v + this.vOffsetText * 0.5 + 'px');
+                if (old.top !== v || old.anchory !== ev_ay) {
+                    setPosition("y", v + this.vOffsetText * 0.5 + 'px', old.top !== v);
 
                     // Not supported by IE, edge
                     // el.rendNode.setAttributeNS(null, "dy", '0');
@@ -791,16 +800,17 @@ JXG.extend(
                     // }
 
                     if (ev_ay === 'bottom') {
-                        el.rendNode.setAttributeNS(null, "dy", '0');
-                        el.rendNode.setAttributeNS(null, 'dominant-baseline', 'auto');
+                        setPosition("dy", '0');
+                        setPosition('dominant-baseline', 'auto');
                     } else if (ev_ay === 'top') {
-                        el.rendNode.setAttributeNS(null, "dy", '1.6ex');
-                        el.rendNode.setAttributeNS(null, 'dominant-baseline', 'auto');
+                        setPosition("dy", '1.6ex');
+                        setPosition('dominant-baseline', 'auto');
                     } else if (ev_ay === 'middle') {
-                        el.rendNode.setAttributeNS(null, "dy", '0.6ex');
-                        el.rendNode.setAttributeNS(null, 'dominant-baseline', 'auto');
+                        setPosition("dy", '0.6ex');
+                        setPosition('dominant-baseline', 'auto');
                     }
-                    el.visPropOld.top = ev_ay + v;
+                    old.top = v;
+                    old.anchory = ev_ay;
                 }
             }
             if (el.htmlStr !== content) {
