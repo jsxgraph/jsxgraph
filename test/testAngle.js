@@ -52,6 +52,78 @@ describe("Test angles", function () {
         showNavigation: false
     });
 
+    it("Keeps the dragged endpoint under the pointer for two linked fixed angles", function () {
+        var A = board.create("point", [0, 0]),
+            B = board.create("point", [3, 0]),
+            C = board.create("point", [3, 3]),
+            D = board.create("point", [3, -4]),
+            alpha = board.create("angle", [C, A, B], {radius: 3}),
+            beta = board.create("angle", [A, B, D], {radius: 3}),
+            x, y;
+
+        alpha.setAngle(function () { return Math.PI / 4; });
+        beta.setAngle(function () { return Math.PI / 2; });
+        x = D.X();
+        y = D.Y();
+
+        board.pointerDownListener(new PointerEvent("pointerdown", {
+            pointerId: 2, clientX: 462, clientY: 38
+        }));
+        board.pointerMoveListener(new PointerEvent("pointermove", {
+            pointerId: 2, clientX: 437, clientY: 63
+        }));
+        board.pointerUpListener(new PointerEvent("pointerup", {pointerId: 2}));
+
+        expect(D.X()).toBeCloseTo(x - 0.5, 10);
+        expect(D.Y()).toBeCloseTo(y - 0.5, 10);
+        expect(alpha.Value()).toBeCloseTo(Math.PI / 4, 10);
+        expect(beta.Value()).toBeCloseTo(Math.PI / 2, 10);
+        expect([C.X(), C.Y()]).toEqual([3, 3]);
+
+        alpha.free();
+        D.moveTo([2, 1]);
+        expect(D.X()).toBeCloseTo(2, 10);
+        expect(D.Y()).toBeCloseTo(1, 10);
+        expect(beta.Value()).toBeCloseTo(Math.PI / 2, 10);
+    });
+
+    it("Leaves the points in place when two rotations fix the endpoint", function () {
+        var A = board.create("point", [0, 0]),
+            B = board.create("point", [3, 0]),
+            C = board.create("point", [3, 3]),
+            D = board.create("point", [3, -4]);
+
+        // For two angles of 60 degrees D coincides with C for every A.
+        board.create("angle", [C, A, B]).setAngle(Math.PI / 3);
+        board.create("angle", [A, B, D]).setAngle(Math.PI / 3);
+        D.moveTo([4, 1]);
+        expect(A.X()).toBeCloseTo(0, 10);
+        expect(A.Y()).toBeCloseTo(0, 10);
+        expect(D.X()).toBeCloseTo(3, 10);
+        expect(D.Y()).toBeCloseTo(3, 10);
+    });
+
+    it("Keeps the ordinary inverse for an endpoint with another transformation", function () {
+        var A = board.create("point", [0, 0]),
+            B = board.create("point", [0, 1]),
+            C = board.create("point", [2, 0]),
+            D = board.create("point", [1, 1]),
+            E = board.create("point", [0, 0]),
+            beta;
+
+        board.create("angle", [C, A, B]).setAngle(Math.PI / 2);
+        D.addTransform(E, board.create("transform", [1, 1], {type: "translate"}));
+        beta = board.create("angle", [A, B, D]).setAngle(Math.PI / 2);
+
+        // Only invert the last rotation around B = (0, 2).
+        D.coords.setCoordinates(JXG.COORDS_BY_USER, [1, 2]);
+        expect(A.X()).toBeCloseTo(0, 10);
+        expect(A.Y()).toBeCloseTo(1, 10);
+        expect(B.X()).toBeCloseTo(0, 10);
+        expect(B.Y()).toBeCloseTo(2, 10);
+        beta.free();
+    });
+
     it("Test bidirectional setAngle", function () {
         var A, B, C, angle, phi, evt;
 
