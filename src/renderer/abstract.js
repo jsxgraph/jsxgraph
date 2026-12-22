@@ -419,9 +419,10 @@ JXG.extend(
                 this.remove(node);
             }
 
-            // and make a new one
-            this.drawPoint(el);
+            // The old node's paint cannot be reused. Initialize the replacement
+            // immediately, before scheduling any later color transitions.
             Type.clearVisPropOld(el);
+            this.drawPoint(el);
 
             if (!el.visPropCalc.visible) {
                 this.display(el, false);
