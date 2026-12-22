@@ -62,6 +62,94 @@ describe("Test ticks", function () {
         expect(board.defaultAxes.x.ticks[0].labels[1].plaintext).toEqual("1");
     });
 
+    it("moves an unchanged tick label without rebuilding its text", function () {
+        var value = "First",
+            line = board.create("line", [[0, 0], [1, 0]]),
+            ticks = board.create("ticks", [line, [1]], {
+                drawLabels: true,
+                generateLabelText: function () { return value; }
+            }),
+            label = ticks.labels[0],
+            x = label.X();
+
+        board.update();
+        spyOn(label, "setText").and.callThrough();
+        spyOn(label, "updateSize").and.callThrough();
+        line.point1.moveTo([0.5, 0]);
+        board.update();
+        expect(label.X()).toBeCloseTo(x + 0.5, 8);
+        expect(label.setText).not.toHaveBeenCalled();
+        expect(label.updateSize).not.toHaveBeenCalled();
+
+        value = "Second";
+        board.update();
+        expect(label.plaintext).toBe(value);
+        expect(label.setText).toHaveBeenCalledTimes(1);
+        board.removeObject(line);
+    });
+
+    it("refreshes tick text when parsing changes even if the source is unchanged", function () {
+        var line = board.create("line", [[0, 0], [1, 0]]),
+            ticks = board.create("ticks", [line, [1]], {
+                drawLabels: true,
+                label: {parse: false},
+                generateLabelText: function () { return "x_{1}"; }
+            }),
+            label = ticks.labels[0];
+
+        board.update();
+        expect(label.plaintext).toBe("x_{1}");
+        label.setAttribute({parse: true});
+        board.update();
+        expect(label.plaintext).toContain("<sub>1</sub>");
+        label.setAttribute({parse: false});
+        board.update();
+        expect(label.plaintext).toBe("x_{1}");
+        board.removeObject(line);
+    });
+
+    it("remeasures unchanged labels after a dynamic font change", function () {
+        var size = 10,
+            line = board.create("line", [[0, 0], [1, 0]]),
+            ticks = board.create("ticks", [line, [1]], {
+                drawLabels: true,
+                label: {fontSize: function () { return size; }}
+            }),
+            label = ticks.labels[0];
+
+        board.update();
+        spyOn(label, "updateSize").and.callThrough();
+        size = 30;
+        board.update();
+        expect(label.updateSize).toHaveBeenCalled();
+        board.removeObject(line);
+    });
+
+    it("updates the size of internal Canvas tick labels when the font grows", function () {
+        var div = document.createElement("div"),
+            size = 10, plot, line, ticks, label;
+
+        div.style.cssText = "width:300px;height:200px";
+        document.body.appendChild(div);
+        plot = JXG.JSXGraph.initBoard(div, {renderer: "canvas", resize: {enabled: false}});
+        try {
+            line = plot.create("line", [[0, 0], [1, 0]]);
+            ticks = plot.create("ticks", [line, [1]], {
+                drawLabels: true,
+                label: {display: "internal", fontSize: function () { return size; }},
+                generateLabelText: function () { return "XYZ"; }
+            });
+            label = ticks.labels[0];
+            plot.update();
+            size = 30;
+            plot.update();
+            expect(label.size).toEqual(label.crudeSizeEstimate());
+        } finally {
+            JXG.JSXGraph.freeBoard(plot);
+            div.remove();
+        }
+    });
+
     it("respects the inset margin at both ends of a diagonal axis and its ticks", function () {
         var axis = board.create("axis", [[0, 0], [1, -1.125]], {
                 margin: -50,
