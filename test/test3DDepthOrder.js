@@ -69,6 +69,27 @@ describe("View3D SVG depth order", function () {
         return changes.length;
     }
 
+    it("does not inspect the SVG layer after its last depth-ordered point leaves", function () {
+        var index = 14,
+            a = point(0, function () { return index; }),
+            layer = board.renderer.layer[14],
+            tail;
+
+        board.update();
+        expect(view.depthOrdered[14]).toEqual([a]);
+        index = 15;
+        board.update();
+        board.renderer.layer[15].appendChild(
+            board.create("point", [1, 1], { layer: 15, withLabel: false }).rendNode
+        );
+        tail = spyOnProperty(layer, "lastChild", "get").and.callThrough();
+        view.setView(1.2, 0.6);
+        expect(view.depthOrdered[14]).toEqual([]);
+        expect(view.depthOrdered[15]).toEqual([a]);
+        expect(board.renderer.layer[15].lastChild).toBe(a.element2D.rendNode);
+        expect(tail).not.toHaveBeenCalled();
+    });
+
     it("updates coordinates without moving nodes already in depth order", function () {
         var z = -0.5,
             a = point(function () { return z; }, 14),

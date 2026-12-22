@@ -985,7 +985,12 @@ JXG.extend(
             for (i = 0; i < layers.length; i++) {
                 lay = layers[i];
                 l = this.depthOrdered[lay];
-                l.sort(this.compareDepth.bind(this));
+                if (l.length === 0) {
+                    continue;
+                }
+                if (l.length > 1) {
+                    l.sort(this.compareDepth.bind(this));
+                }
 
                 // setLayer appends the sorted nodes after all other objects.
                 // Check the actual tail, since a 2D element or another view
