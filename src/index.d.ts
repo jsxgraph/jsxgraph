@@ -3760,6 +3760,21 @@ declare namespace JXG {
             attributes?: unknown
         ): unknown;
         create(
+            elementType: "intersection3d",
+            parents: [Sphere3D, Plane3D | Sphere3D] | [Plane3D, Sphere3D],
+            attributes?: Circle3DAttributes
+        ): Circle3D;
+        create(
+            elementType: "intersection3d",
+            parents: [Plane3D, Plane3D],
+            attributes?: Line3DAttributes
+        ): Line3D;
+        create(
+            elementType: "intersection3d",
+            parents: [Plane3D | Sphere3D | string, Plane3D | Sphere3D | string],
+            attributes?: Line3DAttributes | Circle3DAttributes
+        ): Line3D | Circle3D;
+        create(
             elementType: "line3d",
             parents: unknown[],
             attributes?: Line3DAttributes
@@ -3854,6 +3869,7 @@ declare namespace JXG {
         | 'input'
         | 'integral'
         | 'intersection'
+        | 'intersection3d'
         | 'intersectioncircle3d'
         | 'intersectionline3d'
         | 'label'
