@@ -276,9 +276,7 @@ JXG.extend(
                     this.setCssClass(el, el.evalVisProp('cssclass'));
                 }
 
-                if (el.evalVisProp('aria.enabled')) {
-                    this.setARIA(el);
-                }
+                this.setARIA(el);
             }
         },
 
@@ -1498,9 +1496,7 @@ JXG.extend(
                 this.updateInternalTextStyle(el, sc, so);
             }
 
-            if (el.evalVisProp('aria.enabled')) {
-                this.setARIA(el);
-            }
+            this.setARIA(el);
 
             return this;
         },

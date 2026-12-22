@@ -1444,17 +1444,25 @@ JXG.extend(
         },
 
         // documented in JXG.AbstractRenderer
-        setARIA: function(el) {
-            // This method is only called in abstractRenderer._updateVisual() if aria.enabled == true.
-            var key, k, v;
+        setARIA: function (el) {
+            var key, k, v,
+                enabled = el.evalVisProp('aria.enabled');
 
-            // this.setPropertyPrim(el.rendNode, 'aria-label', el.evalVisProp('aria.label'));
-            // this.setPropertyPrim(el.rendNode, 'aria-live', el.evalVisProp('aria.live'));
+            // Run one last time when disabled to remove only attributes set here.
+            if (!enabled && !el.visPropOld['aria.enabled']) {
+                return;
+            }
+            el.visPropOld['aria.enabled'] = enabled;
             for (key in el.visProp.aria) {
                 if (el.visProp.aria.hasOwnProperty(key) && key !== 'enabled') {
                     k = 'aria.' + key;
-                    v = el.evalVisProp('aria.' + key);
-                    if (el.visPropOld[k] !== v) {
+                    v = enabled ? el.evalVisProp(k) : null;
+                    if (!Type.exists(v)) {
+                        if (Type.exists(el.visPropOld[k])) {
+                            el.rendNode.removeAttribute('aria-' + key);
+                            delete el.visPropOld[k];
+                        }
+                    } else if (el.visPropOld[k] !== v) {
                         this.setPropertyPrim(el.rendNode, 'aria-' + key, v);
                         el.visPropOld[k] = v;
                     }

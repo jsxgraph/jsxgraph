@@ -60,6 +60,57 @@ describe("SVG keyboard focus", function () {
         expect(point.rendNode.getAttribute("aria-label")).toBe("Point A, draggable");
     });
 
+    it("clears managed ARIA attributes when disabled and restores them when re-enabled", function () {
+        var enabled = true,
+            line = board.create("line", [[0, 0], [1, 0]], {
+                aria: {enabled: function () { return enabled; }, hidden: true}
+            }),
+            text = board.create("text", [1, 1, "A"], {
+                aria: {enabled: true, label: "First point"}
+            });
+
+        expect(line.rendNode.getAttribute("aria-hidden")).toBe("true");
+        line.rendNode.setAttribute("aria-describedby", "caption");
+        enabled = false;
+        text.setAttribute({aria: {enabled: false}});
+        board.update();
+        expect(line.rendNode.hasAttribute("aria-hidden")).toBeFalse();
+        expect(line.rendNode.getAttribute("aria-describedby")).toBe("caption");
+        expect(text.rendNode.hasAttribute("aria-label")).toBeFalse();
+        expect(text.rendNode.hasAttribute("aria-live")).toBeFalse();
+
+        enabled = true;
+        text.setAttribute({aria: {enabled: true}});
+        board.update();
+        expect(line.rendNode.getAttribute("aria-hidden")).toBe("true");
+        expect(text.rendNode.getAttribute("aria-label")).toBe("First point");
+    });
+
+    it("removes null and undefined ARIA values but keeps false and zero", function () {
+        var label = "Point A",
+            point = board.create("point", [0, 0], {
+                aria: {
+                    enabled: true,
+                    label: function () { return label; },
+                    hidden: false,
+                    valuenow: 0
+                }
+            });
+
+        expect(point.rendNode.getAttribute("aria-label")).toBe(label);
+        label = null;
+        board.update();
+        expect(point.rendNode.hasAttribute("aria-label")).toBeFalse();
+        expect(point.rendNode.getAttribute("aria-hidden")).toBe("false");
+        expect(point.rendNode.getAttribute("aria-valuenow")).toBe("0");
+        label = "Point A";
+        board.update();
+        expect(point.rendNode.getAttribute("aria-label")).toBe(label);
+        label = undefined;
+        board.update();
+        expect(point.rendNode.hasAttribute("aria-label")).toBeFalse();
+    });
+
     it("removes and restores focus on an existing element", function () {
         var point = board.create("point", [0, 0], { tabindex: 0 });
 
