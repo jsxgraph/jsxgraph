@@ -1932,27 +1932,13 @@ JXG.extend(
                     // line - path
                     /** @ignore */
                     func = function () {
-                        var first1 = el1.evalVisProp('straightfirst'),
-                            last1 = el1.evalVisProp('straightlast'),
-                            first2 = el2.evalVisProp('straightfirst'),
-                            last2 = el2.evalVisProp('straightlast'),
-                            a_not;
-
-                        a_not = (!Type.evaluate(alwaysintersect) && (!first1 || !last1 || !first2 || !last2));
-                        return that.meetPolygonLine(el2, el1, i, el1.board, a_not);
+                        return that.meetPolygonLine(el2, el1, i, el1.board, Type.evaluate(alwaysintersect));
                     };
                 } else if (el2.elementClass === Const.OBJECT_CLASS_LINE) {
                     // path - line
                     /** @ignore */
                     func = function () {
-                        var first1 = el1.evalVisProp('straightfirst'),
-                            last1 = el1.evalVisProp('straightlast'),
-                            first2 = el2.evalVisProp('straightfirst'),
-                            last2 = el2.evalVisProp('straightlast'),
-                            a_not;
-
-                        a_not = (!Type.evaluate(alwaysintersect) && (!first1 || !last1 || !first2 || !last2));
-                        return that.meetPolygonLine(el1, el2, i, el1.board, a_not);
+                        return that.meetPolygonLine(el1, el2, i, el1.board, Type.evaluate(alwaysintersect));
                     };
                 } else {
                     // path - path
@@ -3029,7 +3015,7 @@ JXG.extend(
          * @param {Line} line
          * @param {Number|Function} nr
          * @param {JXG.Board} board
-         * @param {Boolean} alwaysIntersect If false just the segment between the two defining points of the line are tested for intersection.
+         * @param {Boolean} alwaysIntersect If true, extend segments and rays to full lines.
          *
          * @returns {JXG.Coords} Intersection point. In case no intersection point is detected,
          * the ideal point [0,0,0] is returned.
@@ -3038,24 +3024,26 @@ JXG.extend(
             var i,
                 n = Type.evaluate(nr),
                 res,
-                border,
                 crds = [0, 0, 0],
-                len = path.borders.length,
+                first = alwaysIntersect || line.evalVisProp('straightfirst'),
+                last = alwaysIntersect || line.evalVisProp('straightlast'),
+                len = path.vertices.length - 1,
                 intersections = [];
 
             for (i = 0; i < len; i++) {
-                border = path.borders[i];
                 res = this.meetSegmentSegment(
-                    border.point1.coords.usrCoords,
-                    border.point2.coords.usrCoords,
+                    path.vertices[i].coords.usrCoords,
+                    path.vertices[i + 1].coords.usrCoords,
                     line.point1.coords.usrCoords,
                     line.point2.coords.usrCoords
                 );
 
+                // Count shared vertices only at the start of an edge.
                 if (
-                    (!alwaysIntersect || (res[2] >= 0 && res[2] < 1)) &&
+                    (first || res[2] >= 0) &&
+                    (last || res[2] <= 1) &&
                     res[1] >= 0 &&
-                    res[1] < 1
+                    (res[1] < 1 || (res[1] === 1 && i === len - 1 && path.elType === 'polygonalchain'))
                 ) {
                     intersections.push(res[0]);
                 }
