@@ -69,6 +69,82 @@ describe("Test dependencies", function () {
         });
     });
 
+    it("round trips a detached glider as a free point through JessieCode", function () {
+        var container = document.createElement("div"),
+            plot, line, point, id, script;
+
+        container.style.cssText = "width: 200px; height: 200px;";
+        document.body.appendChild(container);
+        plot = JXG.JSXGraph.initBoard(container, {renderer: "no", resize: {enabled: false}});
+        try {
+            line = plot.create("line", [[0, 2], [2, 2]]);
+            point = plot.create("glider", [1, 3, line]);
+            id = point.id;
+            point.popSlideObject();
+            plot.removeObject(line);
+            script = JXG.Dump.toJessie(plot);
+            plot.removeObject(point);
+            plot.jc.parse(script);
+            expect(plot.objects[id].elType).toBe("point");
+            expect(plot.objects[id].getParents()).toEqual([1, 1, 2]);
+        } finally {
+            JXG.JSXGraph.freeBoard(plot);
+            container.remove();
+        }
+    });
+
+    it("removes only the dependencies introduced by the popped slide", function () {
+        var original = board.create("point", [0, 0]),
+            line = board.create("line", [[1, 0], [1, 2]]),
+            circle = board.create("circle", [[0, 0], 1]),
+            point = board.create("point", [1, 0]);
+
+        point.addParents(original);
+        point.makeGlider(line.id);
+        point.makeGlider(circle);
+        point.makeGlider(line);
+        point.popSlideObject();
+        expect(point.slideObject).toBe(circle);
+        expect(line.childElements[point.id]).toBe(point);
+        expect(point.parents).toEqual([original.id, line.id, circle.id]);
+        point.popSlideObject();
+        expect(point.slideObject).toBe(line);
+        expect(point.parents).toEqual([original.id, line.id]);
+        point.popSlideObject();
+        expect(point.parents).toEqual([original.id]);
+        expect(line.childElements[point.id]).toBeUndefined();
+    });
+
+    it("preserves the slide object's existing dependency on detach", function () {
+        var line = board.create("line", [[0, 0], [1, 0]]),
+            point = board.create("point", [1, 0]);
+
+        point.addParents(line);
+        line.addChild(point);
+        point.makeGlider(line);
+        point.popSlideObject();
+        expect(point.parents).toEqual([line.id]);
+        expect(line.childElements[point.id]).toBe(point);
+    });
+
+    it("detaches from the original polygon edge after crossing a corner", function () {
+        var polygon = board.create("polygon", [[0, 0], [3, 0], [3, 3], [0, 3]]),
+            point = board.create("glider", [1, 0, polygon]),
+            edge = point.slideObject, next;
+
+        point.setPosition(JXG.COORDS_BY_USER, [4, 0]);
+        next = point.slideObject;
+        expect(next).not.toBe(edge);
+        point.makeGlider(board.create("point", [3, 1]));
+        point.popSlideObject();
+        expect(point.slideObject).toBe(next);
+        expect(point.onPolygon).toBeTrue();
+        point.popSlideObject();
+        expect(point.onPolygon).toBeFalse();
+        expect(point.parents).toEqual([]);
+        expect(edge.childElements[point.id]).toBeUndefined();
+    });
+
     it("point depends on X(A)", function () {
         var p1 = board.create("point", [0, 0], { face: "+", name: "A" });
         var p2 = board.create("point", ['X(A)', 2], { face: "o", name: "B" });
