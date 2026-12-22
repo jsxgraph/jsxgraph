@@ -42,6 +42,9 @@ import EventEmitter from "../utils/event.js";
 import Color from "../utils/color.js";
 import Type from "../utils/type.js";
 
+// The global and board shadow options can both be replaced by booleans.
+var defaultShadow = Type.deepCopy(Options.elements.shadow);
+
 /**
  * Constructs a new GeometryElement object.
  * @class This is the parent class for all geometry elements like points, circles, lines, curves...
@@ -1327,7 +1330,9 @@ JXG.extend(
                             // Handle cases like key=firstarrow and
                             // firstarrow==false and value = { type:1 }.
                             // That is a primitive type is replaced by an object.
-                            this.visProp[key] = {};
+                            // A partial shadow still needs the filter's color, offset, etc.
+                            this.visProp[key] = key === "shadow" ?
+                                Type.deepCopy(defaultShadow, this.board.options.elements.shadow) : {};
                         }
                         Type.mergeAttr(this.visProp[key], value);
 
@@ -1338,9 +1343,9 @@ JXG.extend(
                             for (j = 0; j < le; j++) {
                                 this.labels[j].setAttribute(value);
                             }
-                        } else if (Type.exists(this[key])) {
+                        } else if (Type.exists(this[key]) && !Type.isFunction(this[key])) {
                             // Attribute looks like: point1: {...}
-                            // Handle this in the sub-element: this.point1.setAttribute({...})
+                            // Some options share their name with a method, e.g. shadow().
                             if (Type.isArray(this[key])) {
                                 for (j = 0; j < this[key].length; j++) {
                                     this[key][j].setAttribute(value);
