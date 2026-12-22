@@ -1432,6 +1432,10 @@ JXG.extend(
 
             if (this.parents.length !== 0) {
                 p = this.parents;
+            } else if (Type.isArray(this.xterm) && !Type.exists(this.yterm)) {
+                // Export coordinate pairs using the two arrays produced by generateTerm.
+                p[0] = this.dataX;
+                p[1] = this.dataY;
             }
 
             return p;
