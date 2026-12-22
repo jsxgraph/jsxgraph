@@ -1067,11 +1067,8 @@ JXG.extend(
             } else {
                 // Continuous data
                 this.X = Type.createFunction(xterm, this.board, varname);
-                if (Type.isString(xterm)) {
-                    this.visProp.curvetype = 'functiongraph';
-                } else if (Type.isFunction(xterm) || Type.isNumber(xterm)) {
-                    this.visProp.curvetype = 'parameter';
-                }
+                // Only an identity x-term lets us use the x-coordinate as the parameter.
+                this.visProp.curvetype = xterm === varname ? 'functiongraph' : 'parameter';
 
                 this.isDraggable = true;
             }
