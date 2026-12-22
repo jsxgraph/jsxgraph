@@ -129,4 +129,29 @@ describe("Test JXG.Dump", function () {
         // re = new RegExp(String.raw`circle\("${id}P8", 5\) <<`, "g");
         // expect(txt.match(re)).not.toBeNull();
     });
+
+    it("keeps coordinates and dynamic text when exporting to JessieCode", function () {
+        var container = document.createElement("div"),
+            plot, point, text, script;
+
+        container.style.cssText = "width: 200px; height: 200px;";
+        document.body.appendChild(container);
+        plot = JXG.JSXGraph.initBoard(container, {renderer: "no", resize: {enabled: false}});
+        try {
+            point = plot.create("point", [1, 2], {name: "P"});
+            text = plot.create("text", [3, 2, "Value = <value>X(P)</value>"]);
+            script = JXG.Dump.toJessie(plot);
+            plot.removeObject(point);
+            expect(plot.objects[text.id]).toBeUndefined();
+            plot.jc.parse(script);
+            text = plot.objects[text.id];
+            expect(text.X()).toBe(3);
+            expect(text.Y()).toBe(2);
+            plot.objects[point.id].moveTo([4, 2]);
+            expect(text.plaintext).toContain("Value = 4");
+        } finally {
+            JXG.JSXGraph.freeBoard(plot);
+            container.remove();
+        }
+    });
 });

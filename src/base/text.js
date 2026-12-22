@@ -217,7 +217,7 @@ JXG.extend(
          * @see JXG.Text#_setText
          */
         _createFctUpdateText: function (text) {
-            var updateText, e, digits,
+            var updateText, digits,
                 resolvedText,
                 i, that,
                 ev_p = this.evalVisProp('parse'),
@@ -310,10 +310,7 @@ JXG.extend(
                         for (i = 0; i < this.content.length; i++) {
                             if (this.content[i][0] !== '"') {
                                 this.content[i] = this.board.jc.snippet(this.content[i], true, "", false);
-                                for (e in this.content[i].deps) {
-                                    this.addParents(this.content[i].deps[e]);
-                                    this.content[i].deps[e].addChild(this);
-                                }
+                                this.addParentsFromJCFunctions([this.content[i]]);
                             }
                         }
 
@@ -346,10 +343,7 @@ JXG.extend(
                         };
                     } else {
                         updateText = this.board.jc.snippet(this.content, true, "", false);
-                        for (e in updateText.deps) {
-                            this.addParents(updateText.deps[e]);
-                            updateText.deps[e].addChild(this);
-                        }
+                        this.addParentsFromJCFunctions([updateText]);
                     }
 
                     // Ticks have been escaped in valueTagToJessieCode
