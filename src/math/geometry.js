@@ -3577,14 +3577,15 @@ JXG.extend(
          * Calculates the coordinates of the projection of a given point on a given circle. I.o.w. the
          * nearest one of the two intersection points of the line through the given point and the circles
          * center.
-         * @param {Point|JXG.Coords} point Point to project or coords object to project.
+         * @param {JXG.CoordsElement|JXG.Coords} point Element or coordinates to project.
          * @param {Circle} circle Circle on that the point is projected.
          * @param {JXG.Board} [board=point.board] Reference to the board
          * @returns {JXG.Coords} The coordinates of the projection of the given point on the given circle.
          */
         projectPointToCircle: function (point, circle, board) {
-            var dist,
-                P,
+            var coords = Type.exists(point.coords) ? point.coords : point,
+                dist = coords.distance(Const.COORDS_BY_USER, circle.center.coords),
+                P = coords.usrCoords,
                 x,
                 y,
                 factor,
@@ -3592,16 +3593,6 @@ JXG.extend(
 
             if (!Type.exists(board)) {
                 board = point.board;
-            }
-
-            // gave us a point
-            if (Type.isPoint(point)) {
-                dist = point.coords.distance(Const.COORDS_BY_USER, circle.center.coords);
-                P = point.coords.usrCoords;
-                // gave us coords
-            } else {
-                dist = point.distance(Const.COORDS_BY_USER, circle.center.coords);
-                P = point.usrCoords;
             }
 
             if (Math.abs(dist) < Mat.eps) {

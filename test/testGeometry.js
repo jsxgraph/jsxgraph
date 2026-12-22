@@ -50,6 +50,22 @@ describe("Test geometry functions", function () {
         expect(JXG.Math.Geometry.affineRatio(a, b, c)).toEqual(3);
     });
 
+    it("projects gliders and raw coordinates onto a circle", function () {
+        var circle = board.create("circle", [[0, 0], 2]),
+            point = board.create("point", [3, 4]),
+            text = board.create("text", [3, 4, "Circle"]),
+            image = board.create("image", ["data:,", [3, 4], [1, 1]]),
+            projected = JXG.Math.Geometry.projectPointToCircle(point.coords, circle);
+
+        expect(projected.usrCoords[1]).toBeCloseTo(1.2, 10);
+        expect(projected.usrCoords[2]).toBeCloseTo(1.6, 10);
+        [point, text, image].forEach(function (element) {
+            element.makeGlider(circle);
+            expect(element.X()).toBeCloseTo(1.2, 10);
+            expect(element.Y()).toBeCloseTo(1.6, 10);
+        });
+    });
+
     it("circumcenterMidpoint returns the circumcenter", function () {
         var A = board.create("point", [0, 0]),
             B = board.create("point", [2, 0]),
