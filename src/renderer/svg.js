@@ -930,6 +930,13 @@ JXG.extend(
             return node;
         },
 
+        // A point face change replaces the shape, but its gradient remains in defs.
+        appendNodesToElement: function (el) {
+            if (el.gradNode) {
+                el.rendNode.style.fill = this.toURL(el.gradNode.id);
+            }
+        },
+
         // Already documented in JXG.AbstractRenderer
         createPrim: function (type, id) {
             var node = this.container.ownerDocument.createElementNS(this.svgNamespace, type);
@@ -1502,6 +1509,11 @@ JXG.extend(
                 node, node2, node3,
                 ev_g = el.evalVisProp('gradient');
 
+            // A new gradient reuses the same id. Remove the old definition so
+            // the shape's fill URL resolves to the current stops.
+            if (el.gradNode && el.gradNode.parentNode === this.defs) {
+                this.defs.removeChild(el.gradNode);
+            }
             if (ev_g === "linear" || ev_g === 'radial') {
                 node = this.createPrim(ev_g + "Gradient", el.id + "_gradient");
                 node2 = this.createPrim("stop", el.id + "_gradient1");
@@ -1509,17 +1521,13 @@ JXG.extend(
                 node.appendChild(node2);
                 node.appendChild(node3);
                 this.defs.appendChild(node);
-                fillNode.setAttributeNS(
-                    null,
-                    'style',
-                    // "fill:url(#" + this.container.id + "_" + el.id + "_gradient)"
-                    'fill:' + this.toURL(this.container.id + '_' + el.id + '_gradient')
-                );
+                fillNode.style.fill = this.toURL(node.id);
                 el.gradNode1 = node2;
                 el.gradNode2 = node3;
                 el.gradNode = node;
             } else {
-                fillNode.removeAttributeNS(null, 'style');
+                fillNode.style.removeProperty('fill');
+                el.gradNode = el.gradNode1 = el.gradNode2 = null;
             }
         },
 
