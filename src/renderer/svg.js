@@ -944,8 +944,21 @@ JXG.extend(
             return node;
         },
 
+        // A custom filter belongs to its SVG shape. The board filter is shared.
+        _removeShadowFilter: function (shape) {
+            var filter = shape && shape._jxgShadowFilter;
+
+            if (filter) {
+                if (filter.parentNode === this.defs) {
+                    this.defs.removeChild(filter);
+                }
+                shape._jxgShadowFilter = null;
+            }
+        },
+
         // Already documented in JXG.AbstractRenderer
         remove: function (shape) {
+            this._removeShadowFilter(shape);
             if (Type.exists(shape) && Type.exists(shape.parentNode)) {
                 shape.parentNode.removeChild(shape);
             }
@@ -1772,7 +1785,7 @@ JXG.extend(
         // documented in JXG.AbstractRenderer
         setShadow: function (el) {
             var ev_s = el.evalVisProp('shadow'),
-                ev_s_json, c, b, bl, o, op, id, node,
+                ev_s_json, c, b, bl, o, op, id,
                 use_board_filter = true,
                 show = false;
 
@@ -1804,17 +1817,15 @@ JXG.extend(
             }
 
             if (Type.exists(el.rendNode)) {
+                this._removeShadowFilter(el.rendNode);
                 if (show) {
                     if (use_board_filter) {
                         el.rendNode.setAttributeNS(null, 'filter', this.toURL(this.container.id + '_' + 'f1'));
                         // 'url(#' + this.container.id + '_' + 'f1)');
                     } else {
-                        node = this.container.ownerDocument.getElementById(id);
-                        if (node) {
-                            this.defs.removeChild(node);
-                        }
                         id = el.rendNode.id + '_' + 'f1';
-                        this.defs.appendChild(this.createShadowFilter(id, c, op, bl, b, o));
+                        el.rendNode._jxgShadowFilter = this.createShadowFilter(id, c, op, bl, b, o);
+                        this.defs.appendChild(el.rendNode._jxgShadowFilter);
                         el.rendNode.setAttributeNS(null, 'filter', this.toURL(id));
                         // 'url(#' + id + ')');
                     }
