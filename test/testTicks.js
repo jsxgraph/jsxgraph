@@ -108,6 +108,23 @@ describe("Test ticks", function () {
         board.removeObject(line);
     });
 
+    it("remeasures unchanged labels after a dynamic font change", function () {
+        var size = 10,
+            line = board.create("line", [[0, 0], [1, 0]]),
+            ticks = board.create("ticks", [line, [1]], {
+                drawLabels: true,
+                label: {fontSize: function () { return size; }}
+            }),
+            label = ticks.labels[0];
+
+        board.update();
+        spyOn(label, "updateSize").and.callThrough();
+        size = 30;
+        board.update();
+        expect(label.updateSize).toHaveBeenCalled();
+        board.removeObject(line);
+    });
+
     it("respects the inset margin at both ends of a diagonal axis and its ticks", function () {
         var axis = board.create("axis", [[0, 0], [1, -1.125]], {
                 margin: -50,

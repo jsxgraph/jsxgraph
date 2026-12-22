@@ -1574,6 +1574,12 @@ JXG.extend(
                         label._tickLabelMode = mode;
                     }
                     label.setCoords(ld.x, ld.y);
+                    // The renderer can flag a font or class change after
+                    // Text.update has already checked the string.
+                    if (label.needsSizeUpdate || Type.isFunction(label.visProp.cssstyle) ||
+                        Type.isFunction(label.visProp.cssdefaultstyle)) {
+                        label.updateSize();
+                    }
                     j++;
                 } else {
                     // A new text element is needed
