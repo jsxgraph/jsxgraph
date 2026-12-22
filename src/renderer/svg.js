@@ -754,6 +754,7 @@ JXG.extend(
          * @param {String} name
          * @param {String} value
          * @param {Boolean} changed
+         * @private
          */
         setTextPosition: function (el, name, value, changed) {
             if (changed || el.rendNode.getAttributeNS(null, name) !== value) {
@@ -768,13 +769,6 @@ JXG.extend(
                 v, css,
                 ev_ax = el.getAnchorX(),
                 ev_ay = el.getAnchorY();
-                // // A coordinate change need not change the anchor, or vice versa.
-                // // Check potentially unchanged values against the live node.
-                // setPosition = function (name, value, changed) {
-                //     if (changed || el.rendNode.getAttributeNS(null, name) !== value) {
-                //         el.rendNode.setAttributeNS(null, name, value);
-                //     }
-                // };
 
             css = el.evalVisProp('cssclass');
             if (el.rendNode.getAttributeNS(null, 'class') !== css) {
