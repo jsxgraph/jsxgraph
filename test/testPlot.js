@@ -269,3 +269,56 @@ describe("Objects depending on a shrinking data curve", function () {
         expect(c.hasPoint(150, 210)).toBeTrue();
     });
 });
+
+describe("Interval plot evaluation", function () {
+    it("Restores the active math libraries and rounding after a plot interval", function () {
+        var ia = JXG.Math.IntervalArithmetic,
+            oldPrev = ia.prev,
+            oldNext = ia.next,
+            other = {mathLib: {}, mathLibJXG: {}},
+            lib = other.mathLib,
+            libJXG = other.mathLibJXG,
+            curve = {
+                board: other,
+                Y: function (x) {
+                    expect(other.mathLib).toBe(ia);
+                    expect(other.mathLibJXG).toBe(ia);
+                    expect(ia.next(1)).toBe(1);
+                    return x;
+                }
+            };
+
+        try {
+            ia.enable();
+            expect(JXG.Math.Plot.getInterval(curve, 1, 2).hi).toBe(2);
+            expect(other.mathLib === lib).toBeTrue();
+            expect(other.mathLibJXG === libJXG).toBeTrue();
+            expect(ia.prev(1)).toBeLessThan(1);
+            expect(ia.next(1)).toBeGreaterThan(1);
+        } finally {
+            ia.prev = oldPrev;
+            ia.next = oldNext;
+        }
+    });
+
+    it("Restores a board after a curve throws during interval evaluation", function () {
+        var ia = JXG.Math.IntervalArithmetic,
+            oldPrev = ia.prev,
+            oldNext = ia.next,
+            board = {mathLib: Math, mathLibJXG: JXG.Math},
+            curve = {board: board, Y: function () { throw new Error("invalid interval"); }};
+
+        try {
+            ia.disable();
+            expect(function () {
+                JXG.Math.Plot.getInterval(curve, 0, 1);
+            }).toThrowError("invalid interval");
+            expect(board.mathLib === Math).toBeTrue();
+            expect(board.mathLibJXG === JXG.Math).toBeTrue();
+            expect(ia.next(1)).toBe(1);
+        } finally {
+            ia.prev = oldPrev;
+            ia.next = oldNext;
+        }
+    });
+});
