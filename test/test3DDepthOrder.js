@@ -1,0 +1,124 @@
+/*
+    Copyright 2008-2026
+        Matthias Ehmann,
+        Carsten Miller,
+        Andreas Walter,
+        Alfred Wassermann
+
+    This file is part of JSXGraph.
+
+    JSXGraph is free software dual licensed under the GNU LGPL or MIT License.
+
+    You can redistribute it and/or modify it under the terms of the GNU
+
+      * GNU Lesser General Public License as published by
+        the Free Software Foundation, either version 3 of the License, or
+        (at your option) any later version
+      OR
+      * MIT License: https://github.com/jsxgraph/jsxgraph/blob/master/LICENSE.MIT
+
+    JSXGraph is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU Lesser General Public License for more details.
+
+    You should have received a copy of the GNU Lesser General Public License and
+    the MIT License along with JSXGraph. If not, see <https://www.gnu.org/licenses/>
+    and <https://opensource.org/licenses/MIT/>.
+ */
+
+describe("View3D SVG depth order", function () {
+    var board, target, view;
+
+    beforeEach(function () {
+        target = document.createElement("div");
+        target.id = "depth-order-box";
+        target.style.cssText = "width: 400px; height: 400px;";
+        document.body.appendChild(target);
+        board = JXG.JSXGraph.initBoard(target.id, {
+            renderer: "svg",
+            boundingbox: [-5, 5, 5, -5],
+            showCopyright: false,
+            showNavigation: false,
+            registerEvents: false
+        });
+        view = board.create("view3d", [
+            [-3, -3], [6, 6], [[-1, 1], [-1, 1], [-1, 1]]
+        ], {
+            depthOrder: { enabled: true, layers: [14, 15] }
+        });
+        view.setView(1, 0.5);
+    });
+
+    afterEach(function () {
+        JXG.JSXGraph.freeBoard(board);
+        target.remove();
+    });
+
+    function point(z, layer) {
+        return view.create("point3d", [0, 0, z], { layer: layer, withLabel: false });
+    }
+
+    function updateAndCountMoves(layer) {
+        var observer = new MutationObserver(function () {}),
+            changes;
+        observer.observe(layer, { childList: true });
+        board.update();
+        changes = observer.takeRecords();
+        observer.disconnect();
+        return changes.length;
+    }
+
+    it("updates coordinates without moving nodes already in depth order", function () {
+        var z = -0.5,
+            a = point(function () { return z; }, 14),
+            b = point(0, 14),
+            layer = board.renderer.layer[14];
+
+        board.update();
+        z = -0.25;
+        expect(updateAndCountMoves(layer)).toBe(0);
+        expect(a.Z()).toBe(z);
+        expect(layer.lastChild).toBe(b.element2D.rendNode);
+
+        z = 0.5;
+        board.update();
+        expect(layer.lastChild).toBe(a.element2D.rendNode);
+        expect(view.depthOrdered[14]).toEqual([b, a]);
+        expect(updateAndCountMoves(layer)).toBe(0);
+
+        view.setView(1, 2 * Math.PI - 0.5);
+        expect(layer.lastChild).toBe(b.element2D.rendNode);
+        expect(view.depthOrdered[14]).toEqual([a, b]);
+    });
+
+    it("moves only the departing point out of an already ordered layer", function () {
+        var index = 14,
+            a = point(-0.5, function () { return index; }),
+            b = point(0.5, 15),
+            c = point(0, 14);
+
+        board.update();
+        index = 15;
+        expect(updateAndCountMoves(board.renderer.layer[14])).toBe(1);
+        expect(view.depthOrdered[14]).toEqual([c]);
+        expect(view.depthOrdered[15]).toEqual([a, b]);
+        expect(b.element2D.rendNode.previousSibling).toBe(a.element2D.rendNode);
+        expect(updateAndCountMoves(board.renderer.layer[15])).toBe(0);
+    });
+
+    it("restores the layer tail when another object is placed between sorted points", function () {
+        var a = point(-0.5, 14),
+            b = point(0.5, 14),
+            other = board.create("point", [1, 1], { layer: 14, withLabel: false }),
+            layer = board.renderer.layer[14];
+
+        board.update();
+        layer.insertBefore(other.rendNode, b.element2D.rendNode);
+        board.update();
+        expect(layer.lastChild).toBe(b.element2D.rendNode);
+        expect(layer.lastChild.previousSibling).toBe(a.element2D.rendNode);
+        expect(a.element2D.rendNode.previousSibling).toBe(other.rendNode);
+        expect(updateAndCountMoves(layer)).toBe(0);
+    });
+});

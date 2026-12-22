@@ -952,7 +952,7 @@ JXG.extend(
 
     updateDepthOrdering: function () {
         var id, el,
-            i, j, l, layers, lay;
+            i, j, l, layers, lay, group, node;
 
         // Collect elements for depth ordering layer-wise
         layers = this.evalVisProp('depthorder.layers');
@@ -984,20 +984,27 @@ JXG.extend(
         if (this.board.renderer && this.board.renderer.type === 'svg') {
             for (i = 0; i < layers.length; i++) {
                 lay = layers[i];
-                this.depthOrdered[lay].sort(this.compareDepth.bind(this));
-                // DEBUG
-                // if (this.depthOrdered[lay].length > 0) {
-                //     for (let k = 0; k < this.depthOrdered[lay].length; k++) {
-                //         let o = this.depthOrdered[lay][k]
-                //         console.log(o.visProp.fillcolor, o.zIndex)
-                //     }
-                // }
                 l = this.depthOrdered[lay];
+                l.sort(this.compareDepth.bind(this));
+
+                // setLayer appends the sorted nodes after all other objects.
+                // Check the actual tail, since a 2D element or another view
+                // can change the SVG order even when the depths are unchanged.
+                group = this.board.renderer.layer && this.board.renderer.layer[lay];
+                node = group && group.lastChild;
+                for (j = l.length - 1; j >= 0; j--) {
+                    if (!node || node !== l[j].element2D.rendNode) {
+                        break;
+                    }
+                    node = node.previousSibling;
+                }
+                if (j < 0) {
+                    continue;
+                }
+
                 for (j = 0; j < l.length; j++) {
                     this.board.renderer.setLayer(l[j].element2D, lay);
                 }
-                // this.depthOrdered[lay].forEach((el) => this.board.renderer.setLayer(el.element2D, lay));
-                // Attention: forEach prevents deleting an element
             }
         }
 
