@@ -1776,7 +1776,9 @@ JXG.extend(
                 use_board_filter = true,
                 show = false;
 
-            ev_s_json = JSON.stringify(ev_s);
+            // The default shadow is an object. Its other options only matter
+            // once enabled. Use the same cache key as a boolean false shadow.
+            ev_s_json = ev_s && ev_s.enabled === false ? 'false' : JSON.stringify(ev_s);
             if (ev_s_json === el.visPropOld.shadow) {
                 return;
             }
