@@ -1161,6 +1161,33 @@ describe("Test JXG.Math.Clip", function () {
         check_points(clip_path, correct);
     });
 
+    it("Keeps the other disk when subtracting either part of a disjoint union", function () {
+        var a = board.create("circle", [[-2, 0], 1]),
+            b = board.create("circle", [[2, 0], 1]),
+            union = board.create("curveunion", [a, b]),
+            left = board.create("curvedifference", [union, b]),
+            right = board.create("curvedifference", [union, a]);
+
+        expect(left.dataX).toEqual(JXG.Math.Clip.difference(a, b, board)[0]);
+        expect(right.dataX).toEqual(JXG.Math.Clip.difference(b, a, board)[0]);
+        b.center.setPosition(JXG.COORDS_BY_USER, [0, 2]);
+        board.update();
+        expect(right.dataY).toEqual(JXG.Math.Clip.difference(b, a, board)[1]);
+        board.removeObject([left, right, union, a, b]);
+    });
+
+    it("Recognizes a reversed component and excludes nested boundaries", function () {
+        var left = [[-3, -1], [-1, -1], [-1, 1], [-3, 1], [-3, -1]],
+            right = [[1, -1], [3, -1], [3, 1], [1, 1], [1, -1]],
+            union = left.concat([[NaN, NaN]], right),
+            shell = [[-4, -4], [-4, 4], [4, 4], [4, -4], [-4, -4]],
+            ring = shell.concat([[NaN, NaN]], left);
+
+        expect(JXG.Math.Clip.difference(union, [[-1, -1], [-3, -1], [-3, 1], [-1, 1]], board))
+            .toEqual([[1, 3, 3, 1, 1], [-1, -1, 1, 1, -1]]);
+        expect(JXG.Math.Clip.difference(ring, shell, board)).toEqual([[], []]);
+    });
+
     it("difference 11", function () {
         var clip_type = "difference",
             correct = [

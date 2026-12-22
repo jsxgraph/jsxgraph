@@ -1579,6 +1579,60 @@ Mat.Clip = {
     },
 
     /**
+     * Remove a whole disjoint component if its boundary equals the clip path.
+     * Return null for partial matches or nested rings.
+     * @private
+     */
+    _subtractComponent: function (S, C, starts, intersections) {
+        var i, j, start, end, step, component,
+            n = C.length,
+            path = [];
+
+        if (n < 3 || intersections.length !== n) {
+            return null;
+        }
+
+        // All intersections must pair consecutive vertices of one complete
+        // component with the clip vertices, in either direction.
+        start = intersections[0].pos;
+        if (starts.indexOf(start) < 0) {
+            return null;
+        }
+        j = intersections[0].neighbour.pos;
+        step = intersections[1].neighbour === C[(j + 1) % n] ? 1 : -1;
+        for (i = 0; i < n; i++) {
+            if (intersections[i] !== S[start + i] || intersections[i].neighbour !== C[j] ||
+                Geometry.distance(S[start + i].coords.usrCoords, C[j].coords.usrCoords, 3) > Mat.eps) {
+                return null;
+            }
+            j = (j + step + n) % n;
+        }
+
+        for (i = 0; i < starts.length; i++) {
+            end = i + 1 < starts.length ? starts[i + 1] - 1 : S.length;
+            component = S.slice(starts[i], end);
+            if (Geometry.distance(S[starts[i]].coords.usrCoords, S[end - 1].coords.usrCoords, 3) > Mat.eps) {
+                return null;
+            }
+            if (starts[i] === start) {
+                if (component.length !== n + 1) {
+                    return null;
+                }
+            } else {
+                if (Geometry.windingNumber(component[0].coords.usrCoords, C) !== 0 ||
+                    Geometry.windingNumber(C[0].coords.usrCoords, component) !== 0) {
+                    return null;
+                }
+                if (path.length > 0) {
+                    path.push([NaN, NaN]);
+                }
+                Type.concat(path, component);
+            }
+        }
+        return this._getCoordsArrays(path, false);
+    },
+
+    /**
      * Count intersection points of type 'X'.
      * @param {JXG.Mat.Clip.Vertex} intersections
      * @returns Number
@@ -1992,6 +2046,13 @@ Mat.Clip = {
 
         res = this.findIntersections(S, C, board);
         S_intersect = res[0];
+
+        if (clip_type === 'difference' && S_starters.length > 1 && C_starters.length === 1) {
+            res = this._subtractComponent(S, C, S_starters, S_intersect);
+            if (res !== null) {
+                return res;
+            }
+        }
 
         this._handleFullyDegenerateCase(S, C, board);
 
