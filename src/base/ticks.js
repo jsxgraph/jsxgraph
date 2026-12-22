@@ -53,7 +53,8 @@ import Type from "../utils/type.js";
  * @class Ticks provides methods for creation and management
  * of ticks on an axis.
  * @param {Line} line Reference to the axis the ticks are drawn on.
- * @param {Number|Array} ticks Number defining the distance between two major ticks or an array defining static ticks.
+ * @param {Number|Array} ticks An array specifies fixed tick positions. A number selects equidistant ticks
+ * and its value is ignored. Use {@link Ticks#ticksDistance} to set the spacing.
  * @param {Object} attributes Attributes
  * @see JXG.GeometryElement#addTicks
  * @augments JXG.GeometryElement
@@ -1637,9 +1638,6 @@ JXG.extend(
     }
 );
 
-//  *
-//  * Deprecated: Alternatively, a number defining the distance between two major ticks
-//  * can be specified. However, this is meanwhile ignored. Use attribute `ticksDistance` instead.
 /**
  * @class Ticks are used as distance markers on a line or curve.
  * They are mainly used for axis elements and slider elements. Ticks may stretch infinitely
@@ -1659,7 +1657,10 @@ JXG.extend(
  *     - the size of the board,
  *     - the attribute `minTicksDistance` which is the minimum distance between two consecutive minor ticks (in pixel).
  *
- * The distance between two major ticks is a value of the form
+ * A numeric second parent is ignored. For major ticks every 100 units on a vertical axis, use
+ * `board.create('ticks', [yaxis], {insertTicks: false, ticksDistance: 100})`.
+ *
+ * With automatic spacing, the distance between two major ticks is a value of the form
  * \\(a 10^i\\), where \\(a\\) is one of \\(\{1, 2, 5\}\\) and
  * the number \\(a 10^i\\) is maximized such that there are approximately
  * 6 major ticks and there are at least `minTicksDistance` pixel between minor ticks.
@@ -1689,6 +1690,7 @@ JXG.extend(
  *   var p2 = board.create('point', [1, 3]);
  *   var l1 = board.create('line', [p1, p2]);
  *   var t = board.create('ticks', [l1], {
+ *      insertTicks: false,
  *      ticksDistance: 2,
  *      majorHeight: 40
  *   });
@@ -1700,7 +1702,7 @@ JXG.extend(
  *   var p1 = board.create('point', [0, 3]);
  *   var p2 = board.create('point', [1, 3]);
  *   var l1 = board.create('line', [p1, p2]);
- *   var t = board.create('ticks', [l1, 2], {ticksDistance: 2, majorHeight: 40});
+ *   var t = board.create('ticks', [l1], {insertTicks: false, ticksDistance: 2, majorHeight: 40});
  * })();
  * </script><pre>
  *

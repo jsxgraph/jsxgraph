@@ -3493,9 +3493,10 @@ JXG.Options = {
         digits: 3,
 
         /**
-         * The default distance (in user coordinates, not  pixels) between two ticks. Please be aware that this value is overruled
-         * if {@link Ticks#insertTicks} is set to true. In case, {@link Ticks#insertTicks} is false, the maximum number of ticks
-         * is hard coded to be less than 2048.
+         * Distance between consecutive major ticks in user units, multiplied by {@link Ticks#scale}.
+         * Set {@link Ticks#insertTicks} to false to use this distance. Automatic spacing ignores it.
+         * JSXGraph skips drawing the ticks if the visible range spans more than 2048 tick intervals,
+         * including minor ticks.
          *
          * @type Number
          * @name Ticks#ticksDistance

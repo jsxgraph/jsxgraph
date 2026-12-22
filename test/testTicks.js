@@ -201,4 +201,29 @@ describe("Test ticks", function () {
         JXG.JSXGraph.freeBoard(brd);
         document.body.removeChild(div);
     });
+
+    it("places major ticks every 100 units on a vertical axis", function () {
+        var div = document.createElement("div"),
+            brd, axis, ticks;
+
+        div.style.cssText = "width: 500px; height: 500px";
+        document.body.appendChild(div);
+        brd = JXG.JSXGraph.initBoard(div, {
+            boundingbox: [-4, 450, 4, -450],
+            resize: {enabled: false}
+        });
+        try {
+            axis = brd.create("line", [[0, 0], [0, 1]]);
+            ticks = brd.create("ticks", [axis], {
+                insertTicks: false, ticksDistance: 100, minorTicks: 0, drawLabels: true
+            });
+            expect(ticks.ticksDelta).toBe(100);
+            expect(ticks.labels.map(function (label) {
+                return label.plaintext;
+            })).toEqual(jasmine.arrayContaining(["100", "200", "300", "400"]));
+        } finally {
+            JXG.JSXGraph.freeBoard(brd);
+            div.remove();
+        }
+    });
 });
