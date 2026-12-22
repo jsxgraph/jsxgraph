@@ -1574,10 +1574,10 @@ JXG.extend(
                         label._tickLabelMode = mode;
                     }
                     label.setCoords(ld.x, ld.y);
-                    // The renderer can flag a font or class change after
-                    // Text.update has already checked the string.
-                    if (label.needsSizeUpdate || Type.isFunction(label.visProp.cssstyle) ||
-                        Type.isFunction(label.visProp.cssdefaultstyle)) {
+                    // Font or CSS changes can affect size independently of the
+                    // string. Canvas has no DOM style change to flag a new size.
+                    if (label.needsSizeUpdate || Type.isFunction(label.visProp.fontsize) ||
+                        Type.isFunction(label.visProp.cssstyle) || Type.isFunction(label.visProp.cssdefaultstyle)) {
                         label.updateSize();
                     }
                     j++;
