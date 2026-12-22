@@ -774,6 +774,7 @@ JXG.extend(
         // Already documented in JXG.AbstractRenderer
         updatePathStringPrim: function (el) {
             var i,
+                points = el._getPathPoints ? el._getPathPoints() : el.points,
                 scr,
                 pStr = [],
                 r = this.resolution,
@@ -787,11 +788,11 @@ JXG.extend(
             if (el.numberPoints <= 0) {
                 return "";
             }
-            len = Math.min(len, el.points.length);
+            len = Math.min(len, points.length);
 
             if (el.bezierDegree === 1) {
                 for (i = 0; i < len; i++) {
-                    scr = el.points[i].scrCoords;
+                    scr = points[i].scrCoords;
                     if (isNaN(scr[1]) || isNaN(scr[2])) {
                         // PenUp
                         nextSymb = symbm;
@@ -818,7 +819,7 @@ JXG.extend(
             } else if (el.bezierDegree === 3) {
                 i = 0;
                 while (i < len) {
-                    scr = el.points[i].scrCoords;
+                    scr = points[i].scrCoords;
                     if (isNaN(scr[1]) || isNaN(scr[2])) {
                         // PenUp
                         nextSymb = symbm;
@@ -828,12 +829,12 @@ JXG.extend(
                         );
                         if (nextSymb === symbc) {
                             i += 1;
-                            scr = el.points[i].scrCoords;
+                            scr = points[i].scrCoords;
                             pStr.push(
                                 [" ", mround(r * scr[1]), ", ", mround(r * scr[2])].join("")
                             );
                             i += 1;
-                            scr = el.points[i].scrCoords;
+                            scr = points[i].scrCoords;
                             pStr.push(
                                 [" ", mround(r * scr[1]), ", ", mround(r * scr[2])].join("")
                             );

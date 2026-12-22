@@ -287,7 +287,8 @@ JXG.extend(
 
             // Handle inner points of the curve
             if (this.bezierDegree === 1 && this.evalVisProp('hasinnerpoints')) {
-                isIn = Geometry.windingNumber([1, x, y], this.points, true);
+                points = this._getPathPoints ? this._getPathPoints(true) : this.points;
+                isIn = Geometry.windingNumber([1, x, y], points, true);
                 if (isIn !== 0) {
                     return true;
                 }

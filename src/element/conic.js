@@ -435,6 +435,7 @@ JXG.createEllipse = function (board, parents, attributes) {
 JXG.createHyperbola = function (board, parents, attributes) {
     var polarForm,
         curve,
+        limit = 1.0001 * Math.PI,
         M,
         C,
         majorAxis,
@@ -509,12 +510,12 @@ JXG.createHyperbola = function (board, parents, attributes) {
 
     // to
     if (!Type.exists(parents[4])) {
-        parents[4] = 1.0001 * Math.PI;
+        parents[4] = limit;
     }
 
     // from
     if (!Type.exists(parents[3])) {
-        parents[3] = -1.0001 * Math.PI;
+        parents[3] = -limit;
     }
 
     M = board.create(
@@ -550,6 +551,86 @@ JXG.createHyperbola = function (board, parents, attributes) {
     );
 
     curve.majorAxis = majorAxis;
+
+    // The plotter may stop at very different distances on the two arms.
+    // Extend their terminal segments until the closing chord is off screen.
+    function extendEnds(path) {
+        var last = path.length - 1, u, v, nx, ny, bound;
+
+        function direction(i, j) {
+            var a = path[i].scrCoords, b = path[j].scrCoords,
+                dx = a[1] - b[1], dy = a[2] - b[2],
+                len = Mat.hypot(dx, dy);
+
+            if (len === 0 || !isFinite(len)) {
+                return null;
+            }
+            return [dx / len, dy / len];
+        }
+
+        function extend(i, dir) {
+            var p = path[i].scrCoords,
+                d = (bound - nx * p[1] - ny * p[2]) / (nx * dir[0] + ny * dir[1]);
+
+            if (d > 0 && isFinite(d)) {
+                path[i] = new Coords(Const.COORDS_BY_SCREEN,
+                    [p[1] + d * dir[0], p[2] + d * dir[1]], board, false);
+            }
+        }
+
+        if (last < 2) {
+            return;
+        }
+        u = direction(0, 1);
+        v = direction(last, last - 1);
+        if (!u || !v) {
+            return;
+        }
+        // Both arms advance along their bisector. Project the farthest
+        // canvas corner onto it and leave one extra pixel for rounding.
+        nx = u[0] + v[0];
+        ny = u[1] + v[1];
+        bound = Math.max(0, nx * board.canvasWidth) +
+            Math.max(0, ny * board.canvasHeight) + Mat.hypot(nx, ny);
+        extend(0, u);
+        extend(last, v);
+    }
+
+    // A full turn starts and ends on the same branch. Join the two parts
+    // for drawing, keeping the parameter order for gliders and intersections.
+    curve._getPathPoints = function (close) {
+        var i, first = -1, left, right,
+            len = Math.min(this.numberPoints, this.points.length),
+            start = this.minX(),
+            end = this.maxX();
+
+        if (!close && this.evalVisProp('fillcolor') === 'none' &&
+            this.evalVisProp('highlightfillcolor') === 'none') {
+            return this.points;
+        }
+        if ((start !== -limit || end !== limit) && Math.abs(end - start - 2 * Math.PI) > Mat.eps) {
+            return this.points;
+        }
+        for (i = 0; i < len; i++) {
+            if (isNaN(this.points[i].usrCoords[1])) {
+                if (first < 0) {
+                    first = i;
+                } else if (i > first + 1 && first > 0 && i < len - 1) {
+                    left = this.points.slice(first + 1, i);
+                    right = this.points.slice(i + 1, len).concat(this.points.slice(0, first));
+                    extendEnds(left);
+                    extendEnds(right);
+                    // Fill closes each subpath implicitly. Do the same for hit testing.
+                    if (close) {
+                        left.push(left[0]);
+                        right.push(right[0]);
+                    }
+                    return left.concat(this.points[first], right);
+                }
+            }
+        }
+        return this.points;
+    };
 
     // Hyperbola is defined by (a*sec(t),b*tan(t)) and sec(t) = 1/cos(t)
     /** @ignore */
