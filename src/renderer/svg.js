@@ -42,6 +42,16 @@ import Color from "../utils/color.js";
 import Base64 from "../utils/base64.js";
 import Numerics from "../math/numerics.js";
 
+// Even writing the same value can invalidate SVG geometry or paint.
+// Compare with the live attribute so outside edits are still repaired.
+function setAttributeIfChanged(node, name, value) {
+    var str = String(value);
+
+    if (node.getAttributeNS(null, name) !== str) {
+        node.setAttributeNS(null, name, str);
+    }
+}
+
 /**
  * @class Uses SVG to implement the rendering methods defined in {@link JXG.AbstractRenderer}.
  *
@@ -1116,11 +1126,11 @@ JXG.extend(
             ry = Math.abs(ry) < huge ? ry : (huge * ry) / Math.abs(ry);
 
             if (!isNaN(x + y)) {
-                node.setAttributeNS(null, "cx", x);
-                node.setAttributeNS(null, "cy", y);
+                setAttributeIfChanged(node, "cx", x);
+                setAttributeIfChanged(node, "cy", y);
             }
-            node.setAttributeNS(null, "rx", Math.abs(rx));
-            node.setAttributeNS(null, "ry", Math.abs(ry));
+            setAttributeIfChanged(node, "rx", Math.abs(rx));
+            setAttributeIfChanged(node, "ry", Math.abs(ry));
         },
 
         // Already documented in JXG.AbstractRenderer
@@ -1446,10 +1456,10 @@ JXG.extend(
 
         // Already documented in JXG.AbstractRenderer
         updateRectPrim: function (node, x, y, w, h) {
-            node.setAttributeNS(null, "x", x);
-            node.setAttributeNS(null, "y", y);
-            node.setAttributeNS(null, "width", w);
-            node.setAttributeNS(null, "height", h);
+            setAttributeIfChanged(node, "x", x);
+            setAttributeIfChanged(node, "y", y);
+            setAttributeIfChanged(node, "width", w);
+            setAttributeIfChanged(node, "height", h);
         },
 
         /* ********* Set attributes *********** */
