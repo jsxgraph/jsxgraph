@@ -1777,6 +1777,10 @@ JXG.extend(
         remove: function () {
             // this.board.renderer.remove(this.board.renderer.getElementById(this.id));
             this.board.renderer.remove(this.rendNode);
+            // SVG gradients live in <defs>, outside the element's own node.
+            if (this.gradNode) {
+                this.board.renderer.remove(this.gradNode);
+            }
 
             if (this.hasLabel) {
                 this.board.renderer.remove(this.board.renderer.getElementById(this.label.id));

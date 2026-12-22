@@ -1041,9 +1041,9 @@ JXG.extend(
     },
 
     removeObject: function (object, saveMethod) {
-        var i, el, le, o, fst, face, gone, list;
+        var i, el, le, o, fst, face, gone, list,
+            batch = !this.board.isSuspendedUpdate && !this.board.inUpdate;
 
-        // this.board.removeObject(object, saveMethod);
         if (Type.isArray(object)) {
             for (i = 0; i < object.length; i++) {
                 this.removeObject(object[i]);
@@ -1059,6 +1059,11 @@ JXG.extend(
             return this;
         }
 
+        // Removing each helper through the board would otherwise redraw
+        // the partially removed construction after every child.
+        if (batch) {
+            this.board.suspendUpdate();
+        }
         try {
             // Remove all children.
             for (el in object.childElements) {
@@ -1106,14 +1111,24 @@ JXG.extend(
                 object.faces = [];
             }
 
+            if (this.elementsByName[object.name] === object) {
+                delete this.elementsByName[object.name];
+            }
             delete this.objects[object.id];
         } catch (e) {
             JXG.debug('View3D ' + object.id + ': Could not be removed: ' + e);
         }
 
-        // this.update();
-
-        this.board.removeObject(object, saveMethod);
+        try {
+            this.board.removeObject(object, saveMethod);
+        } finally {
+            if (batch) {
+                // Resume with the regular update of board.removeObject.
+                // unsuspendUpdate would reevaluate unrelated static objects.
+                this.board.isSuspendedUpdate = false;
+                this.board.update();
+            }
+        }
 
         return this;
     },

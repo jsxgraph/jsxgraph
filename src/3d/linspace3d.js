@@ -584,17 +584,6 @@ JXG.createLine3D = function (board, parents, attributes) {
     ) {
         base = parents[1];
         transform = parents[2];
-
-        points = Type.providePoints3D(
-            view,
-            [
-                [0, 0, 0, 0],
-                [0, 0, 0, 0]
-            ],
-            attributes,
-            'line3d',
-            ['point1', 'point2']
-        );
     }
 
     if (base === null &&   // No transformation
@@ -669,9 +658,10 @@ JXG.createLine3D = function (board, parents, attributes) {
          * @private
          */
         el.endpoints = endpoints;
-        // el.addChild(endpoints[0]); // Is done below
-        // el.addChild(endpoints[1]);
-        // el.setParents(endpoints);
+        el.addChild(endpoints[0]);
+        el.addChild(endpoints[1]);
+        delete endpoints[0]._is_new;
+        delete endpoints[1]._is_new;
         el.addParents([point1, point2]);
 
     } else {
@@ -2054,6 +2044,8 @@ JXG.createIntersectionLine3D = function (board, parents, attributes) {
                 return function () { return Geometry.intersectionFunction3D(view, el1, el2)[ii]; };
             })(i)
         ], attr['point' + (i + 1)]);
+        // These defining points belong to the line, like points supplied as coordinates.
+        pts[i]._is_new = true;
     }
     ixnLine = view.create('line3d', pts, attr);
 
