@@ -423,6 +423,48 @@ JXG.Dump = {
     },
 
     /**
+     * Transformations have no board ID. Recreate static 2D transformations
+     * inline so the exported point still follows its base point.
+     * @private
+     */
+    _scriptParents: function (board, element, jessie) {
+        var point, i, t, values, transforms, numeric,
+            parents = element.parents.join(", ");
+
+        if (element.type !== "point" || element.parents.length !== 1) {
+            return parents;
+        }
+        point = board.objects[element.attributes.id];
+        if (!point.baseElement || point.baseElement === point || !point.transformations.length) {
+            return parents;
+        }
+
+        transforms = [];
+        for (i = 0; i < point.transformations.length; i++) {
+            t = point.transformations[i];
+            // Matrix and affinematrix take nested arrays, so isNumericMatrix
+            // is false even when every entry is a constant.
+            numeric = t.isNumericMatrix ||
+                (t.transformationType === 'rotate' && t._numericRotation) ||
+                (Type.isArray(t.evalParam) && [].concat.apply([], t.evalParam).every(Number.isFinite));
+            if (t.is3D || !numeric) {
+                return parents;
+            }
+            t.update();
+            values = [].concat.apply([], t.matrix);
+            if (!values.every(Number.isFinite)) {
+                return parents;
+            }
+            // Parenthesize each JessieCode call to delimit its attributes inside an array.
+            transforms.push(jessie ?
+                "(transform(" + values.join(", ") + ") <<type: 'generic'>>)" :
+                'board.create("transform", [' + values.join(", ") + '], {type: "generic"})'
+            );
+        }
+        return parents + ", [" + transforms.join(", ") + "]";
+    },
+
+    /**
      * Exports the construction in `board` to JessieCode.
      * @param {JXG.Board} board
      * @param {Boolean} [noAttributes=false] If true, output contains no attributes beside 'id' and 'name'
@@ -458,7 +500,7 @@ JXG.Dump = {
             }
             script.push(
                 "s" + i + " = " + elements[i].type +
-                    "(" + elements[i].parents.join(", ") + ") " +
+                    "(" + this._scriptParents(board, elements[i], true) + ") " +
                     this.toJCAN(elements[i].attributes).replace(/\n/, "\\n") + ";"
             );
 
@@ -574,7 +616,7 @@ JXG.Dump = {
                 'board.create("' +
                     elements[i].type +
                     '", [' +
-                    elements[i].parents.join(", ") +
+                    this._scriptParents(board, elements[i], false) +
                     "], " +
                     Type.toJSON(elements[i].attributes) +
                     ");"

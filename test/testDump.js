@@ -61,6 +61,56 @@ describe("Text literals in board exports", function () {
     });
 });
 
+describe("Transformed points in board exports", function () {
+    ["toJessie", "toJavaScript"].forEach(function (method) {
+        it("preserves the base point and the order of numeric transformations in " + method, function () {
+            var container = document.createElement("div"),
+                board, base, shift, turn, translated, rotated, scale, shear, mapped, script;
+
+            container.style.cssText = "width: 200px; height: 200px;";
+            document.body.appendChild(container);
+            board = JXG.JSXGraph.initBoard(container, {renderer: "no", resize: {enabled: false}});
+            try {
+                base = board.create("point", [1, 2]);
+                shift = board.create("transform", [2, 3], {type: "translate"});
+                turn = board.create("transform", [Math.PI / 2, [1, 2]], {type: "rotate"});
+                translated = board.create("point", [base, shift]);
+                rotated = board.create("point", [base, [shift, turn]]);
+                scale = board.create("transform", [[[2, 0], [0, 3]]], {type: "affinematrix"});
+                shear = board.create("transform", [[[1, 0, 0], [0, 1, 1], [0, 0, 1]]], {type: "matrix"});
+                mapped = board.create("point", [base, [scale, shear]]);
+                script = JXG.Dump[method](board);
+                board.removeObject([mapped, rotated, translated, base]);
+                if (method === "toJessie") {
+                    board.jc.parse(script);
+                } else {
+                    new Function("board", script)(board);
+                }
+
+                translated = board.objects[translated.id];
+                rotated = board.objects[rotated.id];
+                mapped = board.objects[mapped.id];
+                expect(translated.X()).toBe(3);
+                expect(translated.Y()).toBe(5);
+                expect(rotated.X()).toBeCloseTo(-2, 10);
+                expect(rotated.Y()).toBeCloseTo(4, 10);
+                expect(mapped.X()).toBe(8);
+                expect(mapped.Y()).toBe(6);
+                board.objects[base.id].moveTo([-3, 1]);
+                expect(translated.X()).toBe(-1);
+                expect(translated.Y()).toBe(4);
+                expect(rotated.X()).toBeCloseTo(-1, 10);
+                expect(rotated.Y()).toBeCloseTo(0, 10);
+                expect(mapped.X()).toBe(-3);
+                expect(mapped.Y()).toBe(3);
+            } finally {
+                JXG.JSXGraph.freeBoard(board);
+                container.remove();
+            }
+        });
+    });
+});
+
 describe("Test JXG.Dump", function () {
     var board;
 
