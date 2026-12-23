@@ -1833,7 +1833,6 @@ JXG.createAxis = function (board, parents, attributes) {
 
     // Create line
     attr = Type.copyAttributes(attributes, board.options, 'axis');
-        axis = board.create("line", parents, attr);
     try {
         axis = board.create("line", parents, attr);
     } catch (err) {
