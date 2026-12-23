@@ -6979,8 +6979,7 @@ JXG.extend(
                         }
                         break;
                     case 'title':
-                        this.document.getElementById(this.container + '_ARIAlabel')
-                            .innerText = value;
+                        this.containerObj.setAttribute('aria-label', value);
                         this._set(key, value);
                         break;
                     case 'keepaspectratio':
@@ -7302,7 +7301,8 @@ JXG.extend(
          * @returns {JXG.Board} Reference to the board
          */
         emulateColorblindness: function (deficiency) {
-            var e, o;
+            var i, o, attr, original, objects = this.objectsList.slice(),
+                suspended = this.isSuspendedUpdate;
 
             if (!Type.exists(deficiency)) {
                 deficiency = 'none';
@@ -7312,48 +7312,47 @@ JXG.extend(
                 return this;
             }
 
-            for (e in this.objects) {
-                if (this.objects.hasOwnProperty(e)) {
-                    o = this.objects[e];
-
-                    if (deficiency !== 'none') {
-                        if (this.currentCBDef === 'none') {
-                            // this could be accomplished by JXG.extend, too. But do not use
-                            // JXG.deepCopy as this could result in an infinite loop because in
-                            // visProp there could be geometry elements which contain the board which
-                            // contains all objects which contain board etc.
-                            o.visPropOriginal = {
-                                strokecolor: o.visProp.strokecolor,
-                                fillcolor: o.visProp.fillcolor,
-                                highlightstrokecolor: o.visProp.highlightstrokecolor,
-                                highlightfillcolor: o.visProp.highlightfillcolor
-                            };
-                        }
-                        o.setAttribute({
-                            strokecolor: Color.rgb2cb(
-                                o.eval(o.visPropOriginal.strokecolor),
-                                deficiency
-                            ),
-                            fillcolor: Color.rgb2cb(
-                                o.eval(o.visPropOriginal.fillcolor),
-                                deficiency
-                            ),
-                            highlightstrokecolor: Color.rgb2cb(
-                                o.eval(o.visPropOriginal.highlightstrokecolor),
-                                deficiency
-                            ),
-                            highlightfillcolor: Color.rgb2cb(
-                                o.eval(o.visPropOriginal.highlightfillcolor),
-                                deficiency
-                            )
-                        });
-                    } else if (Type.exists(o.visPropOriginal)) {
-                        JXG.extend(o.visProp, o.visPropOriginal);
-                    }
+            // Updating a composite changes its children. Snapshot every colour
+            // before changing any of them, including the projected 3D faces.
+            if (this.currentCBDef === 'none') {
+                for (i = 0; i < objects.length; i++) {
+                    o = objects[i];
+                    o.visPropOriginal = {
+                        strokecolor: o.visProp.strokecolor,
+                        fillcolor: o.visProp.fillcolor,
+                        highlightstrokecolor: o.visProp.highlightstrokecolor,
+                        highlightfillcolor: o.visProp.highlightfillcolor
+                    };
                 }
             }
-            this.currentCBDef = deficiency;
-            this.update();
+
+            this.suspendUpdate();
+            try {
+                for (i = 0; i < objects.length; i++) {
+                    o = objects[i];
+                    original = o.visPropOriginal;
+                    if (!original) {
+                        continue;
+                    }
+                    if (deficiency === 'none') {
+                        JXG.extend(o.visProp, original);
+                    } else {
+                        // A polyhedron has no colour of its own and would pass 'undefined' on to its faces.
+                        attr = {};
+                        Object.keys(original).forEach(function (key) {
+                            if (Type.exists(original[key])) {
+                                attr[key] = Color.rgb2cb(o.eval(original[key]), deficiency);
+                            }
+                        });
+                        o.setAttribute(attr);
+                    }
+                }
+                this.currentCBDef = deficiency;
+            } finally {
+                if (!suspended) {
+                    this.unsuspendUpdate();
+                }
+            }
 
             return this;
         },
