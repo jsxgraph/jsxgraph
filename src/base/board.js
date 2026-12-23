@@ -4288,6 +4288,7 @@ JXG.extend(
                 dx = Type.evaluate(this.attr.keyboard.dx) / this.unitX,
                 dy = Type.evaluate(this.attr.keyboard.dy) / this.unitY,
                 // u = 100,
+                values, value, range, step, sign, distance, i,
                 doZoom = false,
                 done = true,
                 dir,
@@ -4338,10 +4339,10 @@ JXG.extend(
                     this.clickRightArrow();
 
                     // Zoom keys
-                } else if (doZoom && evt.keyCode === 171) {
+                } else if (doZoom && [61, 107, 171, 187].indexOf(evt.keyCode) !== -1) {
                     // +
                     this.zoomIn();
-                } else if (doZoom && evt.keyCode === 173) {
+                } else if (doZoom && [109, 173, 189].indexOf(evt.keyCode) !== -1) {
                     // -
                     this.zoomOut();
                 } else if (doZoom && evt.keyCode === 79) {
@@ -4412,6 +4413,37 @@ JXG.extend(
                     !el.evalVisProp('fixed')
                 ) {
                     this.mode = this.BOARD_MODE_DRAG;
+                    if (el.elType === 'slider' && el._smax !== el._smin) {
+                        // Take exactly one step along the slider, even for a
+                        // step smaller than the keyboard's pixel increment.
+                        sX = el.point2.X() - el.point1.X();
+                        sY = el.point2.Y() - el.point1.Y();
+                        range = el._smax - el._smin;
+                        sign = Math.sign((dir[0] * sX + dir[1] * sY) * range);
+                        value = el.Value();
+                        step = el.evalVisProp('snapwidth');
+                        if (!(step > 0) && sign !== 0) {
+                            // Without snapWidth the step is keyboard.dx or dy, measured along the slider.
+                            step = Math.abs((dir[0] * sX + dir[1] * sY) * range) / (sX * sX + sY * sY);
+                        }
+                        // A snap value holds the slider within snapValueDistance. Leave it in one step:
+                        // to the edge of that range or to the next snap value, whichever is nearer.
+                        values = el.evalVisProp('snapvalues');
+                        distance = el.evalVisProp('snapvaluedistance');
+                        if (sign !== 0 && Type.isArray(values) && distance > 0) {
+                            i = el.findClosestSnapValue((value + sign * step - el._smin) / range);
+                            if (i !== null && Math.abs(values[i] - value) < Mat.eps) {
+                                step = distance;
+                                for (i = 0; i < values.length; i++) {
+                                    distance = sign * (values[i] - value);
+                                    if (distance > Mat.eps && distance < step) {
+                                        step = distance;
+                                    }
+                                }
+                            }
+                        }
+                        dir = [sX * sign * step / range, sY * sign * step / range];
+                    }
                     if (Type.exists(el.coords)) {
                         dir[0] += actPos[0];
                         dir[1] += actPos[1];
