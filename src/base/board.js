@@ -1032,12 +1032,10 @@ JXG.extend(
                 ownerDoc = this.document.ownerDocument || this.document,
                 docElement = ownerDoc.documentElement || this.document.body.parentNode,
                 docBody = ownerDoc.body,
-                container = this.containerObj,
-                zoom,
-                o;
+                container = this.containerObj;
 
             // Scrolling or a layout shift can move the board even during a drag.
-            // Reuse the zoom, border and padding calculation only at the same position.
+            // Reuse the border and padding calculation only at the same position.
             if (container.getBoundingClientRect) {
                 crect = container.getBoundingClientRect();
                 if (this.cPos.length > 0 && this._containerRect &&
@@ -1051,22 +1049,8 @@ JXG.extend(
                 this._containerRect = crect;
                 this.positionAccessLast = Date.now();
 
-                zoom = 1.0;
-                // Recursively search for zoom style entries.
-                // This is necessary for reveal.js on webkit.
-                // It fails if the user does zooming
-                o = container;
-                while (o && Type.exists(o.parentNode)) {
-                    if (
-                        Type.exists(o.style) &&
-                        Type.exists(o.style.zoom) &&
-                        o.style.zoom !== ''
-                    ) {
-                        zoom *= parseFloat(o.style.zoom);
-                    }
-                    o = o.parentNode;
-                }
-                cPos = [crect.left * zoom, crect.top * zoom];
+                // The client rectangle already includes CSS zoom.
+                cPos = [crect.left, crect.top];
 
                 // add border width
                 cPos[0] += Env.getProp(container, 'border-left-width');

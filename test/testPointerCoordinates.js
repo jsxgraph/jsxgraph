@@ -1,0 +1,80 @@
+/*
+    Copyright 2008-2026
+        Matthias Ehmann,
+        Carsten Miller,
+        Andreas Walter,
+        Alfred Wassermann
+
+    This file is part of JSXGraph.
+
+    JSXGraph is free software dual licensed under the GNU LGPL or MIT License.
+
+    You can redistribute it and/or modify it under the terms of the
+
+      * GNU Lesser General Public License as published by
+        the Free Software Foundation, either version 3 of the License, or
+        (at your option) any later version
+      OR
+      * MIT License: https://github.com/jsxgraph/jsxgraph/blob/master/LICENSE.MIT
+
+    JSXGraph is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU Lesser General Public License for more details.
+
+    You should have received a copy of the GNU Lesser General Public License and
+    the MIT License along with JSXGraph. If not, see <https://www.gnu.org/licenses/>
+    and <https://opensource.org/licenses/MIT/>.
+ */
+
+describe("Board pointer coordinates", function () {
+    var wrapper, box, board;
+
+    beforeEach(function () {
+        wrapper = document.createElement("div");
+        wrapper.style.cssText = "margin: 100px; transform-origin: 0 0;";
+        box = document.createElement("div");
+        box.style.cssText = "width: 500px; height: 500px;";
+        wrapper.appendChild(box);
+        document.body.appendChild(wrapper);
+        board = JXG.JSXGraph.initBoard(box, {
+            boundingbox: [-5, 5, 5, -5], showNavigation: false, showCopyright: false
+        });
+    });
+
+    afterEach(function () {
+        JXG.JSXGraph.freeBoard(board);
+        wrapper.remove();
+    });
+
+    function drag(x, y, type) {
+        function send(event, dx, dy) {
+            box.dispatchEvent(new PointerEvent(event, {
+                bubbles: true, cancelable: true, pointerId: 1, pointerType: type,
+                button: event === "pointermove" ? -1 : 0, buttons: event === "pointerup" ? 0 : 1,
+                clientX: x + dx, clientY: y + dy
+            }));
+        }
+
+        send("pointerdown", 0, 0);
+        send("pointermove", 24, -12);
+        send("pointerup", 24, -12);
+    }
+
+    [
+        "zoom: 150%",
+        "scale: 0.6 1.5",
+        "scale: 1.5; transform: matrix(1, 0.25, 0.25, 1, 0, 0)"
+    ].forEach(function (style) {
+        it("keeps a point under the pointer with " + style, function () {
+            var point = board.create("point", [1, 1]), before, after;
+
+            wrapper.style.cssText += style;
+            before = point.rendNode.getBoundingClientRect();
+            drag(before.left + before.width / 2, before.top + before.height / 2, "mouse");
+            after = point.rendNode.getBoundingClientRect();
+            expect(after.left - before.left).toBeCloseTo(24, 0);
+            expect(after.top - before.top).toBeCloseTo(-12, 0);
+        });
+    });
+});
