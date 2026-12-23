@@ -141,7 +141,11 @@ JXG.extend(
 
             this.points = [];
 
-            if (Type.exists(this.dataX)) {
+            if (this._sourceCurve && this.transformations.length === 0 && !(this.dataX && this.dataX.length)) {
+                this.points = this._sourceCurve.points.map(function (p) {
+                    return p.slice();
+                });
+            } else if (Type.exists(this.dataX)) {
                 steps = this.dataX.length;
                 for (u = 0; u < steps; u++) {
                     this.points.push([1, this.dataX[u], this.dataY[u], this.dataZ[u]]);
@@ -188,6 +192,9 @@ JXG.extend(
                 c3d = [0, 0, 0, 0];
 
             if (this.transformations.length === 0 || !Type.exists(this.baseElement)) {
+                if (this._sourceCurve) {
+                    return this._sourceCurve.evalF(u);
+                }
                 if (Type.exists(this._F)) {
                     c3d = this._F(u);
                 } else {
@@ -428,6 +435,7 @@ JXG.createCurve3D = function (board, parents, attributes) {
             // [curve, transformation(s)]
             // This might be adopted to the type of the base element (data plot or function)
             base = parents[1];
+            range = base.range;
             transform = parents[2];
             F = null;
             X = [];
@@ -465,6 +473,9 @@ JXG.createCurve3D = function (board, parents, attributes) {
     el.element2D.view = view;
     el.element2D.dump = false;
     if (base !== null) {
+        // The generic transform API clears baseElement with the last transform.
+        // A copy still needs its source for both sampling and evaluation.
+        el._sourceCurve = base;
         el.addTransform(base, transform);
         el.addParents(base);
     }
