@@ -363,9 +363,9 @@ JXG.extend(
         /**
          * Even writing the same value can invalidate SVG geometry or paint.
          * Compare with the live attribute so outside edits are still repaired.
-         * @param {Node} node 
-         * @param {String} name 
-         * @param {*} value 
+         * @param {Node} node
+         * @param {String} name
+         * @param {*} value
          * @private
          */
         setAttributeIfChanged: function (node, name, value) {
