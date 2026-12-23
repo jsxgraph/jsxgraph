@@ -1026,6 +1026,12 @@ JXG.extend(
                 level = Options.layer.numlayers - 1;
             }
 
+            if (el.elementClass === Const.OBJECT_CLASS_TEXT && el.evalVisProp('display') === 'html') {
+                // HTML controls are siblings of the SVG root and use CSS stacking.
+                el.rendNode.style.zIndex = (parseInt(this.container.style.zIndex, 10) || 0) + level;
+                return;
+            }
+
             node = this.layer[level];
             elNode = el.rendNode;
             if (Type.exists(node.moveBefore) && elNode.isConnected && node.isConnected &&
