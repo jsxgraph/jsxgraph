@@ -1036,25 +1036,20 @@ JXG.extend(
                 zoom,
                 o;
 
-            /**
-             * During drags and origin moves the container element is usually not changed.
-             * Check the position of the upper left corner at most every 1000 msecs
-             */
-            if (
-                this.cPos.length > 0 &&
-                (this.mode === this.BOARD_MODE_DRAG ||
-                    this.mode === this.BOARD_MODE_MOVE_ORIGIN ||
-                    new Date().getTime() - this.positionAccessLast < 1000)
-            ) {
-                return this.cPos;
-            }
-            this.positionAccessLast = new Date().getTime();
-
-            // Check if getBoundingClientRect exists. If so, use this as this covers *everything*
-            // even CSS3D transformations etc.
-            // Supported by all browsers but IE 6, 7.
+            // Scrolling or a layout shift can move the board even during a drag.
+            // Reuse the zoom, border and padding calculation only at the same position.
             if (container.getBoundingClientRect) {
                 crect = container.getBoundingClientRect();
+                if (this.cPos.length > 0 && this._containerRect &&
+                    crect.left === this._containerRect.left && crect.top === this._containerRect.top &&
+                    (this.mode === this.BOARD_MODE_DRAG ||
+                        this.mode === this.BOARD_MODE_MOVE_ORIGIN ||
+                        Date.now() - this.positionAccessLast < 1000)
+                ) {
+                    return this.cPos;
+                }
+                this._containerRect = crect;
+                this.positionAccessLast = Date.now();
 
                 zoom = 1.0;
                 // Recursively search for zoom style entries.
