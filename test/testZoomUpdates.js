@@ -54,4 +54,21 @@ describe("Board zoom updates", function () {
         board.setBoundingBox([-2.5, 5, 2.5, -5], false, "update");
         expect(+point.rendNode.getAttribute("rx")).toBe(+radius + 1);
     });
+
+    ["zoomIn", "zoomOut", "setZoom", "zoom100", "zoomAllPoints"].forEach(function (method) {
+        it("updates the board once for " + method, function () {
+            var count = 0;
+
+            board.create("point", [1, 1]);
+            board.create("point", [3, -1]);
+            board.zoomIn();
+            board.on("update", function () { count++; });
+            if (method === "setZoom") {
+                board.setZoom(2, 2);
+            } else {
+                board[method]();
+            }
+            expect(count).toBe(1);
+        });
+    });
 });

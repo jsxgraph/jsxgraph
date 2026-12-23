@@ -5487,7 +5487,7 @@ JXG.extend(
                 this.keepaspectratio,
                 'update'
             );
-            return this.applyZoom();
+            return this.calculateSnapSizes();
         },
 
         /**
@@ -5528,7 +5528,7 @@ JXG.extend(
                 'update'
             );
 
-            return this.applyZoom();
+            return this.calculateSnapSizes();
         },
 
         /**
@@ -5556,7 +5556,7 @@ JXG.extend(
                     'reset'
                 );
             }
-            return this.applyZoom();
+            return this.calculateSnapSizes();
         },
 
         /**
@@ -5602,7 +5602,7 @@ JXG.extend(
                 'update'
             );
 
-            return this.applyZoom();
+            return this.calculateSnapSizes();
         },
 
         /**
