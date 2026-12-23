@@ -1781,6 +1781,9 @@ JXG.extend(
          * the renderer, to remove the element completely you should use {@link JXG.Board#removeObject}.
          */
         remove: function () {
+            if (Type.exists(this.intervalCode)) {
+                this.stopAnimation();
+            }
             // this.board.renderer.remove(this.board.renderer.getElementById(this.id));
             this.board.renderer.remove(this.rendNode);
             // SVG gradients live in <defs>, outside the element's own node.
