@@ -716,7 +716,7 @@ JXG.createPolyhedron3D = function (board, parents, attributes) {
                 }
             }
         }
-        polyhedron.faces = parents[2];
+        polyhedron.faces = parents[2].slice();
     }
 
     attr_polyhedron = Type.copyAttributes(attributes, board.options, 'polyhedron3d');

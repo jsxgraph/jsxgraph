@@ -95,4 +95,13 @@ describe("Reusing arrays in constructions", function () {
         board.update();
         expect(normal).toEqual([0, 0, 0, 5]);
     });
+
+    it("retains face attributes when the same data defines another polyhedron", function () {
+        var vertices = [[0, 0, 0], [1, 0, 0], [0, 1, 0]],
+            face = [[0, 1, 2], { fillColor: "red" }], faces = [face], second;
+        view.create("polyhedron3d", [vertices, faces]);
+        second = view.create("polyhedron3d", [vertices, faces]);
+        expect(faces[0]).toBe(face);
+        expect(second.faces[0].element2D.evalVisProp("fillcolor")).toBe("red");
+    });
 });
