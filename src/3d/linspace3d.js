@@ -2020,7 +2020,10 @@ JXG.createIntersectionLine3D = function (board, parents, attributes) {
     for (i = 0; i < 2; i++) {
         pts[i] = view.create('point3d', [
             (function (ii) {
-                return function () { return Geometry.intersectionFunction3D(view, el1, el2)[ii]; };
+                return function () {
+                    // A missing endpoint is false, but Point3D needs a coordinate array.
+                    return Geometry.intersectionFunction3D(view, el1, el2)[ii] || [1, NaN, NaN, NaN];
+                };
             })(i)
         ], attr['point' + (i + 1)]);
         // These defining points belong to the line, like points supplied as coordinates.
