@@ -1679,7 +1679,7 @@ JXG.extend(
                 // Gradient stops may change even when the point's base paint is
                 // unchanged. Check the live node as well as the requested values.
                 settled = same && el.elementClass === Const.OBJECT_CLASS_POINT &&
-                    (grad === "linear" || grad === "radial") && !el._pendingSVGFill &&
+                    (grad === "linear" || grad === "radial") && !node._pendingSVGFill &&
                     c !== "none" && node.getAttributeNS(null, "fill") === c &&
                     node.getAttributeNS(null, "fill-opacity") === String(oo) &&
                     node.getAttributeNS(null, "pointer-events") === "visiblePainted";
@@ -1697,27 +1697,29 @@ JXG.extend(
                     //node.style['opacity'] = oo;  // This would overwrite values set by CSS class.
                 } else if (!settled) {
                     if (c === 'none') {
-                        // This is done only for non-images
-                        // because images have no fill color.
                         oo = 0;
-                        // This is necessary if there is a foreignObject below.
-                        node.setAttributeNS(null, "pointer-events", 'visibleStroke');
-                    } else {
-                        // This is the default
-                        node.setAttributeNS(null, "pointer-events", 'visiblePainted');
                     }
-                    // Opacity is the last write of a fill. An earlier timer may
-                    // still change the node, even after visPropOld is cleared.
-                    pending = el.elementClass === Const.OBJECT_CLASS_POINT && el.visPropOld.fillopacity !== "";
-                    if (pending) {
-                        el._pendingSVGFill = (el._pendingSVGFill || 0) + 1;
-                    }
-                    this._setAttribute(function () {
+                    // Keep an unfilled shape transparent to a foreignObject below it.
+                    this.setAttributeIfChanged(node, "pointer-events",
+                        c === 'none' ? 'visibleStroke' : 'visiblePainted');
+
+                    // A shaded face changes color as the view rotates, often at
+                    // constant opacity. Only trust the live opacity if an older
+                    // timer cannot overwrite it. Track pending writes on their
+                    // target node, independent of element and visPropOld resets.
+                    if (el.elementClass !== Const.OBJECT_CLASS_CURVE || node._pendingSVGFill ||
+                        node.getAttributeNS(null, 'fill-opacity') !== String(oo)) {
+                        pending = el.visPropOld.fillopacity !== "";
                         if (pending) {
-                            el._pendingSVGFill--;
+                            node._pendingSVGFill = (node._pendingSVGFill || 0) + 1;
                         }
-                        node.setAttributeNS(null, 'fill-opacity', oo);
-                    }, el.visPropOld.fillopacity);
+                        this._setAttribute(function () {
+                            if (pending) {
+                                node._pendingSVGFill--;
+                            }
+                            node.setAttributeNS(null, 'fill-opacity', oo);
+                        }, el.visPropOld.fillopacity);
+                    }
                 }
 
                 if (grad === "linear" || grad === 'radial') {
