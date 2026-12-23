@@ -1374,7 +1374,11 @@ JXG.extend(
                                 [co, -1 * si, si, co, 0, 0].join(',') +
                             ')';
                         el.rendNode.style['transform-origin'] = to_h + ' ' + to_v;
+                    } else if (el.visPropOld.rotate) {
+                        el.rendNode.style.transform = '';
+                        el.rendNode.style.transformOrigin = '';
                     }
+                    el.visPropOld.rotate = angle;
                     this.transformRect(el, el.transformations);
 
                     if (el.visProp.islabel && Type.exists(el.visProp.anchor) &&
