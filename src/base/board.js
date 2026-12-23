@@ -5711,17 +5711,26 @@ JXG.extend(
             }
 
             try {
-                // remove all children.
-                for (el in object.childElements) {
-                    if (object.childElements.hasOwnProperty(el)) {
-                        object.childElements[el].board._removeObj(object.childElements[el]);
+                // Remove all children.
+                if (object.type === Const.OBJECT_TYPE_VIEW3D) {
+                    // Remove all 3D elements in a view3d
+                    for (el in object.objects) {
+                        if (object.objects.hasOwnProperty(el)) {
+                            object.removeObject(object.objects[el]);
+                        }
                     }
-                }
+                } else {
+                    for (el in object.childElements) {
+                        if (object.childElements.hasOwnProperty(el)) {
+                            object.childElements[el].board._removeObj(object.childElements[el]);
+                        }
+                    }
 
-                // Remove all children in elements like turtle
-                for (el in object.objects) {
-                    if (object.objects.hasOwnProperty(el)) {
-                        object.objects[el].board._removeObj(object.objects[el]);
+                    // Remove all children in elements like turtle
+                    for (el in object.objects) {
+                        if (object.objects.hasOwnProperty(el)) {
+                            object.objects[el].board._removeObj(object.objects[el]);
+                        }
                     }
                 }
 
