@@ -30,4 +30,38 @@ describe("Changing element attributes", function () {
             expect(el.rendNode.getBoundingClientRect().width).toBeGreaterThan(0);
         });
     });
+
+    ["image", "text"].forEach(function (kind) {
+        it("replaces and clears the rotation of an internal " + kind, function () {
+            var el = kind === "image" ?
+                board.create("image", ["data:,", [0, 0], [2, 1]], { rotate: 30 }) :
+                board.create("text", [0, 0, "t"], { display: "internal", rotate: 30 });
+            el.setAttribute({ rotate: 30 });
+            el.setAttribute({ rotate: 10 });
+            expect(el.evalVisProp("rotate")).toBe(10);
+            expect(el.transformations.length).toBe(5);
+            el.setAttribute({ rotate: 0 });
+            expect(el.transformations.length).toBe(0);
+            expect(el.rendNode.hasAttribute("transform")).toBeFalse();
+        });
+    });
+
+    it("keeps a separate transform when clearing an image rotation", function () {
+        var im = board.create("image", ["data:,", [0, 0], [2, 1]]),
+            shift = board.create("transform", [1, 1], { type: "translate" });
+        shift.bindTo(im);
+        im.setAttribute({ rotate: 45 });
+        im.setAttribute({ rotate: 0 });
+        expect(im.transformations.length).toBe(1);
+        expect(im.transformations[0]).toBe(shift);
+    });
+
+    it("sets and removes the HTML rotation", function () {
+        var text = board.create("text", [0, 0, "A"]);
+        text.setAttribute({ rotate: 30 });
+        expect(text.rendNode.style.transform).toContain("matrix");
+        text.setAttribute({ rotate: 0 });
+        expect(text.rendNode.style.transform).toBe("");
+        expect(text.rendNode.style.transformOrigin).toBe("");
+    });
 });

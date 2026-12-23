@@ -445,7 +445,7 @@ JXG.createImage = function (board, parents, attributes) {
 
     if (attr.rotate !== 0) {
         // This is the default value, i.e. no rotation
-        im.addRotation(attr.rotate);
+        im._setRotation(attr.rotate);
     }
 
     return im;

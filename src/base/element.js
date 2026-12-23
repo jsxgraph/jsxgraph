@@ -1474,12 +1474,10 @@ JXG.extend(
                             }
                             break;
                         case "rotate":
-                            if (
-                                (this.elementClass === Const.OBJECT_CLASS_TEXT &&
-                                    this.evalVisProp('display') === 'internal') ||
-                                this.type === Const.OBJECT_TYPE_IMAGE
-                            ) {
-                                this.addRotation(value);
+                            if (this.elementClass === Const.OBJECT_CLASS_TEXT ||
+                                this.type === Const.OBJECT_TYPE_IMAGE) {
+                                this._set(key, value);
+                                this._setRotation(value);
                             }
                             break;
                         case "straightfirst":
@@ -2010,6 +2008,21 @@ JXG.extend(
             json.push("}");
 
             return json.join("");
+        },
+
+        // Replace only transforms installed by the rotate attribute.
+        _setRotation: function (angle) {
+            var previous = this._rotationTransforms,
+                start;
+
+            if (previous) {
+                this.transformations = this.transformations.filter(function (t) {
+                    return previous.indexOf(t) === -1;
+                });
+            }
+            start = this.transformations.length;
+            this.addRotation(angle);
+            this._rotationTransforms = this.transformations.slice(start);
         },
 
         /**

@@ -875,6 +875,10 @@ JXG.extend(
                 cx, cy,
                 len = t.length;
 
+            if (len === 0 && el.visPropOld.transformed) {
+                el.rendNode.removeAttributeNS(null, "transform");
+            }
+            el.visPropOld.transformed = len > 0;
             if (len > 0) {
                 node = el.rendNode;
                 m = this.joinTransforms(el, t);
