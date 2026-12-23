@@ -2929,8 +2929,8 @@ JXG.extend(
                 num: evt.pointerId,
                 X: pos[0],
                 Y: pos[1],
-                Xprev: NaN,
-                Yprev: NaN,
+                Xprev: pos[0],
+                Yprev: pos[1],
                 Xstart: [],
                 Ystart: [],
                 Zstart: []
@@ -3584,8 +3584,8 @@ JXG.extend(
                             num: i,
                             X: evtTouches[i].screenX,
                             Y: evtTouches[i].screenY,
-                            Xprev: NaN,
-                            Yprev: NaN,
+                            Xprev: pos[0],
+                            Yprev: pos[1],
                             Xstart: [],
                             Ystart: [],
                             Zstart: []
@@ -4025,8 +4025,8 @@ JXG.extend(
                         {
                             X: pos[0],
                             Y: pos[1],
-                            Xprev: NaN,
-                            Yprev: NaN
+                            Xprev: pos[0],
+                            Yprev: pos[1]
                         }
                     ]
                 };

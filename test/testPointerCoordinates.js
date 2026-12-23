@@ -92,4 +92,20 @@ describe("Board pointer coordinates", function () {
         expect(coords[1]).toBeCloseTo(-1, 5);
         expect(hits).toContain(point);
     });
+
+    ["segment", "circle", "polygon"].forEach(function (type) {
+        it("translates a " + type + " from the first pointer move", function () {
+            var parents = {
+                    segment: [[-4, -1], [-4, 1]],
+                    circle: [[0, 3], [1, 3]],
+                    polygon: [[0, -1], [2, -1], [2, -3], [0, -3]]
+                },
+                element = board.create(type, parents[type], {hasInnerPoints: type === "polygon"}),
+                rect = element.rendNode.getBoundingClientRect();
+
+            drag(rect.left + rect.width / 2, type === "circle" ? rect.top : rect.top + rect.height / 2,
+                type === "polygon" ? "touch" : "mouse");
+            expect(element.rendNode.getBoundingClientRect().left - rect.left).toBeCloseTo(24, 5);
+        });
+    });
 });
