@@ -1964,6 +1964,7 @@ JXG.extend(
                 item,
                 flower,
                 value,
+                props,
                 visPropValue,
                 pass,
                 l = list.length,
@@ -1982,20 +1983,26 @@ JXG.extend(
                         if (filter.hasOwnProperty(f)) {
                             flower = f.toLowerCase();
 
-                            if (typeof item[f] === 'function') {
-                                value = item[f]();
-                            } else {
-                                value = item[f];
+                            props = item.visProp;
+                            if (item.element2D && (!props || !(flower in props))) {
+                                props = item.element2D.visProp;
+                            }
+                            visPropValue = props && props[flower];
+                            if (typeof visPropValue === 'function') {
+                                visPropValue = props[flower]();
                             }
 
-                            if (item.visProp && typeof item.visProp[flower] === 'function') {
-                                visPropValue = item.visProp[flower]();
-                            } else {
-                                visPropValue = item.visProp && item.visProp[flower];
+                            value = item[f];
+                            if (typeof value === 'function') {
+                                // Only query accessors (X, Radius, getSlope, ...). Names such as
+                                // visible and strokeColor are legacy setters, even on elements
+                                // without a corresponding visual property.
+                                value = /^(?:[A-Z]|(?:get|is|has|min|max|count)[A-Z]|bounds$|draggable$)/.test(f) ?
+                                    value.call(item) : visPropValue;
                             }
 
                             if (typeof filter[f] === 'function') {
-                                pass = filter[f](value) || filter[f](visPropValue);
+                                pass = filter[f](value) || (value !== visPropValue && filter[f](visPropValue));
                             } else {
                                 pass = value === filter[f] || visPropValue === filter[f];
                             }

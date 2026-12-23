@@ -80,14 +80,6 @@ JXG.View3D = function (board, parents, attributes) {
     this.depthOrdered = {};
 
     /**
-     * TODO: why deleted?
-     * An array containing all geometric objects in this view in the order of construction.
-     * @type Array
-     * @private
-     */
-    // this.objectsList = [];
-
-    /**
      * An associative array / dictionary to store the objects of the board by name. The name of the object is the key and value is a reference to the object.
      * @type Object
      * @private
@@ -324,7 +316,7 @@ JXG.extend(
             (Type.isFunction(s) || (Type.isObject(s) && !Type.isFunction(s.setAttribute)))
         ) {
             // It's a function or an object, but not an element
-            flist = Type.filterElements(this.objectsList, s);
+            flist = Type.filterElements(Object.values(this.objects), s);
 
             olist = {};
             l = flist.length;
