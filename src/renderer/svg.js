@@ -1563,9 +1563,7 @@ JXG.extend(
                     !(announcer && key === 'live')
                 ) {
                     k = 'aria.' + key;
-                    // v = this.evalARIA(el, key);
-                    // if (v !== undefined && el.visPropOld[k] !== v) {
-                    v = enabled ? el.evalVisProp(k) : null;
+                    v = enabled ? this.evalARIA(el, key) : null;
                     if (!Type.exists(v)) {
                         if (Type.exists(el.visPropOld[k])) {
                             el.rendNode.removeAttribute('aria-' + key);

@@ -1946,7 +1946,8 @@ JXG.extend(
             try {
                 v = el.evalVisProp(k);
             } catch (e) {
-                if (el.visPropOld[k] !== undefined || el.visPropOld['aria.announced'] !== undefined) {
+                // A custom announcement can be ready before the element's label.
+                if (el.visPropOld[key === 'announce' ? 'aria.announced' : k] !== undefined) {
                     throw e;
                 }
                 return undefined;

@@ -127,6 +127,67 @@ describe("Test ARIA features", function() {
                 });
             }).not.toThrow();
         });
+
+        it("sets a slider label as soon as Value is available and updates it", function() {
+            init();
+            var slider = board.create('slider', [[-3, -3], [3, -3], [0, 1, 2]], {
+                aria: { enabled: true, label: function(el) { return 'v=' + el.Value(); } }
+            });
+
+            expect(slider.rendNode.getAttribute('aria-label')).toBe('v=1');
+            slider.setValue(2);
+            board.update();
+            expect(slider.rendNode.getAttribute('aria-label')).toBe('v=2');
+        });
+
+        it("announces slider changes only after the first valid label", function() {
+            init({ announcer: { enabled: true, delay: 100 } });
+            var slider = board.create('slider', [[-3, -3], [3, -3], [0, 1, 2]], {
+                aria: { enabled: true, live: 'polite', label: function(el) { return 'v=' + el.Value(); } }
+            });
+
+            jasmine.clock().tick(100);
+            expect(regionText('polite')).toBeNull();
+            slider.setValue(0);
+            board.update();
+            jasmine.clock().tick(100);
+            expect(regionText('polite')).toBe('v=0');
+        });
+
+        it("does not treat a custom announcement as a successful slider label", function() {
+            init({ announcer: { enabled: true, delay: 100 } });
+            var slider = board.create('slider', [[-3, -3], [3, -3], [0, 1, 2]], {
+                aria: {
+                    enabled: true,
+                    announce: 'Volume',
+                    label: function(el) { return 'v=' + el.Value(); }
+                }
+            });
+
+            expect(slider.rendNode.getAttribute('aria-label')).toBe('v=1');
+            slider.setValue(2);
+            board.update();
+            expect(slider.rendNode.getAttribute('aria-label')).toBe('v=2');
+        });
+
+        it("retries a label with a missing dependency and propagates later errors", function() {
+            init();
+            var other, point = board.create('point', [0, 0], {
+                aria: { enabled: true, label: function() {
+                    if (!other) {
+                        throw new Error('Missing point');
+                    }
+                    return 'x=' + other.X();
+                } }
+            });
+
+            expect(point.rendNode.hasAttribute('aria-label')).toBeFalse();
+            other = board.create('point', [2, 0]);
+            board.update();
+            expect(point.rendNode.getAttribute('aria-label')).toBe('x=2');
+            other = null;
+            expect(function() { board.update(); }).toThrowError('Missing point');
+        });
     });
 
     describe("announcer", function() {
