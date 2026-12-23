@@ -1,0 +1,124 @@
+/*
+    Copyright 2008-2026
+        Matthias Ehmann,
+        Carsten Miller,
+        Andreas Walter,
+        Alfred Wassermann
+
+    This file is part of JSXGraph.
+
+    JSXGraph is free software dual licensed under the GNU LGPL or MIT License.
+
+    You can redistribute it and/or modify it under the terms of the
+
+      * GNU Lesser General Public License as published by
+        the Free Software Foundation, either version 3 of the License, or
+        (at your option) any later version
+      OR
+      * MIT License: https://github.com/jsxgraph/jsxgraph/blob/master/LICENSE.MIT
+
+    JSXGraph is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU Lesser General Public License for more details.
+
+    You should have received a copy of the GNU Lesser General Public License and
+    the MIT License along with JSXGraph. If not, see <https://www.gnu.org/licenses/>
+    and <https://opensource.org/licenses/MIT/>.
+ */
+
+describe("SVG export of form elements", function () {
+    var div, board;
+
+    function exported() {
+        var svg = decodeURIComponent(escape(atob(board.renderer.dumpToDataURI().split(",")[1])));
+        return new DOMParser().parseFromString(svg, "image/svg+xml");
+    }
+    function field(doc) {
+        return [].slice.call(doc.getElementsByTagName("*")).filter(function (n) {
+            return n.nodeName.toLowerCase() === "input";
+        })[0];
+    }
+
+    beforeEach(function () {
+        div = document.createElement("div");
+        div.style.cssText = "width: 300px; height: 300px;";
+        document.body.appendChild(div);
+        board = JXG.JSXGraph.initBoard(div, {renderer: "svg", showCopyright: false, showNavigation: false});
+    });
+    afterEach(function () {
+        JXG.JSXGraph.freeBoard(board);
+        div.remove();
+    });
+
+    ["2*x", "x<2", "a & b", "say \"hi\"", "$& and $1"].forEach(function (value) {
+        it("keeps the input value " + value, function () {
+            var doc;
+
+            board.create("input", [0, 0, value, "f = "]);
+            doc = exported();
+            expect(doc.getElementsByTagName("parsererror").length).toBe(0);
+            expect(field(doc) && field(doc).getAttribute("value")).toBe(value);
+        });
+    });
+
+    it("keeps the state of a checkbox", function () {
+        var box = board.create("checkbox", [0, 0, "show"]);
+
+        box.rendNodeCheckbox.checked = true;
+        expect(field(exported()).hasAttribute("checked")).toBe(true);
+    });
+
+    it("exports a typed value once without changing the default in the live field", function () {
+        var input, doc;
+
+        board.create("text", [0, 0, '<input id="ownField" value="3">']);
+        input = div.querySelector("#ownField");
+        input.value = "7";
+        doc = exported();
+        expect(doc.querySelector("parsererror")).toBeNull();
+        expect(field(doc) && field(doc).getAttribute("value")).toBe("7");
+        expect(input.defaultValue).toBe("3");
+    });
+
+    it("rejects a canvas export if the SVG image fails to load", function (done) {
+        var canvas = document.createElement("canvas");
+
+        canvas.id = "exportCanvas";
+        div.parentNode.appendChild(canvas);
+        spyOn(board.renderer, "dumpToDataURI").and.returnValue("data:image/svg+xml,broken");
+        board.renderer.dumpToCanvas(canvas.id, 100, 100).then(done.fail, function () {
+            done();
+        });
+        canvas.remove();
+    });
+
+    it("leaves inline SVG icons in HTML text intact", function () {
+        var text = board.create("text", [0, 0,
+            '<svg width="10" height="10"><image xlink:href="icon.png"/></svg>']);
+
+        expect(exported().querySelector("parsererror")).toBeNull();
+        expect(text.rendNode.parentNode).toBe(div);
+    });
+
+    it("preserves a live radio group across repeated exports", function () {
+        var radios, fields, i;
+        board.create("text", [-4, 4, '<input type="radio" name="choice"><input type="radio" name="choice">'],
+            {display: "html", parse: false});
+        radios = div.querySelectorAll('input[type="radio"]');
+        radios[1].checked = true;
+        for (i = 0; i < 2; i++) {
+            fields = exported().querySelectorAll('input[type="radio"]');
+            expect(radios[1].checked).toBe(true);
+            expect(fields[0].hasAttribute("checked")).toBe(false);
+            expect(fields[1].hasAttribute("checked")).toBe(true);
+        }
+    });
+
+    it("keeps the browser's own text on buttons without a value", function () {
+        board.create("text", [-4, 4, '<input type="submit"><input type="reset" value="Again">'],
+            {display: "html", parse: false});
+        expect(exported().querySelector('input[type="submit"]').hasAttribute("value")).toBe(false);
+        expect(exported().querySelector('input[type="reset"]').getAttribute("value")).toBe("Again");
+    });
+});

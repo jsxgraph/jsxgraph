@@ -2219,29 +2219,6 @@ JXG.extend(
 
         /* ********* Dump related stuff *********** */
 
-        /**
-         * Walk recursively through the DOM subtree of a node and collect all
-         * value attributes together with the id of that node.
-         * <b>Attention:</b> Only values of nodes having a valid id are taken.
-         * @param  {Node} node   root node of DOM subtree that will be searched recursively.
-         * @return {Array}      Array with entries of the form [id, value]
-         * @private
-         */
-        _getValuesOfDOMElements: function (node) {
-            var values = [];
-            if (node.nodeType === 1) {
-                node = node.firstChild;
-                while (node) {
-                    if (node.id !== undefined && node.value !== undefined) {
-                        values.push([node.id, node.value]);
-                    }
-                    Type.concat(values, this._getValuesOfDOMElements(node));
-                    node = node.nextSibling;
-                }
-            }
-            return values;
-        },
-
         // _getDataUri: function (url, callback) {
         //     var image = new Image();
         //     image.onload = function () {
@@ -2345,43 +2322,43 @@ JXG.extend(
         dumpToDataURI: function (ignoreTexts) {
             var svgRoot = this.svgRoot,
                 btoa = window.btoa || Base64.encode,
-                svg, i, len, str,
-                values = [];
+                svg, str, node, copies, fields, input, i;
 
-            // Move all HTML tags (beside the SVG root) of the container
-            // to the foreignObject element inside of the svgRoot node
-            // Problem:
-            // input values are not copied. This can be verified by looking at an innerHTML output
-            // of an input element. Therefore, we do it "by hand".
-            if (this.container.hasChildNodes() && Type.exists(this.foreignObjLayer)) {
-                if (!ignoreTexts) {
-                    this.foreignObjLayer.setAttribute("display", 'inline');
+            // Only convert board images, before adding inline icons from HTML text.
+            this._getImgDataURL(svgRoot);
+
+            // Serialize copies so that setting the current values as attributes
+            // does not change the live controls or their reset defaults.
+            if (!ignoreTexts && Type.exists(this.foreignObjLayer)) {
+                this.foreignObjLayer.setAttribute("display", 'inline');
+                copies = this.container.ownerDocument.createDocumentFragment();
+                for (node = svgRoot.nextSibling; node; node = node.nextSibling) {
+                    copies.appendChild(node.cloneNode(true));
                 }
-                while (svgRoot.nextSibling) {
-                    // Copy all value attributes
-                    Type.concat(values, this._getValuesOfDOMElements(svgRoot.nextSibling));
-                    this.foreignObjLayer.appendChild(svgRoot.nextSibling);
+                // A copied radio button in the document would untick the live one of its group.
+                fields = copies.querySelectorAll('input[type="radio"]');
+                for (i = 0; i < fields.length; i++) {
+                    fields[i].removeAttribute("name");
+                }
+                this.foreignObjLayer.appendChild(copies);
+                fields = this.foreignObjLayer.getElementsByTagName("input");
+                for (i = 0; i < fields.length; i++) {
+                    input = fields[i];
+                    // Buttons without a value show a text of the browser. Keep it.
+                    if (input.value || input.hasAttribute("value")) {
+                        input.setAttribute("value", input.value);
+                    }
+                    if (input.checked) {
+                        input.setAttribute("checked", "checked");
+                    } else {
+                        input.removeAttribute("checked");
+                    }
                 }
             }
-
-            // Dump all image tags
-            this._getImgDataURL(svgRoot);
 
             // Convert the SVG graphic into a string containing SVG code
             svgRoot.setAttribute("xmlns", "http://www.w3.org/2000/svg");
             svg = new XMLSerializer().serializeToString(svgRoot);
-
-            if (ignoreTexts !== true) {
-                // Handle SVG texts
-                // Insert all value attributes back into the svg string
-                len = values.length;
-                for (i = 0; i < len; i++) {
-                    svg = svg.replace(
-                        'id="' + values[i][0] + '"',
-                        'id="' + values[i][0] + '" value="' + values[i][1] + '"'
-                    );
-                }
-            }
 
             // if (false) {
             //     // Debug: use example svg image
@@ -2404,13 +2381,8 @@ JXG.extend(
             // svg = svg.replace(/url\(&quot;(.*)&quot;\)/g, "url($1)"); // Bug: does not replace matching &quot;s
             // svg = svg.replace(/&quot;/g, "");
 
-            // Move all HTML tags back from
-            // the foreignObject element to the container
-            if (Type.exists(this.foreignObjLayer) && this.foreignObjLayer.hasChildNodes()) {
-                // Restore all HTML elements
-                while (this.foreignObjLayer.firstChild) {
-                    this.container.appendChild(this.foreignObjLayer.firstChild);
-                }
+            if (!ignoreTexts && Type.exists(this.foreignObjLayer)) {
+                this.foreignObjLayer.textContent = "";
                 this.foreignObjLayer.setAttribute("display", 'none');
             }
 
@@ -2482,7 +2454,6 @@ JXG.extend(
              */
             tmpImg = new Image();
             svg = this.dumpToDataURI(ignoreTexts);
-            tmpImg.src = svg;
 
             // Finally, draw the HTML img in the canvas.
             if (!("Promise" in window)) {
@@ -2501,18 +2472,23 @@ JXG.extend(
                         }
                     }, 200);
                 };
+                tmpImg.src = svg;
                 return this;
             }
 
             return new Promise(function (resolve, reject) {
-                try {
-                    tmpImg.onload = function () {
+                tmpImg.onerror = function () {
+                    reject(new Error("JSXGraph: could not load SVG for canvas export"));
+                };
+                tmpImg.onload = function () {
+                    try {
                         ctx.drawImage(tmpImg, 0, 0, w, h);
                         resolve();
-                    };
-                } catch (e) {
-                    reject(e);
-                }
+                    } catch (e) {
+                        reject(e);
+                    }
+                };
+                tmpImg.src = svg;
             });
         },
 
