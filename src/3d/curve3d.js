@@ -684,15 +684,13 @@ JXG.createVectorfield3D = function (board, parents, attributes) {
         for (i = 0, x = start[0]; i <= steps[0]; x += delta[0], i++) {
             for (j = 0, y = start[1]; j <= steps[1]; y += delta[1], j++) {
                 for (k = 0, z = start[2]; k <= steps[2]; z += delta[2], k++) {
-                    v = this.F(x, y, z).slice();
+                    v = this.F(x, y, z);
                     nrm = Mat.norm(v);
                     if (nrm < Number.EPSILON) {
                         continue;
                     }
 
-                    v[0] *= scale;
-                    v[1] *= scale;
-                    v[2] *= scale;
+                    v = [v[0] * scale, v[1] * scale, v[2] * scale];
                     Type.concat(this.dataX, [x, x + v[0], NaN]);
                     Type.concat(this.dataY, [y, y + v[1], NaN]);
                     Type.concat(this.dataZ, [z, z + v[2], NaN]);

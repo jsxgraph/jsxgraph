@@ -208,7 +208,7 @@ JXG.extend(
             var i, len,
                 eps = Mat.eps * Mat.eps;
 
-            this.normal = Type.evaluate(this.normalFunc).slice();
+            this.normal = Array.from(Type.evaluate(this.normalFunc));
             if (this.normal.length === 3) {
                 this.normal.unshift(0);
             }

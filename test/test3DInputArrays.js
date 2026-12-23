@@ -62,6 +62,82 @@ describe("Reusing arrays in constructions", function () {
         view.create("point3d", [view.create("point3d", [1, 0, 0]), turn]);
     });
 
+    it("updates a polyhedron through a temporarily missing vertex", function () {
+        var vertex = [0, 0, 0],
+            solid = view.create("polyhedron3d", [
+                [function () { return vertex; }, [1, 0, 0], [0, 1, 0]], [[0, 1, 2]]
+            ]);
+
+        board.update();
+        expect(solid.def.coords[0]).toEqual([1, 0, 0, 0]);
+        vertex = false;
+        board.update();
+        expect(solid.def.coords[0]).toBe(false);
+        vertex = [0, 0, 0];
+        board.update();
+        expect(solid.def.coords[0]).toEqual([1, 0, 0, 0]);
+    });
+
+    it("accepts a temporary false direction during a line update", function () {
+        var active = true,
+            line = view.create("line3d", [[0, 0, 0], function () {
+                return active ? [1, 0, 0] : false;
+            }, [0, 1]]);
+
+        active = false;
+        line.prepareUpdate().update();
+        expect(line.vec).toBe(false);
+        active = true;
+        line.prepareUpdate().update();
+        board.update();
+        expect(line.vec).toEqual([0, 1, 0, 0]);
+    });
+
+    it("skips a temporarily absent 3D field vector and resumes plotting it", function () {
+        var active = true, range = [0, 1, 1],
+            field = view.create("vectorfield3d", [function (x, y, z) {
+                return active ? [1, 2, 3] : false;
+            }, range, range, range], { scale: 0.5 });
+
+        active = false;
+        board.update();
+        expect(field.dataX).toEqual([]);
+        active = true;
+        board.update();
+        expect(field.dataZ[1]).toBe(1.5);
+    });
+
+    it("accepts indexed field vectors without a slice method", function () {
+        var range = [0, 1, 1],
+            field = board.create("vectorfield", [function (x, y) {
+                return { 0: 2, 1: 4, length: 2 };
+            }, range, range], { scale: 0.5 });
+        board.update();
+        expect(field.dataY[1]).toBe(2);
+    });
+
+    it("accepts typed coordinates for a circle normal", function () {
+        var circle = view.create("circle3d", [[0, 0, 0], function () {
+            return new Float64Array([0, 0, 1]);
+        }, 1]);
+        board.update();
+        expect(JXG.Math.norm(circle.normal)).toBe(1);
+    });
+
+    it("accepts array-like face lists", function () {
+        var faces = { 0: [0, 1, 2], length: 1 },
+            solid = view.create("polyhedron3d", [[[0, 0, 0], [1, 0, 0], [0, 1, 0]], faces]);
+        expect(solid.faces.length).toBe(1);
+    });
+
+    it("accepts a moveAlong queue without a slice method", function () {
+        var point = view.create("point3d", [0, 0, 0]),
+            path = { 0: [2, 1, 1], length: 1, shift: Array.prototype.shift };
+        return point.moveAlong(path, 10).then(function () {
+            expect(point.coords).toEqual([1, 2, 1, 1]);
+        });
+    });
+
     it("scales plotted vectors without scaling a shared 2D vector", function () {
         var velocity = [2, 4], range = [0, 1, 1],
             field = board.create("vectorfield", [function (x, y) {

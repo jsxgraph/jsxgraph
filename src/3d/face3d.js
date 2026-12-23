@@ -126,7 +126,8 @@ JXG.extend(
             for (i in def.vertices) {
                 p = def.vertices[i];
                 if (Type.isFunction(p)) {
-                    def.coords[i] = Type.evaluate(p).slice();
+                    p = Type.evaluate(p);
+                    def.coords[i] = Type.isArray(p) ? p.slice() : p;
                 } else if (Type.isArray(p)) {
                     def.coords[i] = [];
                     le = p.length;
