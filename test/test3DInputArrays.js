@@ -81,4 +81,18 @@ describe("Reusing arrays in constructions", function () {
         expect(velocity).toEqual([2, 4, 6]);
         expect(field.dataZ[1]).toBe(3);
     });
+
+    it("uses a private homogeneous unit normal for a circle", function () {
+        var normal = [0, 0, 5],
+            circle = view.create("circle3d", [[0, 0, 0], normal, 1]);
+        expect(normal).toEqual([0, 0, 5]);
+        expect(circle.normal).toEqual([0, 0, 0, 1]);
+    });
+
+    it("leaves a homogeneous normal returned by a function intact", function () {
+        var normal = [0, 0, 0, 5];
+        view.create("circle3d", [[0, 0, 0], function () { return normal; }, 1]);
+        board.update();
+        expect(normal).toEqual([0, 0, 0, 5]);
+    });
 });
