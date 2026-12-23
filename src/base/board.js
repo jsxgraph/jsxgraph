@@ -6663,8 +6663,8 @@ JXG.extend(
             try {
                 if (
                     this.attr.minimizereflow === 'all' &&
-                    this.containerObj &&
-                    this.renderer.type !== 'vml'
+                    this.containerObj
+                    // && this.renderer.type !== 'vml'
                 ) {
                     storeActiveEl = this.document.activeElement;
                     insert = this.renderer.removeToInsertLater(this.containerObj);
