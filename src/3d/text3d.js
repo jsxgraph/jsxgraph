@@ -176,9 +176,7 @@ JXG.extend(
             var i;
 
             if (Type.isFunction(this.F)) {
-                // this.coords = [1].concat(Type.evaluate(this.F));
-                this.coords = Type.evaluate(this.F);
-                this.coords.unshift(1);
+                this.coords = [1].concat(Type.evaluate(this.F));
             } else {
                 this.coords[0] = 1;
                 for (i = 0; i < 3; i++) {
@@ -202,9 +200,7 @@ JXG.extend(
             var i;
 
             if (Type.isFunction(this.F)) {
-                // this.coords = [1].concat(Type.evaluate(this.F));
-                this.coords = Type.evaluate(this.F);
-                this.coords.unshift(1);
+                this.coords = [1].concat(Type.evaluate(this.F));
             } else {
                 this.coords[0] = 1;
                 for (i = 0; i < 3; i++) {
@@ -283,7 +279,7 @@ JXG.extend(
             // See Point3D.update() for the logic.
             if (
                 this.element2D.draggable() &&
-                Geometry.distance(this._c2d, this.element2D.coords.usrCoords) !== 0
+                Geometry.distance(this._c2d, this.element2D.coords.usrCoords) > 0
             ) {
                 if (this.view.isVerticalDrag()) {
                     // Drag the text in its vertical to the xy plane

@@ -370,9 +370,10 @@ JXG.extend(
             var c3d,         // Homogeneous 3D coordinates
                 foot, res;
 
+            // A NaN distance means the projection was undefined. Re-evaluate the coordinates.
             if (
                 this.element2D.draggable() &&
-                Geometry.distance(this._c2d, this.element2D.coords.usrCoords) !== 0
+                Geometry.distance(this._c2d, this.element2D.coords.usrCoords) > 0
             ) {
                 // Update is called from board.updateElements, e.g. after manipulating a
                 // a slider or dragging a point.
