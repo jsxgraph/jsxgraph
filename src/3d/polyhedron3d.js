@@ -136,6 +136,9 @@ JXG.Polyhedron3D = function (view, polyhedron, faces, attributes) {
     for (e = 0; e < genericMethods.length; e++) {
         this[genericMethods[e]] = generateMethod(genericMethods[e]);
     }
+
+    // Board.updateElements can skip this delegate, but must still call a custom update.
+    this._updateFaces = this.update;
 };
 
 JXG.Polyhedron3D.prototype = new JXG.GeometryElement();
