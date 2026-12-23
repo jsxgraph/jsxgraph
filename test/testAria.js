@@ -119,6 +119,16 @@ describe("Test ARIA features", function() {
             expect(p.rendNode.getAttribute('aria-label')).toBe('A');
         });
 
+        it("removes aria-live when the announcer is switched on later", function() {
+            init();
+            var p = board.create('point', [0, 0], { aria: { enabled: true, label: 'A', live: 'polite' } });
+            expect(p.rendNode.getAttribute('aria-live')).toBe('polite');
+            board.setAttribute({ announcer: { enabled: true } });
+            board.update();
+            expect(p.rendNode.hasAttribute('aria-live')).toBeFalse();
+            expect(p.rendNode.getAttribute('aria-label')).toBe('A');
+        });
+
         it("tolerates label functions that fail during construction", function() {
             init();
             expect(function() {
@@ -126,6 +136,20 @@ describe("Test ARIA features", function() {
                     aria: { enabled: true, label: function(el) { return 'v=' + el.Value(); } }
                 });
             }).not.toThrow();
+        });
+
+        it("throws errors of a label function after its label has been removed", function() {
+            var label = function() { return 'one'; }, p;
+            init();
+            p = board.create('point', [0, 0], {
+                aria: { enabled: true, label: function() { return label(); } }
+            });
+            label = function() { return null; };
+            board.update();
+            expect(p.rendNode.hasAttribute('aria-label')).toBeFalse();
+
+            label = function() { throw new Error('author error'); };
+            expect(function() { board.update(); }).toThrowError('author error');
         });
     });
 
@@ -260,6 +284,23 @@ describe("Test ARIA features", function() {
             move(p, 3);
             jasmine.clock().tick(100);
             expect(regionText('polite')).toBe('x=3');
+        });
+
+        it("does not announce a change while aria is switched off", function() {
+            var on = true, text = 'one',
+                p = board.create('point', [0, 0], {
+                    aria: {
+                        enabled: function() { return on; },
+                        label: function() { return text; },
+                        live: 'polite'
+                    }
+                });
+            on = false;
+            text = 'two';
+            board.update();
+            jasmine.clock().tick(100);
+            expect(p.rendNode.hasAttribute('aria-label')).toBeFalse();
+            expect(regionText('polite')).toBeNull();
         });
 
         it("uses aria.announce instead of label", function() {
