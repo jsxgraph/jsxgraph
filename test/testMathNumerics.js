@@ -288,6 +288,17 @@ describe("Test JXG.Math.Numerics", function () {
         expect(regressionArrays(1.5)).toBeCloseTo(2.375, 13);
     });
 
+    it("Regression polynomial with more points than coefficients", function () {
+        var x = [-2, -1, 0, 1, 2, 3],
+            degree, y;
+
+        for (degree = 1; degree < 5; degree++) {
+            y = x.map(function (v) { return Math.pow(v, degree); });
+            expect(JXG.Math.Numerics.regressionPolynomial(degree, x, y)(1.5))
+                .toBeCloseTo(Math.pow(1.5, degree), 8);
+        }
+    });
+
     it("Numerical derivative", function () {
         var f = function (x) {
                 return x * x;

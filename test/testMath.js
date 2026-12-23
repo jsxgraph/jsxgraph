@@ -90,6 +90,29 @@ describe("Test JXG.Math", function () {
         ]);
     });
 
+    it("Matrix-matrix multiplication, non-square factors", function () {
+        var A = [
+                [1, 2, 3, 4],
+                [5, 6, 7, 8],
+                [9, 10, 11, 12]
+            ],
+            AT = JXG.Math.transpose(A);
+
+        // 3x4 * 4x3
+        expect(JXG.Math.matMatMult(A, AT)).toEqual([
+            [30, 70, 110],
+            [70, 174, 278],
+            [110, 278, 446]
+        ]);
+        // 4x3 * 3x4
+        expect(JXG.Math.matMatMult(AT, A)).toEqual([
+            [107, 122, 137, 152],
+            [122, 140, 158, 176],
+            [137, 158, 179, 200],
+            [152, 176, 200, 224]
+        ]);
+    });
+
     it("Transpose", function () {
         var A = [
             [1, 2, 3],
