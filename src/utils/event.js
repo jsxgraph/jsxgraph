@@ -130,6 +130,10 @@ JXG.EventEmitter = {
         if (handler) {
             i = Type.indexOf(this.eventHandlers[event], handler, 'handler');
             if (i > -1) {
+                // Keep the list being traversed by trigger() stable.
+                if (this.suspended[event]) {
+                    this.eventHandlers[event] = this.eventHandlers[event].slice();
+                }
                 this.eventHandlers[event].splice(i, 1);
             }
 
