@@ -2872,6 +2872,10 @@ JXG.extend(
                 // this._pointerClearTouches();
             }
 
+            if (evt.pointerType === 'mouse') {
+                this._pressedMouse = evt.buttons > 0 ? evt : null;
+            }
+
             if (!this.hasPointerUp) {
                 if (window.navigator.msPointerEnabled) {
                     // IE10-
@@ -3195,11 +3199,6 @@ JXG.extend(
          * @returns {Boolean}
          */
         pointerMoveListener: function (evt) {
-            var i, j, pos,
-                eps,
-                touchTargets,
-                type = 'mouse'; // in case of no browser
-
             if (
                 this._getPointerInputDevice(evt) === 'touch' &&
                 !this._isPointerRegistered(evt)
@@ -3210,9 +3209,35 @@ JXG.extend(
                 return this.BOARD_MODE_NONE;
             }
 
+            // A dialog can swallow pointerup. End at the last pressed position,
+            // before throttling, without treating missing button data as a release.
+            if (this._pressedMouse && evt.pointerType === 'mouse' &&
+                evt.pointerId === this._pressedMouse.pointerId) {
+                if (evt.buttons === 0) {
+                    return this.pointerUpListener(this._pressedMouse);
+                }
+                this._pressedMouse = evt;
+            }
+
             if (!this.checkFrameRate(evt)) {
+                if (this.mode === this.BOARD_MODE_DRAG || this.mode === this.BOARD_MODE_MOVE_ORIGIN) {
+                    this._pendingMoves = this._pendingMoves || {};
+                    this._pendingMoves[evt.pointerId] = evt;
+                }
                 return false;
             }
+            if (this._pendingMoves) {
+                delete this._pendingMoves[evt.pointerId];
+            }
+            return this._handlePointerMove(evt);
+        },
+
+        /** @private */
+        _handlePointerMove: function (evt) {
+            var i, j, pos,
+                eps,
+                touchTargets,
+                type = 'mouse'; // in case of no browser
 
             if (this.mode !== this.BOARD_MODE_DRAG) {
                 this.dehighlightAll();
@@ -3314,7 +3339,15 @@ JXG.extend(
         pointerUpListener: function (evt) {
             var i, j, found, eh,
                 touchTargets,
+                pending = evt && this._pendingMoves && this._pendingMoves[evt.pointerId],
                 updateNeeded = false;
+
+            this._pressedMouse = null;
+            this._pendingMoves = null;
+            // Apply the final throttled move before up handlers see the object.
+            if (pending && evt.type !== 'pointercancel') {
+                this._handlePointerMove(pending);
+            }
 
             this.triggerEventHandlers(['touchend', 'up', 'pointerup', 'MSPointerUp'], [evt]);
             this.displayInfobox(false);
