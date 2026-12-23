@@ -104,4 +104,18 @@ describe("Reusing arrays in constructions", function () {
         expect(faces[0]).toBe(face);
         expect(second.faces[0].element2D.evalVisProp("fillcolor")).toBe("red");
     });
+
+    it("keeps a moveAlong path reusable and limits the callback to its move", function () {
+        var point = view.create("point3d", [0, 0, 0]),
+            path = [[1, 2, 3], [3, 2, 1]],
+            callback = jasmine.createSpy("finished");
+
+        return point.moveAlong(path, 20, { callback: callback }).then(function () {
+            expect(point.coords).toEqual([1, 3, 2, 1]);
+            expect(path).toEqual([[1, 2, 3], [3, 2, 1]]);
+            return point.moveAlong([[0, 0, 0]], 10);
+        }).then(function () {
+            expect(callback.calls.count()).toBe(1);
+        });
+    });
 });
