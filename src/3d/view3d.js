@@ -2207,11 +2207,21 @@ JXG.extend(
             view = this,
             board = this.board,
             pointerId = evt.pointerId,
+            mousePressed = evt.pointerType === 'mouse' && evt.buttons > 0,
             listeners = [],
             listen = function (node, type, handler, options) {
                     // Keep the original targets even if 'outside' changes during the drag.
                     var listener = function (event) {
                         if (type === 'wheel' || event.pointerId === pointerId) {
+                            if (type === 'pointermove' && mousePressed &&
+                                event.pointerType === 'mouse' && event.buttons === 0) {
+                                view.pointerUpHandler();
+                                // An outside move can bypass the board's own listener.
+                                if (!board._view3DPointer && board.hasPointerUp) {
+                                    board.pointerUpListener(event);
+                                }
+                                return;
+                            }
                             handler.call(view, event);
                         }
                     };
