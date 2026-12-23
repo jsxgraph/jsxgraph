@@ -1052,6 +1052,7 @@ JXG.extend(
 
     // Documented in GeometryElement.
     remove: function () {
+        this.stopAzimuth();
         this.pointerUpHandler();
         Env.removeEvent(this.board.containerObj, 'pointerdown', this.pointerDownHandler, this);
         return GeometryElement.prototype.remove.call(this);
@@ -1797,9 +1798,13 @@ JXG.extend(
         this.board.update();
         this.board._change3DView = false;
 
-        this.timeoutAzimuth = setTimeout(function () {
-            this.animateAzimuth();
-        }.bind(this), 200);
+        // A restart must not leave a second chain of timeouts behind.
+        this.stopAzimuth();
+        if (this.board.objects[this.id] === this) {
+            this.timeoutAzimuth = setTimeout(function () {
+                this.animateAzimuth();
+            }.bind(this), 200);
+        }
     },
 
     /**
