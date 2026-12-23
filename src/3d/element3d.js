@@ -242,6 +242,10 @@ JXG.extend(JXG.GeometryElement3D.prototype, {
     },
 
     clearTransforms: function () {
+        return this.clearTransformsGeneric();
+    },
+
+    clearTransformsGeneric: function () {
         this.transformations = [];
         this.baseElement = null;
 
