@@ -48,6 +48,39 @@ describe("SVG shadows", function () {
         target.remove();
     });
 
+    it("evaluates the shadow once per point update", function () {
+        var enabled = true,
+            calls = 0,
+            point = board.create("point", [0, 0], {
+                withLabel: false,
+                shadow: function () { calls++; return enabled; }
+            });
+
+        calls = 0;
+        enabled = false;
+        board.update();
+        expect(calls).toBe(1);
+        expect(point.rendNode.hasAttribute("filter")).toBeFalse();
+
+        board.renderer.enhancedRendering = false;
+        calls = 0;
+        enabled = true;
+        board.update();
+        expect(calls).toBe(1);
+        expect(point.rendNode.hasAttribute("filter")).toBeTrue();
+    });
+
+    it("refreshes the shadow of a point in draft mode", function () {
+        var point = board.create("point", [0, 0], {withLabel: false, draft: true});
+
+        point.visProp.shadow = true;
+        board.update();
+        expect(point.rendNode.hasAttribute("filter")).toBeTrue();
+        point.visProp.shadow = false;
+        board.update();
+        expect(point.rendNode.hasAttribute("filter")).toBeFalse();
+    });
+
     it("skips disabled shadow options but uses them when the same object is enabled", function () {
         var point = board.create("point", [0, 0], {withLabel: false}),
             shadow = point.visProp.shadow,

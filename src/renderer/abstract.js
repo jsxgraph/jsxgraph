@@ -395,7 +395,8 @@ JXG.extend(
                         el.board
                     );
                 }
-                this._updateVisual(el, { dash: false, shadow: false });
+                // Update the shadow once, including in draft and non-enhanced modes.
+                this._updateVisual(el, { shadow: true });
                 this.setShadow(el);
             }
         },
