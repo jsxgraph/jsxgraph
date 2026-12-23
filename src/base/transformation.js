@@ -681,7 +681,7 @@ JXG.extend(
                             p = this.evalParam(2);
                         }
                         if (p.length === 3) {
-                            p.unshift(1);
+                            p = [1].concat(p);
                         }
                         m1[1][0] = -p[1];
                         m1[2][0] = -p[2];

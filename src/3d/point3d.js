@@ -663,25 +663,16 @@ JXG.extend(
          *
          */
         moveAlong: function (traversePath, time, options) {
-            let stepTime = time/traversePath.length;   // will be same as this.board.attr.animationdelay if called by MoveTo
+            let stepTime = time / traversePath.length,
+                moving = this.movePath.length > 0;
 
-
-            // unload the options
-            if (Type.isObject(options)) {
-                if ('callback' in options)
-                    this.moveCallback = options.callback;
-                // TODO:add interpolation using Neville.  How?  easiest is add interpolation to path before start
-                // if ('interpolate' in options) interpolate = options.interpolate;
+            this.moveCallback = Type.isObject(options) ? options.callback : null;
+            this.movePath = Type.isArray(traversePath) ? traversePath.slice() : traversePath;
+            if (moving) {
+                // The existing timer and promise continue with the new path.
+                return;
             }
 
-
-            if (this.movePath.length > 0) {         // existing move in progress
-                this.movePath = traversePath;       // set the new path and return ??
-                return;                             // promise is still outstanding
-            }
-
-            // no move currently in progress
-            this.movePath = traversePath;           // set the new path and return a promise
             return new Promise((resolve, reject) => {
                 this.moveInterval = setInterval(() => {
                     if (this.movePath.length > 0) {

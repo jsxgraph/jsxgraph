@@ -147,7 +147,7 @@ JXG.extend(
             } else if (Type.isFunction(this.direction)) {
                 this.vec = Type.evaluate(this.direction);
                 if (this.vec.length === 3) {
-                    this.vec.unshift(0);
+                    this.vec = [0].concat(this.vec);
                 }
             } else {
                 if (this.direction.length === 3) {
