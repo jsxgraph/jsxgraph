@@ -157,8 +157,12 @@ JXG.JSXGraph = {
             boxid = box;
         }
 
-        // If attrRenderer is not supplied take the first available renderer
+        // Explicit SVG and canvas requests can work even when feature detection fails.
         if (attrRenderer === undefined || attrRenderer === 'auto') {
+            attrRenderer = this.rendererType;
+        } else if (attrRenderer !== 'svg' && attrRenderer !== 'canvas' && attrRenderer !== 'no' &&
+                   !(attrRenderer === 'vml' && Env.supportsVML())) {
+            JXG.warn("Renderer '" + attrRenderer + "' is unavailable. Using '" + this.rendererType + "' instead.");
             attrRenderer = this.rendererType;
         }
         // create the renderer
