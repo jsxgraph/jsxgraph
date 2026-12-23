@@ -6710,8 +6710,6 @@ JXG.extend(
                 this.keepaspectratio = false;
             }
 
-            this.moveOrigin(-this.unitX * (bbox[0] - offX), this.unitY * (bbox[1] + offY));
-
             if (setZoom === 'update') {
                 this.zoomX *= this.unitX / ux;
                 this.zoomY *= this.unitY / uy;
@@ -6719,6 +6717,9 @@ JXG.extend(
                 this.zoomX = Type.exists(this.attr.zoomx) ? this.attr.zoomx : 1.0;
                 this.zoomY = Type.exists(this.attr.zoomy) ? this.attr.zoomy : 1.0;
             }
+
+            // moveOrigin redraws elements that depend on the zoom factors.
+            this.moveOrigin(-this.unitX * (bbox[0] - offX), this.unitY * (bbox[1] + offY));
 
             return this;
         },
