@@ -188,8 +188,6 @@ Mat.Tiling = {
                             faces.push([le - 1, le, le - 2 - stepsU]);
                             if (i < up) {
                                 faces.push([le, le - 1 - stepsU, le - 2 - stepsU]);
-                            } else {
-                                faces.push([le - 1, le, le - 2 - stepsU]);
                             }
                         }
                     } else {

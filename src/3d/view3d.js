@@ -1750,8 +1750,8 @@ JXG.extend(
             dataX = [],
             dataY = [];
 
-        delta_u = (Type.evaluate(interval_u[1]) - Type.evaluate(interval_u[0])) / steps_u;
-        delta_v = (Type.evaluate(interval_v[1]) - Type.evaluate(interval_v[0])) / steps_v;
+        delta_u = steps_u === 0 ? 0 : (Type.evaluate(interval_u[1]) - Type.evaluate(interval_u[0])) / steps_u;
+        delta_v = steps_v === 0 ? 0 : (Type.evaluate(interval_v[1]) - Type.evaluate(interval_v[0])) / steps_v;
 
         for (i_u = 0; i_u <= steps_u; i_u++) {
             u = interval_u[0] + delta_u * i_u;

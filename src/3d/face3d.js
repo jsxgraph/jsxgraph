@@ -193,6 +193,11 @@ JXG.extend(
 
                 this.zIndex += p.zIndex[face[j]];
             }
+            // An undefined vertex invalidates the entire face, not just one edge.
+            if (!Number.isFinite(this.zIndex)) {
+                this.zIndex = NaN;
+                return { X: [], Y: [] };
+            }
             if (le > 0) {
                 this.zIndex /= le;
             }
@@ -372,7 +377,7 @@ JXG.extend(
                 minFace, maxFace,
                 minLight, maxLight;
 
-            if (this.evalVisProp('shader.enabled')) {
+            if (Number.isFinite(this.zIndex) && this.evalVisProp('shader.enabled')) {
                 hue = this.evalVisProp('shader.hue');
                 sat = this.evalVisProp('shader.saturation');
                 minLight = this.evalVisProp('shader.minlightness');
