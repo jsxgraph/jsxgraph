@@ -7027,7 +7027,7 @@ JXG.extend(
             }
 
             // Redraw navbar to handle the remaining show* attributes
-            node = this.containerObj.ownerDocument.getElementById(this.container + "_navigationbar");
+            node = this.containerObj && this.containerObj.ownerDocument.getElementById(this.container + "_navigationbar");
             if (Type.exists(node)) {
                 node.remove();
                 this.renderer.drawNavigationBar(this, this.attr.navbar);
