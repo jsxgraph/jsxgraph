@@ -230,9 +230,7 @@ JXG.extend(
                 c3d = [0, 0, 0, 0];
 
             if (this.transformations.length === 0 || !Type.exists(this.baseElement)) {
-                c3d = this._F(u, v); // Affine coordinates
-                c3d.unshift(1);      // Homogeneous coordinates
-                return c3d;
+                return [1].concat(this._F(u, v));
             }
 
             t = this.transformations;
@@ -241,8 +239,7 @@ JXG.extend(
             }
 
             if (this === this.baseElement) {
-                c3d = this._F(u, v);   // Affine coordinates
-                c3d.unshift(1);
+                c3d = [1].concat(this._F(u, v));
             } else {
                 c3d = this.baseElement.evalF(u, v); // Homogeneous coordinates
             }

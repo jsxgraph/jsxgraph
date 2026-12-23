@@ -1,0 +1,64 @@
+describe("Reusing arrays in constructions", function () {
+    var board, view, box;
+
+    beforeEach(function () {
+        box = document.createElement("div");
+        box.style.cssText = "width:400px;height:400px";
+        document.body.appendChild(box);
+        board = JXG.JSXGraph.initBoard(box, { boundingbox: [-8, 8, 8, -8], axis: false });
+        view = board.create("view3d", [[-6, -3], [8, 8], [[-3, 3], [-3, 3], [-3, 3]]]);
+    });
+
+    afterEach(function () {
+        JXG.JSXGraph.freeBoard(board);
+        box.remove();
+    });
+
+    function checkCoordinates(kind, create) {
+        it("keeps the coordinate array returned to " + kind, function () {
+            var xyz = [1, 2, 3],
+                check = create(function () { return xyz; });
+            board.update();
+            board.update();
+            if (check) {
+                check();
+            }
+            expect(xyz).toEqual([1, 2, 3]);
+        });
+    }
+
+    checkCoordinates("text3d", function (get) {
+        var text = view.create("text3d", [get, "A"]);
+        return function () { expect(text.coords).toEqual([1, 1, 2, 3]); };
+    });
+
+    checkCoordinates("line3d", function (get) {
+        view.create("line3d", [[0, 0, 0], get, [0, 1]]);
+    });
+
+    checkCoordinates("curve3d", function (get) {
+        var curve = view.create("curve3d", [get, [0, 1]], { numberPointsHigh: 2 }),
+            shift = view.create("transform3d", [0, 0, 2], { type: "translate" }),
+            copy = view.create("curve3d", [curve, shift]);
+        return function () {
+            expect(copy.F(0)).toEqual([1, 2, 5]);
+            expect(curve.points[1]).toEqual([1, 1, 2, 3]);
+        };
+    });
+
+    checkCoordinates("parametricsurface3d", function (get) {
+        var surface = view.create("parametricsurface3d", [get, [0, 1], [0, 1]], {
+            type: "wireframe", stepsU: 1, stepsV: 1
+        });
+        return function () { expect(surface.points[1][1]).toEqual([1, 1, 2, 3]); };
+    });
+
+    checkCoordinates("polyhedron3d", function (get) {
+        view.create("polyhedron3d", [[get, [0, 1, 0], [0, 0, 0]], [[0, 1, 2]]]);
+    });
+
+    checkCoordinates("transform3d", function (get) {
+        var turn = view.create("transform3d", [1, [0, 0, 1], get], { type: "rotate" });
+        view.create("point3d", [view.create("point3d", [1, 0, 0]), turn]);
+    });
+});

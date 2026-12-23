@@ -145,7 +145,7 @@ JXG.extend(
                 // direction is another line3D object
                 this.vec = this.direction.vec.slice();
             } else if (Type.isFunction(this.direction)) {
-                this.vec = Type.evaluate(this.direction);
+                this.vec = Type.evaluate(this.direction).slice();
                 if (this.vec.length === 3) {
                     this.vec.unshift(0);
                 }
