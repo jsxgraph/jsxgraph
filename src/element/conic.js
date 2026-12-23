@@ -349,7 +349,7 @@ JXG.createEllipse = function (board, parents, attributes) {
         return hasPointOrg.apply(this, arguments);
     };
 
-    M.addChild(curve);
+    curve.addChild(M);
     for (i = 0; i < 2; i++) {
         if (Type.isPoint(F[i])) {
             F[i].addChild(curve);

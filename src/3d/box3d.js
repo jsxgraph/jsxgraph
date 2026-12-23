@@ -337,6 +337,7 @@ JXG.createMesh3D = function (board, parents, attributes) {
     attr = Type.copyAttributes(attributes, board.options, 'mesh3d');
     attr.element3d = true;  // Needed to avoid update during change of view
     el = view.create("curve", [[], []], attr);
+    el.view = view;
 
     el.point = parents[1];
     el.direction1 = parents[2];

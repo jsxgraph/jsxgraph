@@ -5694,7 +5694,7 @@ JXG.extend(
          * @private
          */
         _removeObj: function (object, saveMethod) {
-            var el, i, pos;
+            var el, i, pos, suspended;
 
             if (Type.isArray(object)) {
                 for (i = 0; i < object.length; i++) {
@@ -5731,11 +5731,19 @@ JXG.extend(
             try {
                 // Remove all children.
                 if (object.type === Const.OBJECT_TYPE_VIEW3D) {
-                    // Remove all 3D elements in a view3d
-                    for (el in object.objects) {
-                        if (object.objects.hasOwnProperty(el)) {
-                            object.removeObject(object.objects[el]);
+                    // Remove all 3D elements in a view3d. A redraw here would see a partly removed scene.
+                    suspended = this.isSuspendedUpdate;
+                    this.isSuspendedUpdate = true;
+                    try {
+                        for (el in object.objects) {
+                            if (object.objects.hasOwnProperty(el)) {
+                                object.removeObject(object.objects[el]);
+                            }
                         }
+                        // The controls are ordinary board elements.
+                        this._removeObj([object.az_slide, object.el_slide, object.bank_slide]);
+                    } finally {
+                        this.isSuspendedUpdate = suspended;
                     }
                 } else {
                     for (el in object.childElements) {
@@ -5810,7 +5818,9 @@ JXG.extend(
                     }
                 }
                 delete this.objects[object.id];
-                delete this.elementsByName[object.name];
+                if (this.elementsByName[object.name] === object) {
+                    delete this.elementsByName[object.name];
+                }
 
                 if (object.visProp && object.evalVisProp('trace')) {
                     object.clearTrace();
