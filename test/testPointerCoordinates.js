@@ -77,4 +77,19 @@ describe("Board pointer coordinates", function () {
             expect(after.top - before.top).toBeCloseTo(-12, 0);
         });
     });
+
+    it("uses the same transformed position for user coordinates and hit testing", function () {
+        var point = board.create("point", [2, -1]), rect, event, hits, coords;
+
+        wrapper.style.transform = "scale(0.6)";
+        rect = point.rendNode.getBoundingClientRect();
+        event = new MouseEvent("mousedown", {
+            clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2
+        });
+        hits = board.getAllUnderMouse(event);
+        coords = hits.pop();
+        expect(coords[0]).toBeCloseTo(2, 5);
+        expect(coords[1]).toBeCloseTo(-1, 5);
+        expect(hits).toContain(point);
+    });
 });

@@ -5092,11 +5092,7 @@ JXG.extend(
          * @see JXG.Board#getAllUnderMouse
          */
         getUsrCoordsOfMouse: function (evt) {
-            var cPos = this.getCoordsTopLeftCorner(),
-                absPos = Env.getPosition(evt, null, this.document),
-                x = absPos[0] - cPos[0],
-                y = absPos[1] - cPos[1],
-                newCoords = new Coords(Const.COORDS_BY_SCREEN, [x, y], this);
+            var newCoords = new Coords(Const.COORDS_BY_SCREEN, this.getMousePosition(evt), this);
 
             return newCoords.usrCoords.slice(1);
         },
@@ -5122,10 +5118,7 @@ JXG.extend(
          * @see JXG.Board#getAllUnderMouse
          */
         getAllObjectsUnderMouse: function (evt) {
-            var cPos = this.getCoordsTopLeftCorner(),
-                absPos = Env.getPosition(evt, null, this.document),
-                dx = absPos[0] - cPos[0],
-                dy = absPos[1] - cPos[1],
+            var pos = this.getMousePosition(evt),
                 elList = [],
                 el,
                 pEl,
@@ -5133,7 +5126,7 @@ JXG.extend(
 
             for (el = 0; el < len; el++) {
                 pEl = this.objectsList[el];
-                if (pEl.visPropCalc.visible && pEl.hasPoint && pEl.hasPoint(dx, dy)) {
+                if (pEl.visPropCalc.visible && pEl.hasPoint && pEl.hasPoint(pos[0], pos[1])) {
                     elList[elList.length] = pEl;
                 }
             }
