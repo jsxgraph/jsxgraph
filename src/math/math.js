@@ -383,7 +383,7 @@ JXG.Math = {
             m2 = mat2.length,
             res = this.matrix(m, n);
 
-        if (n === 3 && m === 3) {
+        if (n === 3 && m === 3 && m2 === 3) {
             v0 = mat2[0][0]; v1 = mat2[1][0]; v2 = mat2[2][0];
             res[0][0] = mat1[0][0] * v0 + mat1[0][1] * v1 + mat1[0][2] * v2;
             res[1][0] = mat1[1][0] * v0 + mat1[1][1] * v1 + mat1[1][2] * v2;
@@ -399,7 +399,7 @@ JXG.Math = {
             res[1][2] = mat1[1][0] * v0 + mat1[1][1] * v1 + mat1[1][2] * v2;
             res[2][2] = mat1[2][0] * v0 + mat1[2][1] * v1 + mat1[2][2] * v2;
 
-        } else if (n === 4 && m === 4) {
+        } else if (n === 4 && m === 4 && m2 === 4) {
             v0 = mat2[0][0]; v1 = mat2[1][0]; v2 = mat2[2][0]; v3 = mat2[3][0];
             res[0][0] = mat1[0][0] * v0 + mat1[0][1] * v1 + mat1[0][2] * v2 + mat1[0][3] * v3;
             res[1][0] = mat1[1][0] * v0 + mat1[1][1] * v1 + mat1[1][2] * v2 + mat1[1][3] * v3;
