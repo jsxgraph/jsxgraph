@@ -2374,7 +2374,7 @@ JXG.extend(
                 this.defaultTicks = null;
             }
 
-            if (Type.exists(this.ticks)) {
+            if (Type.exists(this.ticks) && Type.exists(tick)) {
                 for (t = this.ticks.length - 1; t >= 0; t--) {
                     if (this.ticks[t] === tick) {
                         this.board.removeObject(this.ticks[t]);

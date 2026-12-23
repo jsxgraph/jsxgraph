@@ -5626,8 +5626,13 @@ JXG.extend(
             for (i = 0; i < elements.length; i++) {
                 e = this.select(elements[i]);
 
+                if (!e || e.elementClass === Const.OBJECT_CLASS_3D || !Type.isFunction(e.bounds)) {
+                    continue;
+                }
                 box = e.bounds();
-                if (Type.isArray(box)) {
+                // For texts, sliders, etc. [0, 0, 0, 0] means "no size of its own".
+                if (Type.isArray(box) && box.length === 4 && box.every(Number.isFinite) && (box.some(Boolean) ||
+                    (e.elementClass !== Const.OBJECT_CLASS_TEXT && e.elementClass !== Const.OBJECT_CLASS_OTHER))) {
                     if (box[0] < newBBox[0]) {
                         newBBox[0] = box[0];
                     }
@@ -5643,12 +5648,16 @@ JXG.extend(
                 }
             }
 
-            if (Type.isArray(newBBox)) {
+            if (isFinite(newBBox[0])) {
                 cx = 0.5 * (newBBox[0] + newBBox[2]);
                 cy = 0.5 * (newBBox[1] + newBBox[3]);
                 dx = 1.5 * (newBBox[2] - newBBox[0]) * 0.5;
                 dy = 1.5 * (newBBox[1] - newBBox[3]) * 0.5;
                 d = Math.max(dx, dy);
+                if (d <= 1e-12 * Math.max(Math.abs(cx), Math.abs(cy))) {
+                    return this.moveOrigin(this.canvasWidth * 0.5 - cx * this.unitX,
+                        this.canvasHeight * 0.5 + cy * this.unitY);
+                }
                 this.setBoundingBox(
                     [cx - d, cy + d, cx + d, cy - d],
                     this.keepaspectratio,
