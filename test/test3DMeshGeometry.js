@@ -38,4 +38,34 @@ describe("Surface faces and mesh spacing", function () {
             expect(faces[0].element2D.rendNode.getAttribute("display")).not.toBe("none");
         });
     });
+
+    function grid(range, step) {
+        var mesh = view.create("mesh3d", [
+            [0, 0, 0], [1, 0, 0], [0, 1, 0], range, [-1, 1]
+        ], { stepWidthU: step });
+        // Read mesh positions in the plane's own coordinate system.
+        spyOn(view, "project3DTo2D").and.callFake(function (point) {
+            return [1, point[0], point[1]];
+        });
+        mesh.updateDataArray();
+        return Array.from(new Set(mesh.dataX.filter(Number.isFinite))).sort(function (a, b) {
+            return a - b;
+        });
+    }
+
+    it("places unit grid lines at the integers inside fractional bounds", function () {
+        expect(grid([-2.5, 2.5], 1)).toEqual([-2, -1, 0, 1, 2]);
+    });
+
+    it("keeps decimal steps and includes a boundary at a multiple of the step", function () {
+        var positions = grid([0, 0.3], 0.1);
+        expect(positions.length).toBe(4);
+        positions.forEach(function (x, i) {
+            expect(x).toBeCloseTo(i / 10, 12);
+        });
+    });
+
+    it("draws a single grid line when only one multiple is in range", function () {
+        expect(grid([0.4, 0.6], 0.5)).toEqual([0.5]);
+    });
 });
