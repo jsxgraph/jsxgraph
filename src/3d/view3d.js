@@ -908,6 +908,10 @@ JXG.extend(
 
     updateZIndices: function() {
         var id, el;
+
+        // Determine the entire current range before shading the first face.
+        this.zIndexMin = Infinity;
+        this.zIndexMax = -Infinity;
         for (id in this.objects) {
             if (this.objects.hasOwnProperty(id)) {
                 el = this.objects[id];
@@ -921,30 +925,24 @@ JXG.extend(
                     el.element2D.evalVisProp('visible')
                 ) {
                     el.updateZIndex();
+                } else if (el.type === Const.OBJECT_TYPE_FACE3D &&
+                    el.visPropCalc.visible && Number.isFinite(el.zIndex) && el.evalVisProp('shader.enabled')) {
+                    this.zIndexMin = Math.min(this.zIndexMin, el.zIndex);
+                    this.zIndexMax = Math.max(this.zIndexMax, el.zIndex);
                 }
             }
         }
     },
 
     updateShaders: function() {
-        var id, el, v;
+        var id, el;
         for (id in this.objects) {
             if (this.objects.hasOwnProperty(id)) {
                 el = this.objects[id];
 
-                if (el.visPropCalc.visible && Type.exists(el.shader)) {
-                    if (this.board._change3DView && el.evalVisProp('shader.fixed')) {
-                        // In case, 3D view is rotated and the shader is fixed
-                        // we can avoid the call of shader()
-                        v = el.zIndex;
-                    } else {
-                        v = el.shader();
-                    }
-                    if (v < this.zIndexMin) {
-                        this.zIndexMin = v;
-                    } else if (v > this.zIndexMax) {
-                        this.zIndexMax = v;
-                    }
+                if (el.visPropCalc.visible && Type.exists(el.shader) &&
+                    !(this.board._change3DView && el.evalVisProp('shader.fixed'))) {
+                    el.shader();
                 }
             }
         }
@@ -1076,6 +1074,7 @@ JXG.extend(
 
     // Documented in GeometryElement.
     remove: function () {
+        this.stopAzimuth();
         this.pointerUpHandler();
         Env.removeEvent(this.board.containerObj, 'pointerdown', this.pointerDownHandler, this);
         return GeometryElement.prototype.remove.call(this);
@@ -1821,9 +1820,13 @@ JXG.extend(
         this.board.update();
         this.board._change3DView = false;
 
-        this.timeoutAzimuth = setTimeout(function () {
-            this.animateAzimuth();
-        }.bind(this), 200);
+        // A restart must not leave a second chain of timeouts behind.
+        this.stopAzimuth();
+        if (this.board.objects[this.id] === this) {
+            this.timeoutAzimuth = setTimeout(function () {
+                this.animateAzimuth();
+            }.bind(this), 200);
+        }
     },
 
     /**

@@ -776,6 +776,9 @@ JXG.JSXGraph = {
 
         this._removeARIANodes(board);
         board.removeEventHandlers();
+        if (Type.exists(board.animationIntervalCode)) {
+            board.stopAllAnimation();
+        }
         board.suspendUpdate();
 
         // Each registered object gets its own remove call, including parts of composite elements.

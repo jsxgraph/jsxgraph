@@ -2184,6 +2184,11 @@ JXG.extend(
          */
         removeResizeEventHandlers: function () {
             var i, e;
+            if (Type.exists(this._resizeTimeout)) {
+                window.clearTimeout(this._resizeTimeout);
+                this._resizeTimeout = null;
+                this._isResizing = false;
+            }
             if (this.resizeHandlers.length > 0 && Env.isBrowser) {
                 for (i = 0; i < this.resizeHandlers.length; i++) {
                     e = this.resizeHandlers[i];
@@ -4763,8 +4768,9 @@ JXG.extend(
                 if (!that._isResizing) {
                     that._isResizing = true;
                     // bb = entries[0].contentRect;
-                    window.setTimeout(function () {
+                    that._resizeTimeout = window.setTimeout(function () {
                         var bb = that._lastContentRect;
+                        that._resizeTimeout = null;
                         try {
                             that.updateContainerDims(bb.width, bb.height);
                         } catch (e) {
@@ -4814,7 +4820,8 @@ JXG.extend(
             }
             if (!this._isScrolling && !this._isResizing) {
                 this._isResizing = true;
-                window.setTimeout(function () {
+                this._resizeTimeout = window.setTimeout(function () {
+                    that._resizeTimeout = null;
                     that.updateContainerDims();
                     that._isResizing = false;
                 }, this.attr.resize.throttle);
@@ -5909,6 +5916,13 @@ JXG.extend(
                     );
                 }
 
+                // The board shares one interval across all moveAlong and animate targets.
+                if (this.animationObjects[object.id] === object) {
+                    delete this.animationObjects[object.id];
+                    if (Type.isEmpty(this.animationObjects)) {
+                        this.stopAllAnimation();
+                    }
+                }
                 delete this.objects[object.id];
                 delete this.elementsByName[object.name];
 

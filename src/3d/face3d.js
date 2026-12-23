@@ -415,7 +415,8 @@ JXG.extend(
                     // zIndex
                     maxFace = this.view.zIndexMax;
                     minFace = this.view.zIndexMin;
-                    light = minLight + (maxLight - minLight) * ((this.zIndex - minFace) / (maxFace - minFace));
+                    light = minFace === maxFace ? (minLight + maxLight) / 2 :
+                        minLight + (maxLight - minLight) * ((this.zIndex - minFace) / (maxFace - minFace));
                 }
 
                 // hsl = `hsl(${hue}, ${sat}%, ${light}%)`;

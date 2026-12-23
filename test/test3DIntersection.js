@@ -35,6 +35,53 @@ describe("Intersection3D", function () {
         });
     });
 
+    function horizontalPlane(z) {
+        return view.create("plane3d", [[0, 0, z], [1, 0, 0], [0, 1, 0]], { type: "wireframe" });
+    }
+
+    function expectEmpty(line) {
+        [line.point1, line.point2].forEach(function (point) {
+            expect(point.F()).toEqual([1, NaN, NaN, NaN]);
+            expect([point.X(), point.Y(), point.Z()]).toEqual([NaN, NaN, NaN]);
+        });
+    }
+
+    it("continues updating later elements when the intersection leaves the box", function () {
+        var y = 0,
+            a = horizontalPlane(0),
+            b = view.create("plane3d", [
+                function () { return [0, y, 0]; }, [1, 0, 0], [0, 0, 1]
+            ], { type: "wireframe" }),
+            line = view.create("intersectionline3d", [a, b]),
+            later = board.create("point", [function () { return y; }, 0]);
+
+        expect(line.point1.Y()).toBeCloseTo(0, 10);
+        y = 5;
+        board.update();
+        expectEmpty(line);
+        expect(later.X()).toBe(5);
+    });
+
+    it("creates an empty intersection line for parallel planes", function () {
+        var line = view.create("intersectionline3d", [horizontalPlane(0), horizontalPlane(1)]);
+        board.update();
+        expectEmpty(line);
+    });
+
+    it("makes the endpoints undefined when the planes become parallel", function () {
+        var slope = 1,
+            a = horizontalPlane(0),
+            b = view.create("plane3d", [
+                [0, 0, 1], [1, 0, 0], function () { return [0, 1, slope]; }
+            ], { type: "wireframe" }),
+            line = view.create("intersectionline3d", [a, b]);
+
+        expect(line.point1.Y()).toBeCloseTo(-1, 10);
+        slope = 0;
+        board.update();
+        expectEmpty(line);
+    });
+
     it("keeps a moving plane and sphere intersection live in either order", function () {
         var z = 0,
             plane = view.create("plane3d", [[0, 0, function () { return z; }], [1, 0, 0], [0, 1, 0]]),

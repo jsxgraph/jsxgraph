@@ -55,6 +55,59 @@ describe("View3D SVG depth order", function () {
         target.remove();
     });
 
+    it("uses the current depth range on the first update after a rotation", function () {
+        var surface = view.create("functiongraph3d", [
+                function (x) { return x; }, [-1, 1], [-1, 1]
+            ], {
+                type: "shader", stepsU: 3, stepsV: 3,
+                polyhedron: { shader: { enabled: true, type: "zIndex", fixed: false } }
+            }),
+            colors;
+
+        function pose() {
+            view.setView(0.3, 0.4);
+            return surface.polyhedron.faces.map(function (face) {
+                return face.element2D.visProp.fillcolor;
+            });
+        }
+
+        colors = pose();
+        view.setView(2, 1.4);
+        expect(pose()).toEqual(colors);
+    });
+
+    it("ignores undefined samples when shading the valid part of a graph", function () {
+        var surface = view.create("functiongraph3d", [
+                function (x) { return Math.sqrt(x); }, [-1, 1], [-1, 1]
+            ], {
+                type: "shader", stepsU: 4, stepsV: 4,
+                polyhedron: { shader: { enabled: true, type: "zIndex", fixed: false } }
+            }),
+            last = surface.polyhedron.faces[surface.polyhedron.faces.length - 1];
+
+        view.setView(0.3, 0.4);
+        expect(isFinite(last.zIndex)).toBeTrue();
+        expect(last.element2D.visProp.fillcolor).not.toContain("NaN");
+    });
+
+    it("uses the midpoint lightness for a single shaded face", function () {
+        var hidden = { visible: false },
+            isolated = board.create("view3d", [
+                [-3, -3], [6, 6], [[-1, 1], [-1, 1], [-1, 1]]
+            ], { xPlaneRear: hidden, yPlaneRear: hidden, zPlaneRear: hidden }),
+            shape = isolated.create("polyhedron3d", [
+                [[0, 0, 0], [1, 0, 0], [0, 1, 0]], [[0, 1, 2]]
+            ], {
+                shader: { enabled: true, type: "zIndex", fixed: false, minLightness: 20, maxLightness: 80 }
+            }),
+            face = shape.faces[0];
+
+        isolated.setView(0.3, 0.4);
+        expect(isolated.zIndexMin).toBe(face.zIndex);
+        expect(isolated.zIndexMax).toBe(face.zIndex);
+        expect(face.element2D.visProp.fillcolor).toMatch(/,50%\)$/);
+    });
+
     function point(z, layer) {
         return view.create("point3d", [0, 0, z], { layer: layer, withLabel: false });
     }
