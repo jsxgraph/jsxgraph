@@ -323,7 +323,7 @@ JXG.extend(
                 pols[i] = board.create(
                     "polygon",
                     p,
-                    hasLabel ? { ...attr, withlabel: false } : attr
+                    hasLabel ? Object.assign({}, attr, { withlabel: false }) : attr
                 );
                 if (hasLabel) {
                     pols[i].text = text;

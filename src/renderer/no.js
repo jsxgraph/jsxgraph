@@ -72,6 +72,11 @@ JXG.NoRenderer = function () {
     this.type = 'no';
 };
 
+/**
+ * @ignore
+ */
+JXG.NoRenderer.prototype = new AbstractRenderer();
+
 JXG.extend(
     JXG.NoRenderer.prototype,
     /** @lends JXG.NoRenderer.prototype */ {
@@ -213,10 +218,5 @@ JXG.extend(
         removeToInsertLater: function () { return function () {}; }
     }
 );
-
-/**
- * @ignore
- */
-JXG.NoRenderer.prototype = new AbstractRenderer();
 
 export default JXG.NoRenderer;

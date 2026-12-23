@@ -845,7 +845,7 @@ JXG.extend(
          */
         getCSSTransformMatrix: function (obj) {
             var i, j, str, arrstr, arr,
-                start, len, len2, st,
+                start, len, len2, st, scale, sx, sy,
                 doc = obj.ownerDocument,
                 t = [
                     "transform",
@@ -910,17 +910,18 @@ JXG.extend(
                 }
             }
 
-            // CSS style zoom is used by reveal.js
-            // Recursively search for zoom style entries.
-            // This is necessary for reveal.js on webkit.
-            // It fails if the user does zooming
-            if (Type.exists(obj.style.zoom)) {
-                str = obj.style.zoom;
-                if (str !== "") {
-                    mat[1][1] *= parseFloat(str);
-                    mat[2][2] *= parseFloat(str);
-                }
+            // Individual scale and zoom are not part of the CSS transform matrix.
+            st = st || obj.style;
+            sx = sy = Type.parseNumber(st.zoom, 1) || 1;
+            if (st.scale && st.scale !== 'none') {
+                scale = st.scale.split(/\s+/);
+                sx *= Type.parseNumber(scale[0], 1);
+                sy *= Type.parseNumber(scale[1] || scale[0], 1);
             }
+            mat[1][1] *= sx;
+            mat[1][2] *= sx;
+            mat[2][1] *= sy;
+            mat[2][2] *= sy;
 
             return mat;
         },

@@ -160,7 +160,7 @@ JXG.extend(
          */
         X: function(u, v) {
             var r = this.Radius();
-            return r * Math.sin(u) * Math.cos(v);
+            return this.center.X() + r * Math.sin(u) * Math.cos(v);
         },
 
         /**
@@ -171,7 +171,7 @@ JXG.extend(
          */
         Y: function(u, v) {
             var r = this.Radius();
-            return r * Math.sin(u) * Math.sin(v);
+            return this.center.Y() + r * Math.sin(u) * Math.sin(v);
         },
 
         /**
@@ -182,7 +182,7 @@ JXG.extend(
          */
         Z: function(u, v) {
             var r = this.Radius();
-            return r * Math.cos(u);
+            return this.center.Z() + r * Math.cos(u);
         },
 
         /**
@@ -380,16 +380,16 @@ JXG.extend(
         // Already documented in element3d.js
         projectCoords: function(p, params) {
             var r = this.Radius(),
-                pp = [1].concat(p),
                 c = this.center.coords,
-                d = Geometry.distance(c, pp, 4),
-                v = Stat.subtract(pp, c);
+                d = Geometry.distance(c, p, 4),
+                v = Stat.subtract(p, c),
+                sign;
 
             if (d === 0) {
                 // p is at the center, take an arbitrary point on sphere
-                params[0] = 0;
+                params[0] = Math.PI / 2;
                 params[1] = 0;
-                return [1, r, 0, 0];
+                return [1, c[1] + r, c[2], c[3]];
             }
             if (r === 0) {
                 params[0] = 0;
@@ -398,33 +398,53 @@ JXG.extend(
             }
 
             d = r / d;
-            v[0] = 1;
             v[1] *= d;
             v[2] *= d;
             v[3] *= d;
 
-            // Preimage of the new position
-            params[1] = Math.atan2(v[2], v[1]);
-            params[1] += (params[1] < 0) ? Math.PI : 0;
-            if (params[1] !== 0) {
-                params[0] = Math.atan2(v[2], v[3] * Math.sin(params[1]));
-            } else {
-                params[0] = Math.atan2(v[1], v[3] * Math.cos(params[1]));
-            }
+            // Keep the azimuth in [0, pi) by giving the xy radius a sign.
+            sign = (v[2] < 0 || (v[2] === 0 && v[1] < 0)) ? -1 : 1;
+            params[1] = Math.atan2(sign * v[2], sign * v[1]);
+            params[0] = Math.atan2(sign * Mat.hypot(v[1], v[2]), v[3]);
             params[0] += (params[0] < 0) ? 2 * Math.PI : 0;
 
-            return v;
-        }
+            return [1, c[1] + v[1], c[2] + v[2], c[3] + v[3]];
+        },
 
-        // projectScreenCoords: function (pScr, params, cyclic) {
-        //     if (params.length === 0) {
-        //         params.unshift(
-        //             0.5 * (this.range_u[0] + this.range_u[1]),
-        //             0.5 * (this.range_v[0] + this.range_v[1])
-        //         );
-        //     }
-        //     return Geometry.projectScreenCoordsToParametric(pScr, this, params, cyclic);
-        // }
+        // Already documented in element3d.js
+        projectScreenCoords: function (pScr, params, cyclic) {
+            var m = this.view.matrix3D,
+                c = this.center.coords,
+                r = this.Radius(),
+                x, y, dir, depth, foot, offset, h2, t, previous;
+
+            // The two screen coordinates define planes whose intersection is the viewing ray.
+            if (this.view.projectionType === 'central') {
+                m = Mat.matMatMult(this.view.viewPortTransform, m.slice(0, 3));
+            }
+            x = Mat.axpy(-pScr[0], m[0], m[1]);
+            y = Mat.axpy(-pScr[1], m[0], m[2]);
+            dir = Mat.crossProduct(x.slice(1), y.slice(1));
+            dir.unshift(0);
+
+            // Intersect the ray with the perpendicular plane through the sphere center.
+            depth = Mat.innerProduct(dir, c);
+            foot = Geometry.meet3Planes(x, -x[0], y, -y[0], dir, depth);
+            offset = Stat.subtract(foot, c);
+            h2 = r * r - Mat.innerProduct(offset, offset);
+            if (!(h2 >= 0)) {
+                // Outside the silhouette, minimize the distance on screen as before.
+                return Geometry.projectScreenCoordsToParametric(pScr, this, params, cyclic);
+            }
+
+            // Pick the intersection closest to the previous glider position.
+            previous = [1, this.X.apply(this, params), this.Y.apply(this, params), this.Z.apply(this, params)];
+            t = Math.sqrt(h2 / Mat.innerProduct(dir, dir));
+            if (Mat.innerProduct(dir, previous) < depth) {
+                t = -t;
+            }
+            return this.projectCoords(Mat.axpy(t, dir, foot), params);
+        }
     }
 );
 
