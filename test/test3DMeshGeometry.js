@@ -68,4 +68,19 @@ describe("Surface faces and mesh spacing", function () {
     it("draws a single grid line when only one multiple is in range", function () {
         expect(grid([0.4, 0.6], 0.5)).toEqual([0.5]);
     });
+
+    it("tiles the unit square once across alternating triangle rows", function () {
+        var surface = { F: function (u, v) { return [u, v, 0]; } },
+            mesh = JXG.Math.Tiling.triangulation(surface, [0, 1], [0, 1], 4, 3),
+            vertices = mesh[0].map(function (get) { return get(); }),
+            area = 0, seen = new Set();
+
+        mesh[1].forEach(function (face) {
+            var a = vertices[face[0]], b = vertices[face[1]], c = vertices[face[2]];
+            seen.add(face.slice().sort().join(","));
+            area += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
+        });
+        expect(seen.size).toBe(mesh[1].length);
+        expect(area).toBeCloseTo(1, 12);
+    });
 });
