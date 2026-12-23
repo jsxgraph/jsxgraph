@@ -1554,22 +1554,16 @@ JXG.extend(
             }
             el.visPropOld['aria.enabled'] = enabled;
             for (key in el.visProp.aria) {
-                if (
-                    el.visProp.aria.hasOwnProperty(key) &&
-                    key !== 'enabled' &&
-                    key !== 'announce' &&
+                if (el.visProp.aria.hasOwnProperty(key) && key !== 'enabled' && key !== 'announce') {
+                    k = 'aria.' + key;
                     // With the board announcer, 'live' is the politeness of the message
                     // and not an attribute of the element.
-                    !(announcer && key === 'live')
-                ) {
-                    k = 'aria.' + key;
-                    // v = this.evalARIA(el, key);
-                    // if (v !== undefined && el.visPropOld[k] !== v) {
-                    v = enabled ? el.evalVisProp(k) : null;
+                    v = enabled && !(announcer && key === 'live') ? this.evalARIA(el, key) : null;
                     if (!Type.exists(v)) {
                         if (Type.exists(el.visPropOld[k])) {
                             el.rendNode.removeAttribute('aria-' + key);
-                            delete el.visPropOld[k];
+                            // Not undefined: evalARIA ignores errors only before the first value.
+                            el.visPropOld[k] = null;
                         }
                     } else if (el.visPropOld[k] !== v) {
                         this.setPropertyPrim(el.rendNode, 'aria-' + key, v);
@@ -1578,7 +1572,7 @@ JXG.extend(
                 }
             }
 
-            if (announcer) {
+            if (announcer && enabled) {
                 this.announceARIA(el);
             }
         },
