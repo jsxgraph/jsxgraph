@@ -1323,8 +1323,13 @@ JXG.extend(
                     // })
                     // Now, only the supplied label attributes are overwritten.
                     // Otherwise, the value of label would be {visible:false} only.
-                    // A null tabindex is a scalar setting, even though isObject(null) is true.
-                    if (key !== "tabindex" && Type.isObject(value) && Type.exists(this.visProp[key])) {
+                    // A null name is not a subelement and cannot replace the name lookup.
+                    if (key === "name" && value === null) {
+                        continue;
+                    }
+                    // Only tabindex and gradient support null as a scalar setting.
+                    if (key !== "tabindex" && !(key === "gradient" && value === null) &&
+                        Type.isObject(value) && Type.exists(this.visProp[key])) {
                         // this.visProp[key] = Type.merge(this.visProp[key], value);
                         if (!Type.isObject(this.visProp[key]) && value !== null && Type.isObject(value)) {
                             // Handle cases like key=firstarrow and

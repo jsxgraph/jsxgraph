@@ -64,4 +64,24 @@ describe("Changing element attributes", function () {
         expect(text.rendNode.style.transform).toBe("");
         expect(text.rendNode.style.transformOrigin).toBe("");
     });
+
+    it("turns a gradient off with null", function () {
+        var c = board.create("circle", [[0, 0], 1], { gradient: "linear" });
+        c.setAttribute({ gradient: null });
+        expect(c.evalVisProp("gradient")).toBeNull();
+        expect(c.rendNode.style.fill).toBe("");
+    });
+
+    it("ignores a null name without losing the name lookup", function () {
+        var p = board.create("point", [0, 0], { name: "P" });
+        p.setAttribute({ name: null });
+        expect(board.select("P") === p).toBeTrue();
+    });
+
+    it("does not pass unrelated null values to scalar validators", function () {
+        var p = board.create("point", [0, 0], { size: 4 });
+        p.setAttribute({ size: null, dash: null, strokeWidth: null, cssClass: null,
+            fixed: null, snapToGrid: null, highlight: null });
+        expect(p.evalVisProp("size")).toBe(4);
+    });
 });
