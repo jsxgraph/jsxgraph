@@ -606,6 +606,12 @@ JXG.extend(
             el_equiv_loss, el_flip_equiv_loss, el_interval_loss,
             bank_smax, bank_smin;
 
+        // Changing bounds restores the sliders from the angles. Pick up edits
+        // made while board updates were suspended before resetting the sliders.
+        if (!Type.exists(this._trackball) && this.anglesHaveMoved()) {
+            this.getAnglesFromSliders();
+        }
+
         // update stored trackball toggle
         this.trackballEnabled = this.evalVisProp('trackball.enabled');
 
@@ -686,11 +692,9 @@ JXG.extend(
             // wrap and clamp the azimuth and bank angle into the slider range
             this.angles.az = Mat.wrapAndClamp(this.angles.az, az_smin, az_smax, 2 * Math.PI);
             this.angles.bank = Mat.wrapAndClamp(this.angles.bank, bank_smin, bank_smax, 2 * Math.PI);
-
-            // since we're using `clamp`, angles may have changed
-            this.matrix3DRot = this.getRotationFromAngles();
         }
 
+        this.matrix3DRot = this.getRotationFromAngles();
         // restore slider positions
         this.setSlidersFromAngles();
     },
@@ -1855,6 +1859,10 @@ JXG.extend(
         }
         r = this.getCameraDistance();
 
+        // setValue clamps to the current bounds, even during suspendUpdate.
+        if (this.trackballEnabled !== this.evalVisProp('trackball.enabled')) {
+            this.updateAngleSliderBounds();
+        }
         this.az_slide.setValue(az);
         this.el_slide.setValue(el);
         this.board.update();
