@@ -3336,6 +3336,11 @@ JXG.extend(
 
             this.finalizeSketchCurve(evt);
             this.originMoveEnd();
+            // View3D's document listener runs after this one. Include dependent
+            // 2D elements in the existing release update of the owning pointer.
+            if (evt && this._view3DPointer && evt.pointerId === this._view3DPointer.id) {
+                this._change3DView = false;
+            }
             this.update();
 
             // selection
@@ -3383,7 +3388,8 @@ JXG.extend(
                 }
             }
 
-            if (this.hasPointerUp) {
+            // Another pointer may lift before the one rotating the view.
+            if (this.hasPointerUp && (!this._view3DPointer || this._view3DPointer.id === evt.pointerId)) {
                 if (window.navigator.msPointerEnabled) {
                     // IE10-
                     Env.removeEvent(this.document, 'MSPointerUp', this.pointerUpListener, this);

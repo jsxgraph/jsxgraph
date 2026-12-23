@@ -72,6 +72,35 @@ describe("View3D pointer navigation", function () {
         return event.defaultPrevented;
     }
 
+    ["mouse", "touch"].forEach(function (device) {
+        it("refreshes 2D dependencies in the " + device + " release update", function () {
+            var view, point, az,
+                options = { pointerType: device, buttons: 1, clientX: 20, clientY: 20 };
+
+            board.attr.pan.enabled = false;
+            board.addPointerEventHandlers();
+            view = createView({});
+            az = view.angles.az;
+            point = board.create("point", [function () { return view.angles.az; }, -4]);
+
+            pointer("pointerdown", options);
+            options.screenX = 140;
+            pointer("pointermove", options);
+            expect(view.angles.az).not.toBeCloseTo(az, 8);
+            expect(board._change3DView).toBeTrue();
+
+            if (device === "touch") {
+                pointer("pointerup", { pointerType: device, pointerId: 2 });
+                expect(board._change3DView).toBeTrue();
+            }
+            spyOn(board, "update").and.callThrough();
+            options.buttons = 0;
+            pointer(device === "mouse" ? "pointerup" : "pointercancel", options);
+            expect(point.X()).toBeCloseTo(view.angles.az, 8);
+            expect(board.update).toHaveBeenCalledTimes(1);
+        });
+    });
+
     it("keeps updating 2D elements when navigation is disabled", function () {
         var disabled = { pointer: { enabled: false } },
             x = 1,
