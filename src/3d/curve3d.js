@@ -428,6 +428,7 @@ JXG.createCurve3D = function (board, parents, attributes) {
             // [curve, transformation(s)]
             // This might be adopted to the type of the base element (data plot or function)
             base = parents[1];
+            range = base.range;
             transform = parents[2];
             F = null;
             X = [];
