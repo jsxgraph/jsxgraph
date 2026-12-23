@@ -38,4 +38,13 @@ describe("Loading a board", function () {
             done();
         });
     });
+
+    it("calls the string callback once after the reader creates the construction", function () {
+        var callback = jasmine.createSpy("ready").and.callFake(function (loaded) {
+            expect(loaded.select("P").X()).toBe(5);
+        });
+        board = JXG.JSXGraph.loadBoardFromString(box.id, "5", "testpoint", {}, callback);
+        expect(callback.calls.count()).toBe(1);
+        expect(callback).toHaveBeenCalledWith(board);
+    });
 });

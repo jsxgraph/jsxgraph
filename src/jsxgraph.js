@@ -755,7 +755,7 @@ JXG.JSXGraph = {
             attr
         );
         this._fillBoard(board, attr, dimensions);
-        FileReader.parseString(string, board, format, true, callback);
+        FileReader.parseString(string, board, format, callback);
 
         return board;
     },
