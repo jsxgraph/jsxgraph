@@ -1,5 +1,8 @@
 describe("Board in a Web Worker", function () {
-    var source = location.origin + "/base/distrib/jsxgraphsrc.js";
+    // The folder depends on the test runner, and other specs clear the page with its script tags.
+    var source = performance.getEntriesByType("resource")
+        .map(function (entry) { return entry.name; })
+        .find(function (name) { return /jsxgraphsrc\.js/.test(name); });
 
     it("can construct a point without a document", function (done) {
         var code = 'importScripts(' + JSON.stringify(source) + ');' +
