@@ -62,6 +62,41 @@ describe("Test ticks", function () {
         expect(board.defaultAxes.x.ticks[0].labels[1].plaintext).toEqual("1");
     });
 
+    it("keeps grouping separators and trailing zeros in localized tick labels", function () {
+        var line = board.create("line", [[0, 0], [1, 0]]),
+            ticks = board.create("ticks", [line, [1, 2, 3]], {
+                drawLabels: true,
+                labels: [1000, 1200, 1250],
+                intl: {enabled: true, locale: "de-DE"}
+            });
+
+        expect(ticks.labels[0].plaintext).toEqual("1.000");
+        expect(ticks.labels[1].plaintext).toEqual("1.200");
+        expect(ticks.labels[2].plaintext).toEqual("1.250");
+        board.removeObject(line);
+    });
+
+    it("preserves Intl precision, exponents and unit names in tick labels", function () {
+        var line = board.create("line", [[0, 0], [1, 0]]);
+
+        function label(value, options) {
+            var ticks = board.create("ticks", [line, [1]], {
+                drawLabels: true,
+                labels: [value],
+                beautifulScientificTickLabels: true,
+                intl: {enabled: true, locale: "en-US", options: options}
+            });
+            return ticks.labels[0].plaintext;
+        }
+
+        expect(label(1.2, {minimumFractionDigits: 2})).toEqual("1.20");
+        expect(label(1.2e10, {notation: "scientific"})).toEqual("1.2E10");
+        expect(label(2, {style: "unit", unit: "meter", unitDisplay: "long"})).toEqual(
+            "2 meters"
+        );
+        board.removeObject(line);
+    });
+
     it("moves an unchanged tick label without rebuilding its text", function () {
         var value = "First",
             line = board.create("line", [[0, 0], [1, 0]]),

@@ -1311,6 +1311,7 @@ JXG.extend(
         formatLabelText: function (value) {
             var labelText,
                 digits,
+                localized = false,
                 ev_um = this.evalVisProp('label.usemathjax'),
                 ev_uk = this.evalVisProp('label.usekatex'),
                 ev_s = this.evalVisProp('scalesymbol');
@@ -1325,6 +1326,7 @@ JXG.extend(
                 } else {
                     digits = this.evalVisProp('digits');
                     if (this.useLocale()) {
+                        localized = true;
                         labelText = this.formatNumberLocale(value, digits);
                     } else {
                         labelText = (Math.round(value * 1e11) / 1e11).toString();
@@ -1344,15 +1346,18 @@ JXG.extend(
                     }
                 }
 
-                if (this.evalVisProp('beautifulscientificticklabels')) {
-                    labelText = this.beautifyScientificNotationLabel(labelText);
-                }
+                // In Intl output, a dot can group thousands and an 'e' can be part of a unit.
+                if (!localized) {
+                    if (this.evalVisProp('beautifulscientificticklabels')) {
+                        labelText = this.beautifyScientificNotationLabel(labelText);
+                    }
 
-                if (labelText.indexOf('.') > -1 && labelText.indexOf('e') === -1) {
-                    // trim trailing zeros
-                    labelText = labelText.replace(/0+$/, "");
-                    // trim trailing .
-                    labelText = labelText.replace(/\.$/, "");
+                    if (labelText.indexOf('.') > -1 && labelText.indexOf('e') === -1) {
+                        // trim trailing zeros
+                        labelText = labelText.replace(/0+$/, "");
+                        // trim trailing .
+                        labelText = labelText.replace(/\.$/, "");
+                    }
                 }
             } else {
                 labelText = value.toString();
