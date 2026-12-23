@@ -54,7 +54,7 @@ import Numerics from "../math/numerics.js";
  * @see JXG.NoRenderer
  */
 JXG.SVGRenderer = function (container, dim) {
-    var i;
+    var i, clipContainerId, clipURL, clipCSS;
 
     // docstring in AbstractRenderer
     this.type = 'svg';
@@ -274,10 +274,22 @@ JXG.SVGRenderer = function (container, dim) {
 
     // Already documented in JXG.AbstractRenderer
     this.setClipPath = function(el, val) {
+        var style = el.rendNode.style;
+
         if (val) {
-            el.rendNode.style.clipPath = this.toURL(this.uniqName('ClipFull'));
-        } else {
-            el.rendNode.style.removeProperty('clip-path');
+            if (clipContainerId !== this.container.id) {
+                clipContainerId = this.container.id;
+                clipURL = this.toURL(this.uniqName('ClipFull'));
+                clipCSS = null;
+            }
+            // CSS may quote the URL. Compare its serialized form with the
+            // live style so that outside changes and new nodes are handled.
+            if (style.clipPath !== clipCSS || style.getPropertyPriority('clip-path')) {
+                style.clipPath = clipURL;
+                clipCSS = style.clipPath;
+            }
+        } else if (style.clipPath) {
+            style.removeProperty('clip-path');
         }
         return this;
     };
@@ -347,6 +359,21 @@ JXG.extend(
          *  methods except for some cases like
          *  internal texts or images.
          * ******************************** */
+
+        /**
+         * Even writing the same value can invalidate SVG geometry or paint.
+         * Compare with the live attribute so outside edits are still repaired.
+         * @param {Node} node
+         * @param {String} name
+         * @param {*} value
+         * @private
+         */
+        setAttributeIfChanged: function (node, name, value) {
+            var str = String(value);
+            if (node.getAttributeNS(null, name) !== str) {
+                node.setAttributeNS(null, name, str);
+            }
+        },
 
         /* ********* Arrow head related stuff *********** */
 
@@ -737,9 +764,26 @@ JXG.extend(
             return node;
         },
 
+        /**
+         * A coordinate change need not change the anchor, or vice versa.
+         * Check potentially unchanged values against the live node.
+         *
+         * @param {JXG.Text} el
+         * @param {String} name
+         * @param {String} value
+         * @param {Boolean} changed
+         * @private
+         */
+        setTextPosition: function (el, name, value, changed) {
+            if (changed || el.rendNode.getAttributeNS(null, name) !== value) {
+                el.rendNode.setAttributeNS(null, name, value);
+            }
+        },
+
         // Already documented in JXG.AbstractRenderer
         updateInternalText: function (el) {
             var content = el.plaintext,
+                old = el.visPropOld,
                 v, css,
                 ev_ax = el.getAnchorX(),
                 ev_ay = el.getAnchorY();
@@ -753,23 +797,24 @@ JXG.extend(
             if (!isNaN(el.coords.scrCoords[1] + el.coords.scrCoords[2])) {
                 // Horizontal
                 v = el.coords.scrCoords[1];
-                if (el.visPropOld.left !== ev_ax + v) {
-                    el.rendNode.setAttributeNS(null, "x", v + 'px');
+                if (old.left !== v || old.anchorx !== ev_ax) {
+                    this.setTextPosition(el, "x", v + 'px', old.left !== v);
 
                     if (ev_ax === 'left') {
-                        el.rendNode.setAttributeNS(null, "text-anchor", 'start');
+                        this.setTextPosition(el, "text-anchor", 'start');
                     } else if (ev_ax === 'right') {
-                        el.rendNode.setAttributeNS(null, "text-anchor", 'end');
+                        this.setTextPosition(el, "text-anchor", 'end');
                     } else if (ev_ax === 'middle') {
-                        el.rendNode.setAttributeNS(null, "text-anchor", 'middle');
+                        this.setTextPosition(el, "text-anchor", 'middle');
                     }
-                    el.visPropOld.left = ev_ax + v;
+                    old.left = v;
+                    old.anchorx = ev_ax;
                 }
 
                 // Vertical
                 v = el.coords.scrCoords[2];
-                if (el.visPropOld.top !== ev_ay + v) {
-                    el.rendNode.setAttributeNS(null, "y", v + this.vOffsetText * 0.5 + 'px');
+                if (old.top !== v || old.anchory !== ev_ay) {
+                    this.setTextPosition(el, "y", v + this.vOffsetText * 0.5 + 'px', old.top !== v);
 
                     // Not supported by IE, edge
                     // el.rendNode.setAttributeNS(null, "dy", '0');
@@ -782,16 +827,17 @@ JXG.extend(
                     // }
 
                     if (ev_ay === 'bottom') {
-                        el.rendNode.setAttributeNS(null, "dy", '0');
-                        el.rendNode.setAttributeNS(null, 'dominant-baseline', 'auto');
+                        this.setTextPosition(el, "dy", '0');
+                        this.setTextPosition(el, 'dominant-baseline', 'auto');
                     } else if (ev_ay === 'top') {
-                        el.rendNode.setAttributeNS(null, "dy", '1.6ex');
-                        el.rendNode.setAttributeNS(null, 'dominant-baseline', 'auto');
+                        this.setTextPosition(el, "dy", '1.6ex');
+                        this.setTextPosition(el, 'dominant-baseline', 'auto');
                     } else if (ev_ay === 'middle') {
-                        el.rendNode.setAttributeNS(null, "dy", '0.6ex');
-                        el.rendNode.setAttributeNS(null, 'dominant-baseline', 'auto');
+                        this.setTextPosition(el, "dy", '0.6ex');
+                        this.setTextPosition(el, 'dominant-baseline', 'auto');
                     }
-                    el.visPropOld.top = ev_ay + v;
+                    old.top = v;
+                    old.anchory = ev_ay;
                 }
             }
             if (el.htmlStr !== content) {
@@ -933,6 +979,13 @@ JXG.extend(
             return node;
         },
 
+        // A point face change replaces the shape, but its gradient remains in defs.
+        appendNodesToElement: function (el) {
+            if (el.gradNode) {
+                el.rendNode.style.fill = this.toURL(el.gradNode.id);
+            }
+        },
+
         // Already documented in JXG.AbstractRenderer
         createPrim: function (type, id) {
             var node = this.container.ownerDocument.createElementNS(this.svgNamespace, type);
@@ -947,15 +1000,28 @@ JXG.extend(
             return node;
         },
 
+        // A custom filter belongs to its SVG shape. The board filter is shared.
+        _removeShadowFilter: function (shape) {
+            var filter = shape && shape._jxgShadowFilter;
+
+            if (filter) {
+                if (filter.parentNode === this.defs) {
+                    this.defs.removeChild(filter);
+                }
+                shape._jxgShadowFilter = null;
+            }
+        },
+
         // Already documented in JXG.AbstractRenderer
         remove: function (shape) {
+            this._removeShadowFilter(shape);
             if (Type.exists(shape) && Type.exists(shape.parentNode)) {
                 shape.parentNode.removeChild(shape);
             }
         },
 
         // Already documented in JXG.AbstractRenderer
-        setLayer: function (el, level) {
+        setLayer: function (el, level, before) {
             var node, elNode;
             if (!Type.exists(level)) {
                 level = 0;
@@ -964,18 +1030,12 @@ JXG.extend(
             }
 
             node = this.layer[level];
-            // if ('moveBefore' in Element.prototype) {
-            if (Type.exists(node.moveBefore)) {
-                // node.moveBefore(el.rendNode, null);
-                elNode = el.rendNode;
-                if (elNode.isConnected && node.isConnected &&
-                    (elNode.ownerDocument === node.ownerDocument)) {
-                    node.moveBefore(elNode, null);
-                } else {
-                    node.insertBefore(elNode, null);
-                }
+            elNode = el.rendNode;
+            if (Type.exists(node.moveBefore) && elNode.isConnected && node.isConnected &&
+                elNode.ownerDocument === node.ownerDocument) {
+                node.moveBefore(elNode, before || null);
             } else {
-                node.appendChild(el.rendNode);
+                node.insertBefore(elNode, before || null);
             }
         },
 
@@ -1059,11 +1119,11 @@ JXG.extend(
             ry = Math.abs(ry) < huge ? ry : (huge * ry) / Math.abs(ry);
 
             if (!isNaN(x + y)) {
-                node.setAttributeNS(null, "cx", x);
-                node.setAttributeNS(null, "cy", y);
+                this.setAttributeIfChanged(node, "cx", x);
+                this.setAttributeIfChanged(node, "cy", y);
             }
-            node.setAttributeNS(null, "rx", Math.abs(rx));
-            node.setAttributeNS(null, "ry", Math.abs(ry));
+            this.setAttributeIfChanged(node, "rx", Math.abs(rx));
+            this.setAttributeIfChanged(node, "ry", Math.abs(ry));
         },
 
         // Already documented in JXG.AbstractRenderer
@@ -1091,7 +1151,9 @@ JXG.extend(
             if (str === "") {
                 str = "M 0 0";
             }
-            node.setAttributeNS(null, "d", str);
+            if (node.getAttributeNS(null, "d") !== str) {
+                node.setAttributeNS(null, "d", str);
+            }
         },
 
         // Already documented in JXG.AbstractRenderer
@@ -1148,8 +1210,9 @@ JXG.extend(
         // Already documented in JXG.AbstractRenderer
         updatePathStringPrim: function (el) {
             var i,
+                points = el._getPathPoints ? el._getPathPoints() : el.points,
                 scr, scx, scy,
-                len,
+                cache, xy, len,
                 symbm = ' M ',
                 symbl = ' L ',
                 symbc = ' C ',
@@ -1163,18 +1226,49 @@ JXG.extend(
                 // xl, xr, yl, yr,
                 pStr = '';
 
-            if (el.numberPoints <= 0) {
+            len = el.numberPoints <= 0 ? 0 : Math.min(points.length, el.numberPoints);
+            if (el.visPropOld && (el.bezierDegree !== 1 || len < 2)) {
+                el.visPropOld.svgPath = null;
+            }
+            if (len <= 0) {
                 return '';
             }
 
-            len = Math.min(el.points.length, el.numberPoints);
-
             if (el.bezierDegree === 1) {
+                // Samples are mutable. Compare screen coordinates, including
+                // NaN pen lifts, before converting them to decimal strings.
+                if (el.visPropOld && len >= 2 && Number.isInteger(len)) {
+                    cache = el.visPropOld.svgPath;
+                    if (cache && cache.xy.length === 2 * len && cache.limit === M) {
+                        xy = cache.xy;
+                        for (i = 0; i < len; i++) {
+                            scr = points[i] && points[i].scrCoords;
+                            if (!scr || !Object.is(scr[1], xy[2 * i]) || !Object.is(scr[2], xy[2 * i + 1])) {
+                                break;
+                            }
+                        }
+                        if (i === len) {
+                            return cache.path;
+                        }
+                    } else {
+                        xy = new Float64Array(2 * len);
+                    }
+                    el.visPropOld.svgPath = null;
+                }
                 for (i = 0; i < len; i++) {
-                    if (el.points[i] === undefined) {
+                    if (points[i] === undefined) {
+                        xy = null;
                         continue;
                     }
-                    scr = el.points[i].scrCoords;
+                    scr = points[i].scrCoords;
+                    if (xy) {
+                        if (typeof scr[1] === 'number' && typeof scr[2] === 'number') {
+                            xy[2 * i] = scr[1];
+                            xy[2 * i + 1] = scr[2];
+                        } else {
+                            xy = null;
+                        }
+                    }
                     if (isNaN(scr[1]) || isNaN(scr[2])) {
                         // PenUp
                         nextSymb = symbm;
@@ -1202,14 +1296,14 @@ JXG.extend(
                         if (Math.abs(scx) > M || Math.abs(scy) > M) {
                             // Search for point inside of virtual canvas
                             if (i > 0) {
-                                scr2 = el.points[i - 1].scrCoords;
+                                scr2 = points[i - 1].scrCoords;
                             } else if (i <  len) {
-                                scr2 = el.points[i + 1].scrCoords;
+                                scr2 = points[i + 1].scrCoords;
                             } else {
                                 continue;
                             }
                             if (i < len - 1 && (isNaN(scr2[1]) || isNaN(scr2[2]))) {
-                                scr2 = el.points[i + 1].scrCoords;
+                                scr2 = points[i + 1].scrCoords;
                             }
                             if ((isNaN(scr2[1]) || isNaN(scr2[2]))) {
                                 continue;
@@ -1233,7 +1327,7 @@ JXG.extend(
                         // Intersections with the clip box.
                         // Todo: choose the right one.
                         // if (i > 0) {
-                        //     scr1 = el.points[i - 1].scrCoords;
+                        //     scr1 = points[i - 1].scrCoords;
                         //     d = sc2 - scr1[2];
                         //     if (d !== 0) {
                         //         lbda = (M - scr1[2]) / d;
@@ -1258,14 +1352,17 @@ JXG.extend(
                         nextSymb = symbl;
                     }
                 }
+                if (xy) {
+                    el.visPropOld.svgPath = {xy: xy, limit: M, path: pStr};
+                }
             } else if (el.bezierDegree === 3) {
                 i = 0;
                 while (i < len) {
-                    if (el.points[i] === undefined) {
+                    if (points[i] === undefined) {
                         i++;
                         continue;
                     }
-                    scr = el.points[i].scrCoords;
+                    scr = points[i].scrCoords;
                     scx = scr[1];
                     scy = scr[2];
                     if (isNaN(scx) || isNaN(scy)) {
@@ -1275,10 +1372,10 @@ JXG.extend(
                         pStr += nextSymb + scx + ' ' + scy;
                         if (nextSymb === symbc) {
                             i += 1;
-                            scr = el.points[i].scrCoords;
+                            scr = points[i].scrCoords;
                             pStr += ' ' + scr[1] + ' ' + scr[2];
                             i += 1;
-                            scr = el.points[i].scrCoords;
+                            scr = points[i].scrCoords;
                             pStr += ' ' + scr[1] + ' ' + scr[2];
                         }
                         nextSymb = symbc;
@@ -1388,10 +1485,10 @@ JXG.extend(
 
         // Already documented in JXG.AbstractRenderer
         updateRectPrim: function (node, x, y, w, h) {
-            node.setAttributeNS(null, "x", x);
-            node.setAttributeNS(null, "y", y);
-            node.setAttributeNS(null, "width", w);
-            node.setAttributeNS(null, "height", h);
+            this.setAttributeIfChanged(node, "x", x);
+            this.setAttributeIfChanged(node, "y", y);
+            this.setAttributeIfChanged(node, "width", w);
+            this.setAttributeIfChanged(node, "height", h);
         },
 
         /* ********* Set attributes *********** */
@@ -1446,11 +1543,16 @@ JXG.extend(
         },
 
         // documented in JXG.AbstractRenderer
-        setARIA: function(el) {
-            // This method is only called in abstractRenderer._updateVisual() if aria.enabled == true.
+        setARIA: function (el) {
             var key, k, v,
-                announcer = el.board.attr.announcer && el.board.attr.announcer.enabled;
+                announcer = el.board.attr.announcer && el.board.attr.announcer.enabled,
+                enabled = el.evalVisProp('aria.enabled');
 
+            // Run one last time when disabled to remove only attributes set here.
+            if (!enabled && !el.visPropOld['aria.enabled']) {
+                return;
+            }
+            el.visPropOld['aria.enabled'] = enabled;
             for (key in el.visProp.aria) {
                 if (
                     el.visProp.aria.hasOwnProperty(key) &&
@@ -1461,8 +1563,15 @@ JXG.extend(
                     !(announcer && key === 'live')
                 ) {
                     k = 'aria.' + key;
-                    v = this.evalARIA(el, key);
-                    if (v !== undefined && el.visPropOld[k] !== v) {
+                    // v = this.evalARIA(el, key);
+                    // if (v !== undefined && el.visPropOld[k] !== v) {
+                    v = enabled ? el.evalVisProp(k) : null;
+                    if (!Type.exists(v)) {
+                        if (Type.exists(el.visPropOld[k])) {
+                            el.rendNode.removeAttribute('aria-' + key);
+                            delete el.visPropOld[k];
+                        }
+                    } else if (el.visPropOld[k] !== v) {
                         this.setPropertyPrim(el.rendNode, 'aria-' + key, v);
                         el.visPropOld[k] = v;
                     }
@@ -1514,6 +1623,11 @@ JXG.extend(
                 node, node2, node3,
                 ev_g = el.evalVisProp('gradient');
 
+            // A new gradient reuses the same id. Remove the old definition so
+            // the shape's fill URL resolves to the current stops.
+            if (el.gradNode && el.gradNode.parentNode === this.defs) {
+                this.defs.removeChild(el.gradNode);
+            }
             if (ev_g === "linear" || ev_g === 'radial') {
                 node = this.createPrim(ev_g + "Gradient", el.id + "_gradient");
                 node2 = this.createPrim("stop", el.id + "_gradient1");
@@ -1521,17 +1635,13 @@ JXG.extend(
                 node.appendChild(node2);
                 node.appendChild(node3);
                 this.defs.appendChild(node);
-                fillNode.setAttributeNS(
-                    null,
-                    'style',
-                    // "fill:url(#" + this.container.id + "_" + el.id + "_gradient)"
-                    'fill:' + this.toURL(this.container.id + '_' + el.id + '_gradient')
-                );
+                fillNode.style.fill = this.toURL(node.id);
                 el.gradNode1 = node2;
                 el.gradNode2 = node3;
                 el.gradNode = node;
             } else {
-                fillNode.removeAttributeNS(null, 'style');
+                fillNode.style.removeProperty('fill');
+                el.gradNode = el.gradNode1 = el.gradNode2 = null;
             }
         },
 
@@ -1554,19 +1664,15 @@ JXG.extend(
 
         // documented in JXG.AbstractRenderer
         setObjectFillColor: function (el, color, opacity, rendNode) {
-            var node, c, rgbo, oo,
+            var node, c, rgbo, oo, same, settled, pending,
                 rgba = color,
                 o = opacity,
                 grad = el.evalVisProp('gradient');
 
             o = o > 0 ? o : 0;
 
-            // TODO  save gradient and gradientangle
-            if (
-                el.visPropOld.fillcolor === rgba &&
-                el.visPropOld.fillopacity === o &&
-                grad === null
-            ) {
+            same = el.visPropOld.fillcolor === rgba && el.visPropOld.fillopacity === o;
+            if (same && grad === null) {
                 return;
             }
             if (Type.exists(rgba) && rgba !== false) {
@@ -1587,7 +1693,15 @@ JXG.extend(
                     node = rendNode;
                 }
 
-                if (c !== "none" && c !== "" && c !== false) {
+                // Gradient stops may change even when the point's base paint is
+                // unchanged. Check the live node as well as the requested values.
+                settled = same && el.elementClass === Const.OBJECT_CLASS_POINT &&
+                    (grad === "linear" || grad === "radial") && !node._pendingSVGFill &&
+                    c !== "none" && node.getAttributeNS(null, "fill") === c &&
+                    node.getAttributeNS(null, "fill-opacity") === String(oo) &&
+                    node.getAttributeNS(null, "pointer-events") === "visiblePainted";
+
+                if (!settled && c !== "none" && c !== "" && c !== false) {
                     this._setAttribute(function () {
                         node.setAttributeNS(null, "fill", c);
                     }, el.visPropOld.fillcolor);
@@ -1598,20 +1712,31 @@ JXG.extend(
                         node.setAttributeNS(null, "opacity", oo);
                     }, el.visPropOld.fillopacity);
                     //node.style['opacity'] = oo;  // This would overwrite values set by CSS class.
-                } else {
+                } else if (!settled) {
                     if (c === 'none') {
-                        // This is done only for non-images
-                        // because images have no fill color.
                         oo = 0;
-                        // This is necessary if there is a foreignObject below.
-                        node.setAttributeNS(null, "pointer-events", 'visibleStroke');
-                    } else {
-                        // This is the default
-                        node.setAttributeNS(null, "pointer-events", 'visiblePainted');
                     }
-                    this._setAttribute(function () {
-                        node.setAttributeNS(null, 'fill-opacity', oo);
-                    }, el.visPropOld.fillopacity);
+                    // Keep an unfilled shape transparent to a foreignObject below it.
+                    this.setAttributeIfChanged(node, "pointer-events",
+                        c === 'none' ? 'visibleStroke' : 'visiblePainted');
+
+                    // A shaded face changes color as the view rotates, often at
+                    // constant opacity. Only trust the live opacity if an older
+                    // timer cannot overwrite it. Track pending writes on their
+                    // target node, independent of element and visPropOld resets.
+                    if (el.elementClass !== Const.OBJECT_CLASS_CURVE || node._pendingSVGFill ||
+                        node.getAttributeNS(null, 'fill-opacity') !== String(oo)) {
+                        pending = el.visPropOld.fillopacity !== "";
+                        if (pending) {
+                            node._pendingSVGFill = (node._pendingSVGFill || 0) + 1;
+                        }
+                        this._setAttribute(function () {
+                            if (pending) {
+                                node._pendingSVGFill--;
+                            }
+                            node.setAttributeNS(null, 'fill-opacity', oo);
+                        }, el.visPropOld.fillopacity);
+                    }
                 }
 
                 if (grad === "linear" || grad === 'radial') {
@@ -1784,11 +1909,13 @@ JXG.extend(
         // documented in JXG.AbstractRenderer
         setShadow: function (el) {
             var ev_s = el.evalVisProp('shadow'),
-                ev_s_json, c, b, bl, o, op, id, node,
+                ev_s_json, c, b, bl, o, op, id,
                 use_board_filter = true,
                 show = false;
 
-            ev_s_json = JSON.stringify(ev_s);
+            // The default shadow is an object. Its other options only matter
+            // once enabled. Use the same cache key as a boolean false shadow.
+            ev_s_json = ev_s && ev_s.enabled === false ? 'false' : JSON.stringify(ev_s);
             if (ev_s_json === el.visPropOld.shadow) {
                 return;
             }
@@ -1816,17 +1943,15 @@ JXG.extend(
             }
 
             if (Type.exists(el.rendNode)) {
+                this._removeShadowFilter(el.rendNode);
                 if (show) {
                     if (use_board_filter) {
                         el.rendNode.setAttributeNS(null, 'filter', this.toURL(this.container.id + '_' + 'f1'));
                         // 'url(#' + this.container.id + '_' + 'f1)');
                     } else {
-                        node = this.container.ownerDocument.getElementById(id);
-                        if (node) {
-                            this.defs.removeChild(node);
-                        }
                         id = el.rendNode.id + '_' + 'f1';
-                        this.defs.appendChild(this.createShadowFilter(id, c, op, bl, b, o));
+                        el.rendNode._jxgShadowFilter = this.createShadowFilter(id, c, op, bl, b, o);
+                        this.defs.appendChild(el.rendNode._jxgShadowFilter);
                         el.rendNode.setAttributeNS(null, 'filter', this.toURL(id));
                         // 'url(#' + id + ')');
                     }
@@ -1847,7 +1972,11 @@ JXG.extend(
                     val = null;
                 }
                 if (val !== el.visPropOld.tabindex) {
-                    el.rendNode.setAttribute("tabindex", val);
+                    if (Type.exists(val)) {
+                        el.rendNode.setAttribute("tabindex", val);
+                    } else {
+                        el.rendNode.removeAttribute("tabindex");
+                    }
                     el.visPropOld.tabindex = val;
                 }
             }
@@ -1890,22 +2019,22 @@ JXG.extend(
             op = op > 0 ? op : 0;
             col = el.evalVisProp('fillcolor');
 
-            node2.setAttributeNS(null, "style", "stop-color:" + col + ";stop-opacity:" + op);
-            node3.setAttributeNS(
-                null,
+            this.setAttributeIfChanged(node2, "style", "stop-color:" + col + ";stop-opacity:" + op);
+            this.setAttributeIfChanged(
+                node3,
                 "style",
                 "stop-color:" +
                 el.evalVisProp('gradientsecondcolor') +
                 ";stop-opacity:" +
                 el.evalVisProp('gradientsecondopacity')
             );
-            node2.setAttributeNS(
-                null,
+            this.setAttributeIfChanged(
+                node2,
                 "offset",
                 el.evalVisProp('gradientstartoffset') * 100 + "%"
             );
-            node3.setAttributeNS(
-                null,
+            this.setAttributeIfChanged(
+                node3,
                 "offset",
                 el.evalVisProp('gradientendoffset') * 100 + "%"
             );
@@ -1948,18 +2077,18 @@ JXG.extend(
             }
 
             if (co >= 0) {
-                node.setAttributeNS(null, "x1", 0);
-                node.setAttributeNS(null, "x2", co * f);
+                this.setAttributeIfChanged(node, "x1", 0);
+                this.setAttributeIfChanged(node, "x2", co * f);
             } else {
-                node.setAttributeNS(null, "x1", -co * f);
-                node.setAttributeNS(null, "x2", 0);
+                this.setAttributeIfChanged(node, "x1", -co * f);
+                this.setAttributeIfChanged(node, "x2", 0);
             }
             if (si >= 0) {
-                node.setAttributeNS(null, "y1", 0);
-                node.setAttributeNS(null, "y2", si * f);
+                this.setAttributeIfChanged(node, "y1", 0);
+                this.setAttributeIfChanged(node, "y2", si * f);
             } else {
-                node.setAttributeNS(null, "y1", -si * f);
-                node.setAttributeNS(null, "y2", 0);
+                this.setAttributeIfChanged(node, "y1", -si * f);
+                this.setAttributeIfChanged(node, "y2", 0);
             }
         },
 
@@ -1976,12 +2105,12 @@ JXG.extend(
          * @param {Number} fr  SVG value fr (value between 0 and 1)
          */
         updateGradientCircle: function (node, cx, cy, r, fx, fy, fr) {
-            node.setAttributeNS(null, "cx", cx * 100 + "%"); // Center first color
-            node.setAttributeNS(null, "cy", cy * 100 + "%");
-            node.setAttributeNS(null, "r", r * 100 + "%");
-            node.setAttributeNS(null, "fx", fx * 100 + "%"); // Center second color / focal point
-            node.setAttributeNS(null, "fy", fy * 100 + "%");
-            node.setAttributeNS(null, "fr", fr * 100 + "%");
+            this.setAttributeIfChanged(node, "cx", cx * 100 + "%"); // Center first color
+            this.setAttributeIfChanged(node, "cy", cy * 100 + "%");
+            this.setAttributeIfChanged(node, "r", r * 100 + "%");
+            this.setAttributeIfChanged(node, "fx", fx * 100 + "%"); // Center second color / focal point
+            this.setAttributeIfChanged(node, "fy", fy * 100 + "%");
+            this.setAttributeIfChanged(node, "fr", fr * 100 + "%");
         },
 
         /* ********* Renderer control *********** */
@@ -2531,5 +2660,8 @@ JXG.extend(
         }
     }
 );
+
+// A custom two-argument setLayer still appends in forward order.
+JXG.SVGRenderer.prototype.setLayer._supportsBefore = true;
 
 export default JXG.SVGRenderer;

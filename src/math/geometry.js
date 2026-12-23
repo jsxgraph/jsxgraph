@@ -442,7 +442,7 @@ JXG.extend(
          */
         circumcenterMidpoint: function () {
             JXG.deprecated("Geometry.circumcenterMidpoint()", "Geometry.circumcenter()");
-            this.circumcenter.apply(this, arguments);
+            return this.circumcenter.apply(this, arguments);
         },
 
         /**
@@ -1932,27 +1932,13 @@ JXG.extend(
                     // line - path
                     /** @ignore */
                     func = function () {
-                        var first1 = el1.evalVisProp('straightfirst'),
-                            last1 = el1.evalVisProp('straightlast'),
-                            first2 = el2.evalVisProp('straightfirst'),
-                            last2 = el2.evalVisProp('straightlast'),
-                            a_not;
-
-                        a_not = (!Type.evaluate(alwaysintersect) && (!first1 || !last1 || !first2 || !last2));
-                        return that.meetPolygonLine(el2, el1, i, el1.board, a_not);
+                        return that.meetPolygonLine(el2, el1, i, el1.board, Type.evaluate(alwaysintersect));
                     };
                 } else if (el2.elementClass === Const.OBJECT_CLASS_LINE) {
                     // path - line
                     /** @ignore */
                     func = function () {
-                        var first1 = el1.evalVisProp('straightfirst'),
-                            last1 = el1.evalVisProp('straightlast'),
-                            first2 = el2.evalVisProp('straightfirst'),
-                            last2 = el2.evalVisProp('straightlast'),
-                            a_not;
-
-                        a_not = (!Type.evaluate(alwaysintersect) && (!first1 || !last1 || !first2 || !last2));
-                        return that.meetPolygonLine(el1, el2, i, el1.board, a_not);
+                        return that.meetPolygonLine(el1, el2, i, el1.board, Type.evaluate(alwaysintersect));
                     };
                 } else {
                     // path - path
@@ -2192,6 +2178,8 @@ JXG.extend(
         meetLineBoard: function (line, board, margin) {
             // Intersect the line with the four borders of the board.
             var s = [],
+                // Screen coefficients shrink as the board is zoomed in.
+                eps = Mat.eps * Math.max(Math.abs(line[1]), Math.abs(line[2])),
                 intersect1,
                 intersect2,
                 i, j;
@@ -2211,7 +2199,7 @@ JXG.extend(
 
             // Normalize the intersections
             for (i = 0; i < 4; i++) {
-                if (Math.abs(s[i][0]) > Mat.eps) {
+                if (Math.abs(s[i][0]) > eps) {
                     for (j = 2; j > 0; j--) {
                         s[i][j] /= s[i][0];
                     }
@@ -2220,29 +2208,29 @@ JXG.extend(
             }
 
             // line is parallel to "left", take "top" and "bottom"
-            if (Math.abs(s[1][0]) < Mat.eps) {
+            if (Math.abs(line[2]) <= eps) {
                 intersect1 = s[0]; // top
                 intersect2 = s[2]; // bottom
                 // line is parallel to "top", take "left" and "right"
-            } else if (Math.abs(s[0][0]) < Mat.eps) {
+            } else if (Math.abs(line[1]) <= eps) {
                 intersect1 = s[1]; // left
                 intersect2 = s[3]; // right
                 // left intersection out of board (above)
-            } else if (s[1][2] < 0) {
+            } else if (s[1][2] < -margin) {
                 intersect1 = s[0]; // top
 
                 // right intersection out of board (below)
-                if (s[3][2] > board.canvasHeight) {
+                if (s[3][2] > board.canvasHeight + margin) {
                     intersect2 = s[2]; // bottom
                 } else {
                     intersect2 = s[3]; // right
                 }
                 // left intersection out of board (below)
-            } else if (s[1][2] > board.canvasHeight) {
+            } else if (s[1][2] > board.canvasHeight + margin) {
                 intersect1 = s[2]; // bottom
 
                 // right intersection out of board (above)
-                if (s[3][2] < 0) {
+                if (s[3][2] < -margin) {
                     intersect2 = s[0]; // top
                 } else {
                     intersect2 = s[3]; // right
@@ -2251,10 +2239,10 @@ JXG.extend(
                 intersect1 = s[1]; // left
 
                 // right intersection out of board (above)
-                if (s[3][2] < 0) {
+                if (s[3][2] < -margin) {
                     intersect2 = s[0]; // top
                     // right intersection out of board (below)
-                } else if (s[3][2] > board.canvasHeight) {
+                } else if (s[3][2] > board.canvasHeight + margin) {
                     intersect2 = s[2]; // bottom
                 } else {
                     intersect2 = s[3]; // right
@@ -2791,6 +2779,9 @@ JXG.extend(
 
             // In case, no intersection will be found we will take this
             q = new Coords(Const.COORDS_BY_USER, [0, NaN, NaN], board);
+            if (len <= cu.bezierDegree) {
+                return q;
+            }
 
             if (lip1[0] === 0.0) {
                 lip1 = [1, lip2[1] + li.stdform[2], lip2[2] - li.stdform[1]];
@@ -3024,7 +3015,7 @@ JXG.extend(
          * @param {Line} line
          * @param {Number|Function} nr
          * @param {JXG.Board} board
-         * @param {Boolean} alwaysIntersect If false just the segment between the two defining points of the line are tested for intersection.
+         * @param {Boolean} alwaysIntersect If true, extend segments and rays to full lines.
          *
          * @returns {JXG.Coords} Intersection point. In case no intersection point is detected,
          * the ideal point [0,0,0] is returned.
@@ -3033,24 +3024,26 @@ JXG.extend(
             var i,
                 n = Type.evaluate(nr),
                 res,
-                border,
                 crds = [0, 0, 0],
-                len = path.borders.length,
+                first = alwaysIntersect || line.evalVisProp('straightfirst'),
+                last = alwaysIntersect || line.evalVisProp('straightlast'),
+                len = path.vertices.length - 1,
                 intersections = [];
 
             for (i = 0; i < len; i++) {
-                border = path.borders[i];
                 res = this.meetSegmentSegment(
-                    border.point1.coords.usrCoords,
-                    border.point2.coords.usrCoords,
+                    path.vertices[i].coords.usrCoords,
+                    path.vertices[i + 1].coords.usrCoords,
                     line.point1.coords.usrCoords,
                     line.point2.coords.usrCoords
                 );
 
+                // Count shared vertices only at the start of an edge.
                 if (
-                    (!alwaysIntersect || (res[2] >= 0 && res[2] < 1)) &&
+                    (first || res[2] >= 0) &&
+                    (last || res[2] <= 1) &&
                     res[1] >= 0 &&
-                    res[1] < 1
+                    (res[1] < 1 || (res[1] === 1 && i === len - 1 && path.elType === 'polygonalchain'))
                 ) {
                     intersections.push(res[0]);
                 }
@@ -3584,14 +3577,15 @@ JXG.extend(
          * Calculates the coordinates of the projection of a given point on a given circle. I.o.w. the
          * nearest one of the two intersection points of the line through the given point and the circles
          * center.
-         * @param {Point|JXG.Coords} point Point to project or coords object to project.
+         * @param {JXG.CoordsElement|JXG.Coords} point Element or coordinates to project.
          * @param {Circle} circle Circle on that the point is projected.
          * @param {JXG.Board} [board=point.board] Reference to the board
          * @returns {JXG.Coords} The coordinates of the projection of the given point on the given circle.
          */
         projectPointToCircle: function (point, circle, board) {
-            var dist,
-                P,
+            var coords = Type.exists(point.coords) ? point.coords : point,
+                dist = coords.distance(Const.COORDS_BY_USER, circle.center.coords),
+                P = coords.usrCoords,
                 x,
                 y,
                 factor,
@@ -3599,16 +3593,6 @@ JXG.extend(
 
             if (!Type.exists(board)) {
                 board = point.board;
-            }
-
-            // gave us a point
-            if (Type.isPoint(point)) {
-                dist = point.coords.distance(Const.COORDS_BY_USER, circle.center.coords);
-                P = point.coords.usrCoords;
-                // gave us coords
-            } else {
-                dist = point.distance(Const.COORDS_BY_USER, circle.center.coords);
-                P = point.usrCoords;
             }
 
             if (Math.abs(dist) < Mat.eps) {
@@ -4247,8 +4231,11 @@ JXG.extend(
                 function() {
                     return Mat.axpy(-dis(), el1.normal, el2.center.coords);
                 },
-                // Normal
-                el1.normal,
+                // Plane3D replaces its normal on each update. Circle3D
+                // normalizes its input in place, so give it a fresh copy.
+                function () {
+                    return el1.normal.slice();
+                },
                 // Radius
                 function () {
                     // Radius (returns NaN if spheres don't touch)

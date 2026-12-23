@@ -136,9 +136,9 @@ JXG.extend(
          */
         updateCoords: function() {
             var steps = this.evalVisProp('numberpointshigh'),
-                r, s, e, delta,
+                r, s, e, t,
                 u, i,
-                c3d = [1, 0, 0, 0];
+                c3d;
 
             this.points = [];
 
@@ -153,14 +153,26 @@ JXG.extend(
                     this.points.push([1, this._X[u], this._Y[u], this._Z[u]]);
                 }
             } else {
-                r = Type.evaluate(this.range);
+                r = Type.evaluate(this.range) || [];
                 s = Type.evaluate(r[0]);
                 e = Type.evaluate(r[1]);
-                delta = (e - s) / (steps - 1);
-                for (i = 0, u = s; i < steps && u <= e; i++, u += delta) {
-                    c3d = this.F(u);
-                    c3d.unshift(1);
-                    this.points.push(c3d);
+
+                // Preserve the sample count for fractional values.
+                steps = steps > 1 && s < e ? Math.floor(steps) : Math.ceil(steps);
+                if (Number.isSafeInteger(steps) && Number.isFinite(s) && Number.isFinite(e) && s <= e) {
+                    for (i = 0; i < steps; i++) {
+                        if (i === steps - 1 && i > 0) {
+                            u = e;
+                        } else if (i === 0 || s === e) {
+                            u = s;
+                        } else {
+                            t = i / (steps - 1);
+                            u = (1 - t) * s + t * e;
+                        }
+                        c3d = this.F(u);
+                        c3d.unshift(1);
+                        this.points.push(c3d);
+                    }
                 }
             }
             this.numberPoints = this.points.length;

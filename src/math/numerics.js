@@ -1912,9 +1912,7 @@ Mat.Numerics = {
      * @memberof JXG.Math.Numerics
      */
     splineDef: function (x, y) {
-        var pair,
-            i,
-            l,
+        var pair, i, l,
             n = Math.min(x.length, y.length),
             diag = [],
             z = [],
@@ -1934,6 +1932,15 @@ Mat.Numerics = {
         data.sort(function (a, b) {
             return a.X - b.X;
         });
+
+        // Ignore points which appear more than once
+        for (i = n - 1; i > 0; i--) {
+            if (data[i].X === data[i - 1].X && data[i].X === data[i - 1].Y) {
+                data.splice(i, 1);
+                n--;
+            }
+        }
+
         for (i = 0; i < n; i++) {
             x[i] = data[i].X;
             y[i] = data[i].Y;
@@ -1987,12 +1994,8 @@ Mat.Numerics = {
      * @memberof JXG.Math.Numerics
      */
     splineEval: function (x0, x, y, F) {
-        var i,
-            j,
-            a,
-            b,
-            c,
-            d,
+        var i, j,
+            a, b, c, d,
             x_,
             n = Math.min(x.length, y.length),
             l = 1,
@@ -2025,14 +2028,13 @@ Mat.Numerics = {
             // we're now in the j-th partial interval, i.e. x[j] < x0[i] <= x[j+1];
             // determine the coefficients of the polynomial in this interval
             a = y[j];
-            b =
-                (y[j + 1] - y[j]) / (x[j + 1] - x[j]) -
+            b = (y[j + 1] - y[j]) / (x[j + 1] - x[j]) -
                 ((x[j + 1] - x[j]) / 6) * (F[j + 1] + 2 * F[j]);
             c = F[j] / 2;
             d = (F[j + 1] - F[j]) / (6 * (x[j + 1] - x[j]));
+
             // evaluate x0[i]
             x_ = x0[i] - x[j];
-            //y0.push(a + b*x_ + c*x_*x_ + d*x_*x_*x_);
             y0.push(a + (b + (c + d * x_) * x_) * x_);
         }
 
@@ -2074,6 +2076,9 @@ Mat.Numerics = {
      * Returns the Lagrange polynomials, see
      * Jean-Paul Berrut, Lloyd N. Trefethen: Barycentric Lagrange Interpolation,
      * SIAM Review, Vol 46, No 3, (2004) 501-517.
+     *
+     * The (multi-)set of coordinates is cleaned beforehand to be a real set, e.g.
+     * every coordinate pair appears exactly once.
      *
      * It possesses the method getTerm() which returns the string containing the function term of the polynomial and
      * the method getCoefficients() which returns an array containing the coefficients of the polynomial.
@@ -2140,47 +2145,43 @@ Mat.Numerics = {
      */
     lagrangePolynomial: function (p) {
         var w = [],
+            nodes = [],
             that = this,
             /** @ignore */
             fct = function (x, suspendedUpdate) {
-                var i, // j,
-                    k,
-                    xi,
-                    s, //M,
-                    len = p.length,
+                var i, k, len,
+                    xi, s,
                     num = 0,
                     denom = 0;
 
                 if (!suspendedUpdate) {
+                    nodes = that._lagrangeNodes(p);
+                    len = nodes.length;
                     for (i = 0; i < len; i++) {
                         w[i] = 1.0;
-                        xi = p[i].X();
+                        xi = nodes[i].X();
 
                         for (k = 0; k < len; k++) {
                             if (k !== i) {
-                                w[i] *= xi - p[k].X();
+                                w[i] *= xi - nodes[k].X();
                             }
                         }
 
                         w[i] = 1 / w[i];
                     }
-
-                    // M = [];
-                    // for (k = 0; k < len; k++) {
-                    //     M.push([1]);
-                    // }
                 }
 
+                len = nodes.length;
                 for (i = 0; i < len; i++) {
-                    xi = p[i].X();
+                    xi = nodes[i].X();
 
                     if (x === xi) {
-                        return p[i].Y();
+                        return nodes[i].Y();
                     }
 
                     s = w[i] / (x - xi);
                     denom += s;
-                    num += s * p[i].Y();
+                    num += s * nodes[i].Y();
                 }
 
                 return num / denom;
@@ -2196,6 +2197,7 @@ Mat.Numerics = {
          * @param {String} dot Dot symbol
          * @returns {String} containing the term of Lagrange polynomial as string.
          * @see JXG.Math.Numerics.lagrangePolynomialTerm
+         *
          * @example
          * var points = [];
          * points[0] = board.create('point', [-1,2], {size:4});
@@ -2324,8 +2326,7 @@ Mat.Numerics = {
         var that = this;
 
         return function () {
-            var len = points.length,
-                coeffs = [],
+            var coeffs = [],
                 isLeading = true,
                 n, t, j, c;
 
@@ -2334,8 +2335,8 @@ Mat.Numerics = {
                 dot = " * ";
             }
 
-            n = len - 1; // (Max) degree of the polynomial
             coeffs = that.lagrangePolynomialCoefficients(points)();
+            n = coeffs.length - 1; // (Max) degree of the polynomial
 
             t = "";
             for (j = 0; j < coeffs.length; j++) {
@@ -2407,8 +2408,11 @@ Mat.Numerics = {
      *
      */
     lagrangePolynomialCoefficients: function (points) {
+        var that = this;
+
         return function () {
-            var len = points.length,
+            var nodes = that._lagrangeNodes(points),
+                len = nodes.length,
                 zeroes = [],
                 coeffs = [],
                 coeffs_sum = [],
@@ -2420,13 +2424,13 @@ Mat.Numerics = {
             }
 
             for (i = 0; i < len; i++) {
-                c = points[i].Y();
-                p = points[i].X();
+                c = nodes[i].Y();
+                p = nodes[i].X();
                 zeroes = [];
                 for (j = 0; j < len; j++) {
                     if (j !== i) {
-                        c /= p - points[j].X();
-                        zeroes.push(points[j].X());
+                        c /= p - nodes[j].X();
+                        zeroes.push(nodes[j].X());
                     }
                 }
                 coeffs = [1].concat(Mat.Vieta(zeroes));
@@ -2437,6 +2441,34 @@ Mat.Numerics = {
 
             return coeffs_sum;
         };
+    },
+
+    /**
+     * Interpolation nodes for Lagrange polynomials: points equal to an earlier point are left out.
+     * @private
+     * @memberof JXG.Math.Numerics
+     * @see JXG.Math.Numerics.lagrangePolynomialCoefficients
+     * @see JXG.Math.Numerics.lagrangePolynomial
+     */
+    _lagrangeNodes: function (points) {
+        var nodes = [],
+            len = points.length,
+            i, k, x, y;
+
+        for (i = 0; i < len; i++) {
+            x = points[i].X();
+            y = points[i].Y();
+            for (k = 0; k < nodes.length; k++) {
+                if (nodes[k].X() === x && nodes[k].Y() === y) {
+                    break;
+                }
+            }
+            if (k === nodes.length) {
+                nodes.push(points[i]);
+            }
+        }
+
+        return nodes;
     },
 
     /**
@@ -4622,6 +4654,10 @@ Mat.Numerics = {
         le = cc.length;
         if (le === 0) {
             return [];
+        }
+        if (le === 1) {
+            // A nonzero constant is left: the only roots are the ones at x=0
+            return obvious;
         }
 
         // From now on we can assume that the

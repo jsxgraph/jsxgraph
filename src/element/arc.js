@@ -442,7 +442,7 @@ JXG.createArc = function (board, parents, attributes) {
             vecy = (vecy * (len + dy)) / len;
             vec = [pmc[1] + vecx, pmc[2] + vecy];
 
-            l_vp.position = Geometry.calcLabelQuadrant(Geometry.rad([1, 0], [0, 0], vec));
+            l_vp.position = Geometry.calcLabelQuadrant(Math.atan2(vecy, vecx));
 
             return new Coords(Const.COORDS_BY_USER, vec, this.board);
         } else {

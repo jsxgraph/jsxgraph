@@ -961,9 +961,14 @@ JXG.extend(
          * @returns {Number}
          */
         trunc: function (n, p) {
-            p = JXG.def(p, 0);
+            var v;
 
-            return this.toFixed(n, p);
+            p = JXG.def(p, 0);
+            // Not `this`: JessieCode calls trunc() unbound.
+            v = JXG._decimalAdjust('trunc', n, -p);
+
+            // Math.trunc(-0.5) is -0
+            return v === 0 ? 0 : v;
         },
 
         /**
@@ -978,6 +983,13 @@ JXG.extend(
          * @private
          */
         _decimalAdjust: function (type, value, exp) {
+            // Math.round rounds halves up, so -2.5 would become -2 while 2.5 becomes 3.
+            // Round the magnitude instead, so negative numbers mirror positive ones.
+            if (type === "round" && value < 0) {
+                value = -this._decimalAdjust(type, -value, exp);
+                return value === 0 ? 0 : value;
+            }
+
             // If the exp is undefined or zero...
             if (exp === undefined || +exp === 0) {
                 return Math[type](value);
@@ -1042,10 +1054,46 @@ JXG.extend(
         },
 
         /**
-         * Replacement of the default toFixed() method.
+         * Number of decimal places of a number as it is written, e.g. 2 for 0.25 and 7 for 1e-7.
+         * @memberOf JXG
+         * @param {Number} x
+         * @returns {Number}
+         * @private
+         * @see JXG.snapRound
+         */
+        decimalPlaces: function(x) {
+            var m = String(x).match(/(?:\.(\d+))?(?:e([+-]\d+))?$/);
+
+            return Math.max(0, (m[1] ? m[1].length : 0) - (m[2] ? parseInt(m[2], 10) : 0));
+        },
+
+        /**
+         * Snapped slider values are computed as `n * snapWidth + min`, which picks up rounding noise:
+         * min -0.3 and snapWidth 0.1 give 5.551115123125783e-17 instead of 0, and min -5 gives
+         * -3.5999999999999996 instead of -3.6. When `snapWidth` and `min` are short decimals,
+         * the value can't have more decimals than they have, so round it to that many.
+         * @memberOf JXG
+         * @param {Number} value
+         * @param {Number} snapWidth
+         * @param {Number} min
+         * @returns {Number}
+         * @see Slider
+         * @private
+         */
+        snapRound: function(value, snapWidth, min) {
+            var d = Math.max(this.decimalPlaces(snapWidth), this.decimalPlaces(min));
+
+            if (d > 12 || !isFinite(value)) {
+                return value;
+            }
+            return parseFloat(value.toFixed(d));
+        },
+
+        /**
+         * Replacement of the default `toFixed()` method.
          * It does a correct rounding (independent of the browser) and
-         * returns "0.00" for toFixed(-0.000001, 2) instead of "-0.00" which
-         * is returned by JavaScript's toFixed()
+         * returns `0.00` for `toFixed(-0.000001, 2)` instead of `-0.00` which
+         * is returned by JavaScript's `toFixed()`
          *
          * @memberOf JXG
          * @param  {Number} num    Number tp be rounded
@@ -1895,6 +1943,11 @@ JXG.extend(
 
             if (str[0] === "." || str[0] === ",") {
                 str = "0" + str;
+            }
+
+            // Only zeros, e.g. '0.00' or '00'
+            if (str === "") {
+                str = "0";
             }
 
             return str;

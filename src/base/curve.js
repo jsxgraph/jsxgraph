@@ -287,7 +287,8 @@ JXG.extend(
 
             // Handle inner points of the curve
             if (this.bezierDegree === 1 && this.evalVisProp('hasinnerpoints')) {
-                isIn = Geometry.windingNumber([1, x, y], this.points, true);
+                points = this._getPathPoints ? this._getPathPoints(true) : this.points;
+                isIn = Geometry.windingNumber([1, x, y], points, true);
                 if (isIn !== 0) {
                     return true;
                 }
@@ -764,8 +765,12 @@ JXG.extend(
                 this.numberPoints = this.dataX.length;
                 len = this.numberPoints;
 
-                // It is possible, that the array length has increased.
-                this.allocatePoints();
+                // Bounds, visibility and RDP smoothing use the entire points array.
+                if (this.points.length > len) {
+                    this.points.length = len;
+                } else {
+                    this.allocatePoints();
+                }
 
                 for (i = 0; i < len; i++) {
                     x = i;
@@ -1062,11 +1067,8 @@ JXG.extend(
             } else {
                 // Continuous data
                 this.X = Type.createFunction(xterm, this.board, varname);
-                if (Type.isString(xterm)) {
-                    this.visProp.curvetype = 'functiongraph';
-                } else if (Type.isFunction(xterm) || Type.isNumber(xterm)) {
-                    this.visProp.curvetype = 'parameter';
-                }
+                // Only an identity x-term lets us use the x-coordinate as the parameter.
+                this.visProp.curvetype = xterm === varname ? 'functiongraph' : 'parameter';
 
                 this.isDraggable = true;
             }
@@ -1355,7 +1357,7 @@ JXG.extend(
                 bezier,
                 up;
 
-            if (this.bezierDegree === 3) {
+            if (this.bezierDegree === 3 && l > 0) {
                 // Add methods X(), Y()
                 for (i = 0; i < l; i++) {
                     this.points[i].X = Type.bind(function () {
@@ -1427,6 +1429,10 @@ JXG.extend(
 
             if (this.parents.length !== 0) {
                 p = this.parents;
+            } else if (Type.isArray(this.xterm) && !Type.exists(this.yterm)) {
+                // Export coordinate pairs using the two arrays produced by generateTerm.
+                p[0] = this.dataX;
+                p[1] = this.dataY;
             }
 
             return p;
@@ -1845,6 +1851,10 @@ JXG.registerElement("plot", JXG.createFunctiongraph);
 /**
  * @class The (natural) cubic spline curves (function graph) interpolating a set of points.
  * Create a dynamic spline interpolated curve given by sample points \\(p_1\\) to \\(p_n\\).
+ *
+ * The multi-set of points is cleaned beforehand, such that it is a real set and every point
+ * appears exactly once.
+ *
  * @pseudo
  * @name Spline
  * @elementclass curve

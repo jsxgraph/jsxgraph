@@ -210,12 +210,10 @@ JXG.extend(
          * @see JXG.Surface3D#updateTransform
          */
         updateCoords: function () {
-            if (this._F !== null) {
-                this.updateWireframe();
-            } else {
-                this.updateTransform();
+            if (this.baseElement && this.baseElement !== this) {
+                return this.updateTransform();
             }
-            return this;
+            return this.updateWireframe();
         },
 
         /**
@@ -354,54 +352,32 @@ JXG.extend(
         },
 
         // Already documented in GeometryElement
-        clearTransforms: function () {
-            this.clearTransformsGeneric();
-            return this;
-        },
-
-        // Already documented in GeometryElement
         updateTransform: function () {
-            var t, c, i, j, k,
-                len_u, len_v;
+            var t = this.transformations,
+                base = this.baseElement,
+                c, i, j, k;
 
-            if (this.transformations.length === 0 || this.baseElement === null ||
-                Type.exists(this._F) // Transformations have only to be applied here
-                                     // if the curve is defined by arrays
-            ) {
+            if (t.length === 0 || !base || base === this || this.evalVisProp('type') !== 'wireframe') {
                 return this;
             }
 
-            t = this.transformations;
+            // A shaded base has no wireframe grid to reuse. Sample its surface instead.
+            if (base.points.length === 0) {
+                return this.updateWireframe();
+            }
+
             for (i = 0; i < t.length; i++) {
                 t[i].update();
             }
-            if (this !== this.baseElement) {
-                this.points = [];
-            }
-
-            len_u = this.baseElement.points.length;
-            if (len_u > 0) {
-                len_v = this.baseElement.points[0].length;
-                for (i = 0; i < len_u; i++) {
-                    if (this !== this.baseElement) {
-                        this.points.push([]);
+            this.points = [];
+            for (i = 0; i < base.points.length; i++) {
+                this.points.push([]);
+                for (j = 0; j < base.points[i].length; j++) {
+                    c = base.points[i][j];
+                    for (k = 0; k < t.length; k++) {
+                        c = Mat.matVecMult(t[k].matrix, c);
                     }
-                    for (j = 0; j < len_v; j++) {
-                        if (this === this.baseElement) {
-                            c = this.points[i][j];
-                        } else {
-                            c = this.baseElement.points[i][j];
-                        }
-                        for (k = 0; k < t.length; k++) {
-                            c = Mat.matVecMult(t[k].matrix, c);
-                        }
-
-                        if (this === this.baseElement) {
-                            this.points[i][j] = c;
-                        } else {
-                            this.points[i].push(c);
-                        }
-                    }
+                    this.points[i].push(c);
                 }
             }
 
@@ -534,7 +510,12 @@ JXG.createParametricSurface3D = function (board, parents, attributes) {
         // [view, base_el, transform]
         base = parents[1];
         transform = parents[2];
-        F = null;
+        range_u = base.range_u;
+        range_v = base.range_v;
+        // Keep sampling the immediate base even after the last transform is removed.
+        F = function (u, v) {
+            return base.F(u, v).slice(1);
+        };
         X = null;
         Y = null;
         Z = null;

@@ -53,7 +53,8 @@ import Type from "../utils/type.js";
  * @class Ticks provides methods for creation and management
  * of ticks on an axis.
  * @param {Line} line Reference to the axis the ticks are drawn on.
- * @param {Number|Array} ticks Number defining the distance between two major ticks or an array defining static ticks.
+ * @param {Number|Array} ticks An array specifies fixed tick positions. A number selects equidistant ticks
+ * and its value is ignored. Use {@link Ticks#ticksDistance} to set the spacing.
  * @param {Object} attributes Attributes
  * @see JXG.GeometryElement#addTicks
  * @augments JXG.GeometryElement
@@ -713,7 +714,7 @@ JXG.extend(
          */
         generateEquidistantTicks: function (coordsZero, bounds) {
             var tickPosition,
-                eps = Mat.eps,
+                eps,
                 deltas, ticksDelta,
                 // ev_mia = this.evalVisProp('minorticksinarrow'),
                 // ev_maa = this.evalVisProp('minorticksinarrow'),
@@ -743,9 +744,14 @@ JXG.extend(
             ticksDelta /= (ev_mt + 1);
             this.ticksDelta = ticksDelta;
 
-            if (ticksDelta < Mat.eps) {
+            // A small step can still be many pixels at high zoom. It must
+            // be large enough to advance the loop at both bounds.
+            if (
+                ticksDelta <= Number.EPSILON * Math.max(Math.abs(bounds.lower), Math.abs(bounds.upper))
+            ) {
                 return;
             }
+            eps = Mat.eps * Math.min(1, ticksDelta);
             if (Math.abs(bounds.upper - bounds.lower) > ticksDelta * 2048) {
                 JXG.warn("JSXGraph ticks: too many ticks (>2048). Please increase ticksDistance.");
                 return;
@@ -835,7 +841,7 @@ JXG.extend(
                 minDist *= (ev_mt + 1);
 
                 // Determine minimal delta to fulfill the minTicksDistance constraint
-                delta = Math.pow(10, Math.floor(Math.log(minDist) / Math.LN10));
+                delta = Math.pow(10, Math.floor(Mat.log10(minDist)));
                 if (2 * delta >= minDist) {
                     delta *= 2;
                 } else if (5 * delta >= minDist) {
@@ -843,7 +849,7 @@ JXG.extend(
                 }
 
                 // Determine maximal delta to fulfill the constraint to have approx. "numberMajorTicks" majorTicks
-                delta2 = Math.pow(10, Math.floor(Math.log(maxDist) / Math.LN10));
+                delta2 = Math.pow(10, Math.floor(Mat.log10(maxDist)));
                 if (5 * delta2 < maxDist) {
                     delta2 *= 5;
                 } else if (2 * delta2 < maxDist) {
@@ -1429,7 +1435,7 @@ JXG.extend(
             if (!Type.exists(value)) {
                 // could be null or undefined
                 distance = this.getDistanceFromZero(zero, tick);
-                if (Math.abs(distance) < Mat.eps) {
+                if (Math.abs(distance) < Mat.eps * Math.min(1, this.ticksDelta)) {
                     // Point is zero
                     return '0';
                 }
@@ -1530,7 +1536,7 @@ JXG.extend(
          * @returns {JXG.Ticks} Reference to the object.
          */
         updateRendererLabels: function () {
-            var i, j, lenData, lenLabels, attr, label, ld, visible;
+            var i, j, lenData, lenLabels, attr, label, ld, visible, mode;
 
             // The number of labels needed
             lenData = this.labelsData.length;
@@ -1549,8 +1555,20 @@ JXG.extend(
                 if (j < lenLabels) {
                     // Take an already existing text element
                     label = this.labels[j];
-                    label.setText(ld.t);
+                    // setCoords already updates the text and renderer. Avoid
+                    // reparsing identical strings and measuring them a second time.
+                    mode = this.tickLabelMode(label);
+                    if (!Type.isString(ld.t) || ld.t !== label.orgText || mode !== label._tickLabelMode) {
+                        label.setText(ld.t);
+                        label._tickLabelMode = mode;
+                    }
                     label.setCoords(ld.x, ld.y);
+                    // Font or CSS changes can affect size independently of the
+                    // string. Canvas has no DOM style change to flag a new size.
+                    if (label.needsSizeUpdate || Type.isFunction(label.visProp.fontsize) ||
+                        Type.isFunction(label.visProp.cssstyle) || Type.isFunction(label.visProp.cssdefaultstyle)) {
+                        label.updateSize();
+                    }
                     j++;
                 } else {
                     // A new text element is needed
@@ -1562,6 +1580,7 @@ JXG.extend(
                     attr.id = this.id + ld.i + "Label" + this.labelCounter;
 
                     label = JXG.createText(this.board, [ld.x, ld.y, ld.t], attr);
+                    label._tickLabelMode = this.tickLabelMode(label);
                     this.addChild(label);
                     label.setParents(this);
                     label.elType = 'label';
@@ -1619,7 +1638,7 @@ JXG.extend(
             JXG.deprecated("Element.showElement()", "Element.setDisplayRendNode()");
 
             this.visPropCalc.visible = true;
-            this.board.renderer.display(this, false);
+            this.board.renderer.display(this, true);
 
             for (i = 0; i < this.labels.length; i++) {
                 if (Type.exists(this.labels[i])) {
@@ -1628,13 +1647,27 @@ JXG.extend(
             }
 
             return this;
+        },
+
+        /**
+         * Match the string parsing branches in Text._createFctUpdateText.
+         *
+         * @param {Label} label
+         * @returns {String} one out of ['plain', 'ascii', 'usemathjax', 'tex', 'parsed']
+         */
+        tickLabelMode: function(label) {
+            if (!label.evalVisProp('parse')) {
+                return 'plain';
+            }
+            if (label.evalVisProp('useasciimathml')) {
+                return 'ascii';
+            }
+            return label.evalVisProp('usemathjax') || label.evalVisProp('usekatex') ? 'tex' : 'parsed';
         }
+
     }
 );
 
-//  *
-//  * Deprecated: Alternatively, a number defining the distance between two major ticks
-//  * can be specified. However, this is meanwhile ignored. Use attribute `ticksDistance` instead.
 /**
  * @class Ticks are used as distance markers on a line or curve.
  * They are mainly used for axis elements and slider elements. Ticks may stretch infinitely
@@ -1654,7 +1687,10 @@ JXG.extend(
  *     - the size of the board,
  *     - the attribute `minTicksDistance` which is the minimum distance between two consecutive minor ticks (in pixel).
  *
- * The distance between two major ticks is a value of the form
+ * A numeric second parent is ignored. For major ticks every 100 units on a vertical axis, use
+ * `board.create('ticks', [yaxis], {insertTicks: false, ticksDistance: 100})`.
+ *
+ * With automatic spacing, the distance between two major ticks is a value of the form
  * \\(a 10^i\\), where \\(a\\) is one of \\(\{1, 2, 5\}\\) and
  * the number \\(a 10^i\\) is maximized such that there are approximately
  * 6 major ticks and there are at least `minTicksDistance` pixel between minor ticks.
@@ -1684,6 +1720,7 @@ JXG.extend(
  *   var p2 = board.create('point', [1, 3]);
  *   var l1 = board.create('line', [p1, p2]);
  *   var t = board.create('ticks', [l1], {
+ *      insertTicks: false,
  *      ticksDistance: 2,
  *      majorHeight: 40
  *   });
@@ -1695,7 +1732,7 @@ JXG.extend(
  *   var p1 = board.create('point', [0, 3]);
  *   var p2 = board.create('point', [1, 3]);
  *   var l1 = board.create('line', [p1, p2]);
- *   var t = board.create('ticks', [l1, 2], {ticksDistance: 2, majorHeight: 40});
+ *   var t = board.create('ticks', [l1], {insertTicks: false, ticksDistance: 2, majorHeight: 40});
  * })();
  * </script><pre>
  *

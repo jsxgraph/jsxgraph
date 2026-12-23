@@ -648,8 +648,8 @@ JXG.extend(
                 d2x, d2y,
                 last,
                 ang1, ang2,
-                ev_fa = a.evFirst,
-                ev_la = a.evLast;
+                ev_fa = a.evFirst && a.showFirst,
+                ev_la = a.evLast && a.showLast;
 
             if (el.evalVisProp('strokecolor') !== "none" && (ev_fa || ev_la)) {
                 if (el.elementClass === Const.OBJECT_CLASS_LINE) {
@@ -970,7 +970,7 @@ JXG.extend(
                 c2_org,
                 c1 = new Coords(Const.COORDS_BY_USER, el.point1.coords.usrCoords, el.board),
                 c2 = new Coords(Const.COORDS_BY_USER, el.point2.coords.usrCoords, el.board),
-                margin = null,
+                margin,
                 hl,
                 w,
                 arrowData;
@@ -983,9 +983,7 @@ JXG.extend(
             w = el.evalVisProp(hl + 'strokewidth');
             arrowData = this.getArrowHeadData(el, w, hl);
 
-            if (arrowData.evFirst || arrowData.evLast) {
-                margin = -4;
-            }
+            margin = el.evalVisProp('margin');
             Geometry.calcStraight(el, c1, c2, margin);
             this.handleTouchpoints(el, c1, c2, arrowData);
 
@@ -1367,6 +1365,7 @@ JXG.extend(
         // documented in AbstractRenderer
         updatePathStringPrim: function (el) {
             var i,
+                points = el._getPathPoints ? el._getPathPoints() : el.points,
                 scr,
                 scr1,
                 scr2,
@@ -1382,12 +1381,12 @@ JXG.extend(
                 return;
             }
 
-            len = Math.min(el.points.length, el.numberPoints);
+            len = Math.min(points.length, el.numberPoints);
             context.beginPath();
 
             if (el.bezierDegree === 1) {
                 for (i = 0; i < len; i++) {
-                    scr = el.points[i].scrCoords;
+                    scr = points[i].scrCoords;
 
                     if (isNaN(scr[1]) || isNaN(scr[2])) {
                         // PenUp
@@ -1420,7 +1419,7 @@ JXG.extend(
             } else if (el.bezierDegree === 3) {
                 i = 0;
                 while (i < len) {
-                    scr = el.points[i].scrCoords;
+                    scr = points[i].scrCoords;
                     if (isNaN(scr[1]) || isNaN(scr[2])) {
                         // PenUp
                         nextSymb = symbm;
@@ -1429,9 +1428,9 @@ JXG.extend(
                             context.moveTo(scr[1], scr[2]);
                         } else {
                             i += 1;
-                            scr1 = el.points[i].scrCoords;
+                            scr1 = points[i].scrCoords;
                             i += 1;
-                            scr2 = el.points[i].scrCoords;
+                            scr2 = points[i].scrCoords;
                             context.bezierCurveTo(
                                 scr[1],
                                 scr[2],

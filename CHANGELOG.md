@@ -1,3 +1,33 @@
+1.14.4
+===
+
+Improvements
+---------
+
+- Update npm packages for development
+- Use Math.log10 for powers of ten in tick and grid steps
+- Keep snapped slider values inside the slider range
+
+Bug fixes
+---------
+
+- Return Infinity for JXG.Math.pow(0, x) with x < 0
+- Fix parallel sphere silhouette ignoring the camera stretch
+- Fix JXG.Math.vecMatMult for non-square matrices
+- Fix JXG.hsv2rgb returning white for zero saturation
+- Fix JXG.rgbParser for rgba() alpha with more than one decimal
+- Fix JXG.rgb2hex for fractional and out of range channels
+- Return the largest value for the 100th percentile
+- Remove NaN entries before sorting in percentile and boxplot
+- Fix JXG.Math.Statistics.TheilSenRegression slope medians
+- Ignore NaN entries in JXG.Math.Statistics.median
+- Count a success on the last trial in randomBinomial
+- Return a square identity matrix from JXG.Math.identity when m is not a number
+- Return the results of deprecated aliases
+- Show the ticks in Ticks.showElement
+- Treat coincident points as one node in the Lagrange polynomial
+- Correct orientation of arrow heads of vectorfields
+
 1.14.3
 ===
 

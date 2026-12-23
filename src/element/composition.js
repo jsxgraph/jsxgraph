@@ -2655,7 +2655,11 @@ JXG.createIntegral = function (board, parents, attributes) {
     pb_on_axis.dump = false;
 
     p.elType = 'integral';
-    p.setParents([curve.id, interval]);
+    p.setParents(curve);
+    p.getParents = function () {
+        // The gliders may have moved since the integral was created.
+        return [curve.id, [pa_on_curve.X(), pb_on_curve.X()]];
+    };
     p.subs = {
         curveLeft: pa_on_curve,
         baseLeft: pa_on_axis,

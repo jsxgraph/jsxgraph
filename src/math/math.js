@@ -207,7 +207,7 @@ JXG.Math = {
     identity: function (n, m) {
         var r, i;
 
-        if (m === undef && typeof m !== 'number') {
+        if (m === undef || typeof m !== 'number') {
             m = n;
         }
 
@@ -821,9 +821,18 @@ JXG.Math = {
     },
 
     /**
-     * Compute n-th real root of a real number. n must be strictly positive integer.
-     * If n is odd, the real n-th root exists and is negative.
-     * For n even, for negative valuees of x NaN is returned
+     * Compute n-th real root of a real number.
+     *
+     * Here, n must be a strictly positive integer.
+     * In case x is finite and positive:
+     *
+     * - the real n-th root exists
+     *
+     * In case x is negative:
+     *
+     * - for n odd, the real n-th root exists and is negative
+     * - for n even, NaN is returned
+     *
      * @param  {Number} x radicand. Must be non-negative, if n even.
      * @param  {Number} n index of the root. must be strictly positive integer.
      * @returns {Number} returns real root or NaN
@@ -834,29 +843,30 @@ JXG.Math = {
      * nthroot(-4, 2): NaN
      */
     nthroot: function (x, n) {
-        var inv;
+        var a, r;
 
         if (n <= 0 || Math.floor(n) !== n) {
             return NaN;
         }
 
-        inv = 1 / n;
-
         if (x === 0.0) {
             return 0.0;
         }
 
-        if (x > 0) {
-            return Math.exp(inv * Math.log(x));
-        }
-
-        // From here on, x is negative
-        if (n % 2 === 1) {
-            return -Math.exp(inv * Math.log(-x));
-        }
-
         // x negative, even root
-        return NaN;
+        if (x < 0 && n % 2 === 0) {
+            return NaN;
+        }
+
+        a = Math.abs(x);
+        r = Math.pow(a, 1 / n);
+        // Math.pow(a, 1 / n) can be an ulp or two off, so that exact roots like
+        // nthroot(64, 3) come out as 3.9999999999999996. One Newton step fixes that.
+        if (isFinite(r) && r > 0) {
+            r -= (Math.pow(r, n) - a) / (n * Math.pow(r, n - 1));
+        }
+
+        return x < 0 ? -r : r;
     },
 
     /**
@@ -932,7 +942,7 @@ JXG.Math = {
      * @returns {Number} log10(x) Logarithm of x to base 10.
      */
     log10: function (x) {
-        return Math.log(x) / Math.log(10.0);
+        return (Type.exists(Math.log10)) ? Math.log10(x) : (Math.log(x) / Math.LN10);
     },
 
     /**
@@ -941,7 +951,7 @@ JXG.Math = {
      * @returns {Number} log2(x) Logarithm of x to base 2.
      */
     log2: function (x) {
-        return Math.log(x) / Math.log(2.0);
+        return (Type.exists(Math.log2)) ? Math.log2(x) : (Math.log(x) / Math.LN2);
     },
 
     /**
@@ -951,11 +961,26 @@ JXG.Math = {
      * @returns {Number} log(x, b) Logarithm of x to base b, that is log(x)/log(b).
      */
     log: function (x, b) {
+        var r, k;
+
         if (b !== undefined && Type.isNumber(b)) {
-            if (b <= 0 || Math.abs(b - 1) < this.eps) {
+            if (b <= 0 || Math.abs(b - 1) < JXG.Math.eps) {
                 return NaN;
             }
-            return Math.log(x) / Math.log(b);
+            if (b === 10) {
+                return JXG.Math.log10(x);
+            }
+            if (b === 2) {
+                return JXG.Math.log2(x);
+            }
+            r = Math.log(x) / Math.log(b);
+            // log(x) / log(b) can be off by an ulp for exact powers,
+            // e.g. log(1000) / log(10) = 2.9999999999999996.
+            k = Math.round(r);
+            if (k !== r && Math.pow(b, k) === x) {
+                return k;
+            }
+            return r;
         }
 
         return Math.log(x);
@@ -1094,9 +1119,11 @@ JXG.Math = {
             return NaN;
         }
 
-        ret = a * b;
+        // Divide before multiplying: a * b can pass 2^53 and lose digits even when the lcm
+        // itself is exact. The lcm is never negative.
+        ret = Math.abs(a / this.gcd(a, b) * b);
         if (ret !== 0) {
-            return ret / this.gcd(a, b);
+            return ret;
         }
 
         return 0;
@@ -1448,6 +1475,13 @@ JXG.Math = {
             n1 = n;
             d1 = d;
             it++;
+        }
+        // The fractional part rounded up to 1/1, e.g. 2.9995 with order 0.001.
+        // Carry it into the integer part, otherwise [sign, 2, 1, 1] stands for 3.
+        if (n === d && n > 0) {
+            lead += 1;
+            n = 0;
+            d = 1;
         }
         return [sign, lead, n, d];
     },

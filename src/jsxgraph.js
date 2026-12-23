@@ -156,8 +156,12 @@ JXG.JSXGraph = {
             boxid = box;
         }
 
-        // If attrRenderer is not supplied take the first available renderer
+        // Explicit SVG and canvas requests can work even when feature detection fails.
         if (attrRenderer === undefined || attrRenderer === 'auto') {
+            attrRenderer = this.rendererType;
+        } else if (attrRenderer !== 'svg' && attrRenderer !== 'canvas' && attrRenderer !== 'no' &&
+                   !(attrRenderer === 'vml' && Env.supportsVML())) {
+            JXG.warn("Renderer '" + attrRenderer + "' is unavailable. Using '" + this.rendererType + "' instead.");
             attrRenderer = this.rendererType;
         }
         // create the renderer
@@ -204,7 +208,7 @@ JXG.JSXGraph = {
         // Treat moveTarget separately, because deepCopy will not work here.
         // Reason: moveTarget will be an HTML node and it is prevented that Type.deepCopy will copy it.
         attr.movetarget =
-            attributes.moveTarget || attributes.movetarget || options.board.moveTarget;
+            attributes.moveTarget || attributes.movetarget || options.board.movetarget;
 
         return attr;
     },
@@ -775,11 +779,16 @@ JXG.JSXGraph = {
         board.removeEventHandlers();
         board.suspendUpdate();
 
-        // Remove all objects from the board.
-        for (el in board.objects) {
-            if (board.objects.hasOwnProperty(el)) {
-                board.objects[el].remove();
+        // Each registered object gets its own remove call, including parts of composite elements.
+        board._isFreeing = true;
+        try {
+            for (el in board.objects) {
+                if (board.objects.hasOwnProperty(el)) {
+                    board.objects[el].remove();
+                }
             }
+        } finally {
+            board._isFreeing = false;
         }
 
         // Remove all the other things, left on the board, XHTML save

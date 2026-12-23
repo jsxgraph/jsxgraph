@@ -96,7 +96,9 @@ JXG.extend(JXG.GeometryElement3D.prototype, {
     // Documented in element.js
     setAttribute: function(attr) {
         var i, key, value, arg, pair,
-        attributes = {};
+            attributes = {},
+            attr2D = {},
+            changed3D = false;
 
         // Normalize the user input
         for (i = 0; i < arguments.length; i++) {
@@ -119,12 +121,11 @@ JXG.extend(JXG.GeometryElement3D.prototype, {
                 key = i.replace(/\s+/g, "").toLowerCase();
                 value = attributes[i];
                 switch (key) {
-                    case "fillColor":
                     case "numberpointshigh":
                     case "stepsu":
                     case "stepsv":
                         if (Type.exists(this.visProp[key]) &&
-                        (!JXG.Validator[key] ||
+                            (!JXG.Validator[key] ||
                             (JXG.Validator[key] && JXG.Validator[key](value)) ||
                             (JXG.Validator[key] &&
                                 Type.isFunction(value) &&
@@ -135,14 +136,25 @@ JXG.extend(JXG.GeometryElement3D.prototype, {
                                     ? false
                                     : value;
                             this._set(key, value);
+                            changed3D = true;
                         }
-                    break;
+                        break;
                     default:
                         this._set(key, value);
-                        if (Type.exists(this.element2D)) {
-                            this.element2D.setAttribute(attributes);
-                        }
+                        // Keep the original spelling for 2D shortcuts such as strokeWidth.
+                        attr2D[i] = value;
                 }
+            }
+        }
+
+        // The 2D setter updates the board, so call it once after all 3D changes.
+        if (Type.exists(this.element2D) && !Type.isEmpty(attr2D)) {
+            this.element2D.setAttribute(attr2D);
+        } else if (changed3D) {
+            if (this.evalVisProp('needsregularupdate')) {
+                this.board.update(this);
+            } else {
+                this.board.fullUpdate();
             }
         }
     },
@@ -230,6 +242,10 @@ JXG.extend(JXG.GeometryElement3D.prototype, {
     },
 
     clearTransforms: function () {
+        return this.clearTransformsGeneric();
+    },
+
+    clearTransformsGeneric: function () {
         this.transformations = [];
         this.baseElement = null;
 

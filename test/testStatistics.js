@@ -27,6 +27,18 @@
     and <https://opensource.org/licenses/MIT/>.
  */
 describe("Test JXG.Mat.Statistics", function () {
+    it("weightedMean normalizes by the sum of the weights", function () {
+        var stats = JXG.Math.Statistics,
+            data = [10, 20];
+
+        expect(stats.weightedMean(data, [1, 3])).toEqual(17.5);
+        expect(stats.weightedMean(data, [0.25, 0.75])).toEqual(17.5);
+        expect(stats.weightedMean(data, [0, 1])).toEqual(20);
+        expect(stats.weightedMean(data, [0, 0])).toBeNaN();
+        expect(stats.weightedMean(data, [1, -1])).toBeNaN();
+        expect(stats.weightedMean([], [])).toEqual(0);
+    });
+
     it("Percentiles", function () {
         var data = [
             57, 57, 57, 58, 63, 66, 66, 67, 67, 68, 69, 70, 70, 70, 70, 72, 73, 75, 75, 76, 76,
@@ -35,5 +47,77 @@ describe("Test JXG.Mat.Statistics", function () {
         expect(JXG.Math.Statistics.min(data)).toEqual(57);
         expect(JXG.Math.Statistics.max(data)).toEqual(81);
         expect(JXG.Math.Statistics.percentile(data, [25, 50, 75])).toEqual([66, 70, 75]);
+    });
+
+    it("Percentiles at the ends of the range", function () {
+        expect(JXG.Math.Statistics.percentile([1, 2, 3, 4], 100)).toEqual(4);
+        expect(JXG.Math.Statistics.percentile([3, 1, 2], 100)).toEqual(3);
+        expect(JXG.Math.Statistics.percentile([5, 1, 3, 2], [50, 100])).toEqual([2.5, 5]);
+        expect(JXG.Math.Statistics.percentile([4, 2, 3], 0)).toEqual(2);
+    });
+
+    it("Percentiles and boxplot ignore NaN entries", function () {
+        var data = [10, NaN, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+
+        expect(JXG.Math.Statistics.percentile(data, [25, 50, 75])).toEqual([3, 5.5, 8]);
+        expect(JXG.Math.Statistics.percentile([3, NaN, 1, 2, 5, 4], 50)).toEqual(3);
+        expect(JXG.Math.Statistics.boxplot(data)).toEqual([1, 3, 5.5, 8, 10, []]);
+        expect(JXG.Math.Statistics.boxplot(new Float64Array(data))).toEqual([1, 3, 5.5, 8, 10, []]);
+    });
+
+    it("Median ignores NaN entries", function () {
+        expect(JXG.Math.Statistics.median([3, 1, NaN, 2, 5])).toEqual(2.5);
+        expect(JXG.Math.Statistics.median([5, NaN, 1, 4])).toEqual(4);
+        expect(JXG.Math.Statistics.median([NaN, 1, 2, 3])).toEqual(2);
+        expect(JXG.Math.Statistics.median(new Float64Array([3, NaN, 1]))).toEqual(2);
+        expect(JXG.Math.Statistics.median([4, 1, 3, 2])).toEqual(2.5);
+        expect(JXG.Math.Statistics.median([NaN, NaN])).toBeNaN();
+        expect(JXG.Math.Statistics.median([])).toEqual(0);
+    });
+
+    it("TheilSenRegression", function () {
+        var coords = function (x, y) {
+            return x.map(function (v, i) {
+                return { usrCoords: [1, v, y[i]] };
+            });
+        };
+
+        expect(
+            JXG.Math.Statistics.TheilSenRegression(coords([0, 1, 2, 3], [0, 1, 4, 9]))
+        ).toEqual([-2, 3, -1]);
+        expect(JXG.Math.Statistics.TheilSenRegression(coords([0, 3, 0], [0, 0, 3]))).toEqual([
+            1.5, -0.5, -1
+        ]);
+    });
+
+    it("randomBinomial counts a success on the last trial", function () {
+        // Math.random() = 0.4 puts every success at trial 2, 4, 6, ... for p = 0.5
+        spyOn(Math, "random").and.returnValue(0.4);
+        expect(JXG.Math.Statistics.randomBinomial(2, 0.5)).toEqual(1);
+        expect(JXG.Math.Statistics.randomBinomial(4, 0.5)).toEqual(2);
+        expect(JXG.Math.Statistics.randomBinomial(5, 0.5)).toEqual(2);
+    });
+
+    it("histogram splits the range into bins of equal width", function () {
+        var data = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+        expect(JXG.Math.Statistics.histogram(data, { bins: 5 })).toEqual([
+            [2, 2, 2, 2, 3],
+            [0, 2, 4, 6, 8]
+        ]);
+        // Values outside the range are ignored
+        expect(JXG.Math.Statistics.histogram([-1, 0, 10, 11], { bins: 5, range: [0, 10] })).toEqual([
+            [1, 0, 0, 0, 1],
+            [0, 2, 4, 6, 8]
+        ]);
+        // Densities integrate to 1
+        expect(JXG.Math.Statistics.histogram(data, { bins: 5, density: true })[0]).toEqual([
+            1 / 11, 1 / 11, 1 / 11, 1 / 11, 1.5 / 11
+        ]);
+    });
+
+    it("divide returns the result of div", function () {
+        expect(JXG.Math.Statistics.divide([4, 6], 2)).toEqual([2, 3]);
+        expect(JXG.Math.Statistics.divide(6, 3)).toEqual(2);
     });
 });

@@ -73,6 +73,41 @@ describe("Test intersection functions", function () {
         }
     });
 
+    it("Respects the extent of a line, ray or segment intersecting a polygon", function () {
+        var polygon = board.create("polygon", [[-2, -2], [2, -2], [2, 2], [-2, 2]]),
+            line = board.create("line", [[0, 0], [1, 0]]),
+            ray = board.create("line", [[0, 0], [1, 0]], {straightFirst: false}),
+            segment = board.create("segment", [[0, 0], [2, 0]]),
+            attr = {alwaysIntersect: false};
+
+        expect(board.create("intersection", [line, polygon, 0], attr).X()).toBe(2);
+        expect(board.create("intersection", [polygon, line, 1], attr).X()).toBe(-2);
+        expect(board.create("intersection", [polygon, ray, 0], attr).X()).toBe(2);
+        expect(board.create("intersection", [polygon, ray, 1], attr).isReal).toBeFalse();
+        expect(board.create("intersection", [segment, polygon, 0], attr).X()).toBe(2);
+        expect(board.create("intersection", [segment, polygon, 1], attr).isReal).toBeFalse();
+        expect(board.create("intersection", [segment, polygon, 1]).X()).toBe(-2);
+    });
+
+    it("Intersects polygon edges even when border segments are disabled", function () {
+        var polygon = board.create("polygon", [[-2, -2], [2, -2], [2, 2], [-2, 2]], {
+                withLines: false
+            }),
+            line = board.create("line", [[0, 0], [1, 0]]);
+
+        expect(board.create("intersection", [polygon, line, 0]).X()).toBe(2);
+        expect(board.create("intersection", [polygon, line, 1]).X()).toBe(-2);
+    });
+
+    it("Counts each vertex once, including the last vertex of an open chain", function () {
+        var chain = board.create("polygonalchain", [[-2, 1], [0, 0], [1, 1], [2, 0]]),
+            line = board.create("line", [[0, 0], [1, 0]]);
+
+        expect(board.create("intersection", [chain, line, 0]).X()).toBe(0);
+        expect(board.create("intersection", [chain, line, 1]).X()).toBe(2);
+        expect(board.create("intersection", [chain, line, 2]).isReal).toBeFalse();
+    });
+
     it("Intersection arc-arc", function () {
         var a1 = board.create("arc", [
                 [0, 2],

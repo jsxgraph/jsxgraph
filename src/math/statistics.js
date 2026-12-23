@@ -93,25 +93,20 @@ Mat.Statistics = {
 
     /**
      * The median of a finite set of values is the value that divides the set
-     * into two equal sized subsets.
+     * into two equal sized subsets. NaN entries are ignored.
      * @param {Array} arr The set of values.
-     * @returns {Number}
+     * @returns {Number} The median, NaN if all entries are NaN, 0 for an empty array.
      * @memberof JXG.Math.Statistics
      */
     median: function (arr) {
         var tmp, len;
 
         if (arr.length > 0) {
-            if (ArrayBuffer.isView(arr)) {
-                tmp = new Float64Array(arr);
-                tmp.sort();
-            } else {
-                tmp = arr.slice(0);
-                tmp.sort(function (a, b) {
-                    return a - b;
-                });
-            }
+            tmp = this._sortWithoutNaN(arr);
             len = tmp.length;
+            if (len === 0) {
+                return NaN;
+            }
 
             if (len & 1) {
                 // odd
@@ -124,6 +119,22 @@ Mat.Statistics = {
         return 0.0;
     },
 
+    /**
+     * Copy of arr without NaN entries, sorted in ascending order.
+     * The NaNs have to be removed before sorting: the comparison a - b is NaN for them,
+     * which does not give a consistent order and leaves the other values unsorted.
+     * @private
+     */
+    _sortWithoutNaN: function (arr) {
+        var tmp = (ArrayBuffer.isView(arr) ? new Float64Array(arr) : arr).filter(function (val) {
+            return !isNaN(val);
+        });
+
+        return tmp.sort(function (a, b) {
+            return a - b;
+        });
+    },
+
     _getPercentiles: function(arr, p) {
         var i, idx,
             per, len,
@@ -133,10 +144,12 @@ Mat.Statistics = {
         for (i = 0; i < p.length; i++) {
             per = len * p[i] * 0.01;
             idx = parseInt(per, 10);
-            if (idx === per) {
+            if (idx === per && idx > 0 && idx < len) {
                 res.push((arr[idx - 1] + arr[idx]) * 0.5);
             } else {
-                res.push(arr[idx]);
+                // P = 100 gives idx = len and P = 0 gives idx = 0: there is no
+                // neighbor to average with, so take the largest or smallest value
+                res.push(arr[Math.min(idx, len - 1)]);
             }
         }
         return res;
@@ -164,18 +177,7 @@ Mat.Statistics = {
             return 0.0;
         }
 
-        // Sort data array into tmp
-        if (ArrayBuffer.isView(arr)) {
-            tmp = new Float64Array(arr);
-            tmp.sort();
-        } else {
-            tmp = arr.slice(0);
-            tmp.sort(function (a, b) {
-                return a - b;
-            });
-        }
-        // Remove NaNs
-        tmp = tmp.filter(function(val) { return !isNaN(val); });
+        tmp = this._sortWithoutNaN(arr);
 
         // Normalize percentile to array
         if (Type.isArray(percentile)) {
@@ -220,18 +222,7 @@ Mat.Statistics = {
             coef = 1.5;
         }
 
-        // Sort data array into tmp
-        if (ArrayBuffer.isView(arr)) {
-            tmp = new Float64Array(arr);
-            tmp.sort();
-        } else {
-            tmp = arr.slice(0);
-            tmp.sort(function (a, b) {
-                return a - b;
-            });
-        }
-        // Remove NaNs
-        tmp = tmp.filter(function(val) { return !isNaN(val); });
+        tmp = this._sortWithoutNaN(arr);
         len = tmp.length;
 
         // Determine outliers
@@ -303,16 +294,17 @@ Mat.Statistics = {
     },
 
     /**
-     * Weighted mean value is basically the same as {@link JXG.Math.Statistics.mean} but here the values
-     * are weighted, i.e. multiplied with another value called <em>weight</em>. The weight values are given
-     * as a second array with the same length as the value array..
+     * Compute the weighted mean by dividing the sum of the weighted values
+     * by the sum of the weights.
      * @throws {Error} If the dimensions of the arrays don't match.
-     * @param {Array} arr Set of alues.
-     * @param {Array} w Weight values.
-     * @returns {Number}
+     * @param {Array} arr Set of values.
+     * @param {Array} w Weight for each value.
+     * @returns {Number} The weighted mean, 0 for empty arrays, or NaN if the weights sum to zero.
      * @memberof JXG.Math.Statistics
      */
     weightedMean: function (arr, w) {
+        var totalWeight;
+
         if (arr.length !== w.length) {
             throw new Error(
                 "JSXGraph error (Math.Statistics.weightedMean): Array dimension mismatch."
@@ -320,7 +312,8 @@ Mat.Statistics = {
         }
 
         if (arr.length > 0) {
-            return this.mean(this.multiply(arr, w));
+            totalWeight = this.sum(w);
+            return totalWeight === 0 ? NaN : this.sum(this.multiply(arr, w)) / totalWeight;
         }
 
         return 0.0;
@@ -478,7 +471,7 @@ Mat.Statistics = {
      */
     divide: function () {
         JXG.deprecated("Statistics.divide()", "Statistics.div()");
-        Mat.Statistics.div.apply(Mat.Statistics, arguments);
+        return Mat.Statistics.div.apply(Mat.Statistics, arguments);
     },
 
     /**
@@ -674,9 +667,10 @@ Mat.Statistics = {
 
             for (j = 0; j < coords.length; j++) {
                 if (Math.abs(coords[j].usrCoords[1] - coords[i].usrCoords[1]) > Mat.eps) {
-                    tmpslopes[j] =
+                    tmpslopes.push(
                         (coords[j].usrCoords[2] - coords[i].usrCoords[2]) /
-                        (coords[j].usrCoords[1] - coords[i].usrCoords[1]);
+                            (coords[j].usrCoords[1] - coords[i].usrCoords[1])
+                    );
                 }
             }
 
@@ -1165,7 +1159,7 @@ Mat.Statistics = {
             do {
                 x += 1;
                 y += Math.floor(Math.log(Math.random()) / c) + 1;
-            } while (y < n);
+            } while (y <= n);
         } else {
             // n large:
             // Knuth, TAOCP 2, p 131
@@ -1337,14 +1331,15 @@ Mat.Statistics = {
      *   cumulative: false
      * }
      * ```
-     * The function returns an array containing two arrays. The first array is of length bins+1
-     * containing the start values of the bins. The last entry contains the end values of the last bin.
+     * The range is divided into bins of equal width. Each bin contains its start value,
+     * the last bin also contains the end of the range.
      *
-     * The second array contains the counts of each bin.
+     * The function returns an array containing two arrays. The first array contains the counts
+     * of each bin. The second array is of the same length and contains the start values of the bins.
      * @param {Array} x
      * @param {Object} opt Optional parameters
-     * @returns Array [bin, counts] Array bins contains start values of bins, array counts contains
-     * the number of entries of x which are contained in each bin.
+     * @returns Array [counts, bins] Array counts contains the number of entries of x which are
+     * contained in each bin, array bins contains the start values of the bins.
      * @memberof JXG.Math.Statistics
      *
      * @example
@@ -1440,9 +1435,9 @@ Mat.Statistics = {
             ma = range[1];
         }
 
-        // Set uniform delta
+        // Set uniform delta: num_bins bins of equal width cover [mi, ma]
         if (num_bins > 0) {
-            delta = (ma - mi) / (num_bins - 1);
+            delta = (ma - mi) / num_bins;
         } else {
             delta = 0;
         }
@@ -1458,6 +1453,10 @@ Mat.Statistics = {
         le = x.length;
         for (i = 0; i < le; i++) {
             k = Math.floor((x[i] - mi) / delta);
+            if (x[i] === ma) {
+                // The last bin includes the upper end of the range
+                k = num_bins - 1;
+            }
             if (k >= 0 && k < num_bins) {
                 counts[k] += 1;
             } else {

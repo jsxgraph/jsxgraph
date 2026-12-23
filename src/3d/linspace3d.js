@@ -277,18 +277,10 @@ JXG.extend(
 
         // Already documented in element3d.js
         projectCoords: function (p, params) {
-            var p0_coords = this.getPointCoords(0),
-                p1_coords = this.getPointCoords(1),
-                dir = [
-                    p1_coords[0] - p0_coords[0],
-                    p1_coords[1] - p0_coords[1],
-                    p1_coords[2] - p0_coords[2]
-                ],
-                diff = [
-                    p[0] - p0_coords[0],
-                    p[1] - p0_coords[1],
-                    p[2] - p0_coords[2]
-                ],
+            // Compute the parameter before getPointCoords clips the line to the view box.
+            var p0 = this.point.coords,
+                dir = this.vec.slice(1),
+                diff = [p[1] - p0[1], p[2] - p0[2], p[3] - p0[3]],
                 t = Mat.innerProduct(diff, dir) / Mat.innerProduct(dir, dir),
                 t_clamped = Math.min(Math.max(t, Type.evaluate(this.range[0])), Type.evaluate(this.range[1])),
                 c3d;
@@ -301,17 +293,8 @@ JXG.extend(
 
         // Already documented in element3d.js
         projectScreenCoords: function (pScr) {
-            var r = this.range,
-                f = 100000,
-                end0, end1;
-
-            r[0] = (r[0] ===  Infinity) ?  f : r[0];
-            r[0] = (r[0] === -Infinity) ? -f : r[0];
-            r[1] = (r[1] ===  Infinity) ?  f : r[1];
-            r[1] = (r[1] === -Infinity) ? -f : r[1];
-
-            end0 = this.getPointCoords(r[0]);
-            end1 = this.getPointCoords(r[1]);
+            var end0 = this.getPointCoords(this.range[0]),
+                end1 = this.getPointCoords(this.range[1]);
 
             return this.view.projectScreenToSegment(pScr, end0, end1);
         },
@@ -584,17 +567,6 @@ JXG.createLine3D = function (board, parents, attributes) {
     ) {
         base = parents[1];
         transform = parents[2];
-
-        points = Type.providePoints3D(
-            view,
-            [
-                [0, 0, 0, 0],
-                [0, 0, 0, 0]
-            ],
-            attributes,
-            'line3d',
-            ['point1', 'point2']
-        );
     }
 
     if (base === null &&   // No transformation
@@ -608,7 +580,11 @@ JXG.createLine3D = function (board, parents, attributes) {
         direction = function () {
             return [0, point2.X() - point1.X(), point2.Y() - point1.Y(), point2.Z() - point1.Z()];
         };
-        range = [0, 1]; // Segment by default
+        // Drawing and glider projection must use the same bounds, including dynamic rays.
+        range = [
+            function () { return el.evalVisProp('straightfirst') ? -Infinity : 0; },
+            function () { return el.evalVisProp('straightlast') ? Infinity : 1; }
+        ];
         el = new JXG.Line3D(view, point1, direction, range, attr);
         el.prepareUpdate().update();
 
@@ -631,22 +607,14 @@ JXG.createLine3D = function (board, parents, attributes) {
          * @ignore
          */
         endpoints[0].F = function () {
-            var r = 0;
-            if (el.evalVisProp('straightfirst')) {
-                r = -Infinity;
-            }
-            return el.getPointCoords(r);
+            return el.getPointCoords(el.range[0]);
         };
 
         /**
          * @ignore
          */
         endpoints[1].F = function () {
-            var r = 1;
-            if (el.evalVisProp('straightlast')) {
-                r = Infinity;
-            }
-            return el.getPointCoords(r);
+            return el.getPointCoords(el.range[1]);
         };
         endpoints[0].prepareUpdate().update();
         endpoints[1].prepareUpdate().update();
@@ -669,9 +637,10 @@ JXG.createLine3D = function (board, parents, attributes) {
          * @private
          */
         el.endpoints = endpoints;
-        // el.addChild(endpoints[0]); // Is done below
-        // el.addChild(endpoints[1]);
-        // el.setParents(endpoints);
+        el.addChild(endpoints[0]);
+        el.addChild(endpoints[1]);
+        delete endpoints[0]._is_new;
+        delete endpoints[1]._is_new;
         el.addParents([point1, point2]);
 
     } else {
@@ -948,7 +917,7 @@ JXG.extend(
          * @function
          * @param {Number} u
          * @param {Number} v
-         * @returns Array of length 3.
+         * @returns {Array} Homogeneous coordinates of the point on the plane.
          */
         F: function (u, v) {
             var i, v1, v2, l1, l2;
@@ -964,9 +933,9 @@ JXG.extend(
 
             return [
                 1,
-                this.point.X() + u * v1[0] + v * v2[0],
-                this.point.Y() + u * v1[1] + v * v2[1],
-                this.point.Z() + u * v1[2] + v * v2[2]
+                this.point.X() + u * v1[1] + v * v2[1],
+                this.point.Y() + u * v1[2] + v * v2[2],
+                this.point.Z() + u * v1[3] + v * v2[3]
             ];
         },
 
@@ -1024,7 +993,7 @@ JXG.extend(
                 // direction1 is a line
                 this.vec1 = this.direction1.vec.slice();
             } else if (Type.isFunction(this.direction1)) {
-                this.vec1 = Type.evaluate(this.direction1);
+                this.vec1 = Type.evaluate(this.direction1).slice();
                 if (this.vec1.length === 3) {
                     this.vec1.unshift(0);
                 }
@@ -1042,7 +1011,7 @@ JXG.extend(
             if (Type.exists(this.direction2.view) && this.direction2.type === Const.OBJECT_TYPE_LINE3D) {
                 this.vec2 = this.direction2.vec.slice();
             } else if (Type.isFunction(this.direction2)) {
-                this.vec2 = Type.evaluate(this.direction2);
+                this.vec2 = Type.evaluate(this.direction2).slice();
                 if (this.vec2.length === 3) {
                     this.vec2.unshift(0);
                 }
@@ -1708,7 +1677,7 @@ JXG.createPlane3D = function (board, parents, attributes) {
         dir1, dir2, range_u, range_v,
         el, mesh3d,
         surface,
-        su, sv, type, tiling,
+        su, sv, type, tiling, finite,
         m, ma, mi, ma_a, mi_a, s, v,
         e,
         staticColorMap = true,
@@ -1803,13 +1772,28 @@ JXG.createPlane3D = function (board, parents, attributes) {
     el.inherits.push(el.element2D);
     el.element2D.setParents(el);
 
-    if (
-        Math.abs(el.range_u[0]) !== Infinity &&
+    finite = Math.abs(el.range_u[0]) !== Infinity &&
         Math.abs(el.range_u[1]) !== Infinity &&
         Math.abs(el.range_v[0]) !== Infinity &&
-        Math.abs(el.range_v[1]) !== Infinity
-    ) {
+        Math.abs(el.range_v[1]) !== Infinity;
 
+    if (finite && type !== 'wireframe') {
+        // Keep the plane normal current for intersections even without a renderer.
+        el.element2D.updateDataArray = function () {
+            el.updateNormal();
+        };
+
+        el.F = function (u, v) {
+            return [
+                el.point.coords[0] + u * el.vec1[0] + v * el.vec2[0],
+                el.point.coords[1] + u * el.vec1[1] + v * el.vec2[1],
+                el.point.coords[2] + u * el.vec1[2] + v * el.vec2[2],
+                el.point.coords[3] + u * el.vec1[3] + v * el.vec2[3]
+            ];
+        };
+    }
+
+    if (finite && type !== 'none') {
         if (type === 'wireframe') {
             // Uses mesh3d
             attr = Type.copyAttributes(attr.mesh3d, board.options, 'mesh3d');
@@ -1833,11 +1817,6 @@ JXG.createPlane3D = function (board, parents, attributes) {
             su = el.evalVisProp('stepsu');
             sv = el.evalVisProp('stepsv');
 
-            // Eliminate most of the call to the expensive el.updateDataArray();
-            el.element2D.updateDataArray = function() {
-                el.updateNormal();
-            };
-
             // // Attempt to handle infinite planes
             // bb = el.view.bbox3D;
             // size = 0.5 * Math.sqrt((bb[0][0] - bb[0][1])**2 + (bb[1][0] - bb[1][1])**2 + (bb[2][0] - bb[2][1])**2);
@@ -1845,15 +1824,6 @@ JXG.createPlane3D = function (board, parents, attributes) {
             // ru1 = (Math.abs(ru1) === Infinity) ? size : ru1;
             // rv0 = (Math.abs(rv0) === Infinity) ? -size : rv0;
             // rv1 = (Math.abs(rv1) === Infinity) ? size : rv1;
-
-            el.F = function (u, v) {
-                return [
-                    el.point.coords[0] + u * el.vec1[0] + v * el.vec2[0],
-                    el.point.coords[1] + u * el.vec1[1] + v * el.vec2[1],
-                    el.point.coords[2] + u * el.vec1[2] + v * el.vec2[2],
-                    el.point.coords[3] + u * el.vec1[3] + v * el.vec2[3]
-                ];
-            };
 
             if (tiling === 'triangle') {
                 surface = Tiling.triangulation(
@@ -2036,24 +2006,25 @@ JXG.createIntersectionLine3D = function (board, parents, attributes) {
     var view = parents[0],
         el1 = parents[1],
         el2 = parents[2],
-        ixnLine, i,// f,
+        ixnLine, i,
         attr = Type.copyAttributes(attributes, board.options, 'intersectionline3d'),
         pts = [];
 
-    // var func = Geometry.intersectionFunction3D(view, el1, el2);
+    // A point registers with the board before its coordinate function runs.
+    if (!el1 || !el2 || el1.type !== Const.OBJECT_TYPE_PLANE3D || el2.type !== Const.OBJECT_TYPE_PLANE3D) {
+        throw new Error(
+            "JSXGraph: Can't create IntersectionLine3D from the intersection of these types. Please check the intersecting elements."
+        );
+    }
+
     for (i = 0; i < 2; i++) {
-        try {
-            pts[i] = view.create('point3d', [
-                // Use closures
-                (function (ii) {
-                    return function () { return Geometry.intersectionFunction3D(view, el1, el2)[ii]; };
-                })(i)
-            ], attr['point' + (i + 1)]);
-        } catch (err) {
-            throw new Error(
-                "JSXGraph: Can't create IntersectionLine3D from the intersection of these types. Please check the intersecting elements."
-            );
-        }
+        pts[i] = view.create('point3d', [
+            (function (ii) {
+                return function () { return Geometry.intersectionFunction3D(view, el1, el2)[ii]; };
+            })(i)
+        ], attr['point' + (i + 1)]);
+        // These defining points belong to the line, like points supplied as coordinates.
+        pts[i]._is_new = true;
     }
     ixnLine = view.create('line3d', pts, attr);
 

@@ -276,9 +276,7 @@ JXG.extend(
                     this.setCssClass(el, el.evalVisProp('cssclass'));
                 }
 
-                if (el.evalVisProp('aria.enabled')) {
-                    this.setARIA(el);
-                }
+                this.setARIA(el);
             }
         },
 
@@ -397,7 +395,8 @@ JXG.extend(
                         el.board
                     );
                 }
-                this._updateVisual(el, { dash: false, shadow: false });
+                // Update the shadow once, including in draft and non-enhanced modes.
+                this._updateVisual(el, { shadow: true });
                 this.setShadow(el);
             }
         },
@@ -421,9 +420,10 @@ JXG.extend(
                 this.remove(node);
             }
 
-            // and make a new one
-            this.drawPoint(el);
+            // The old node's paint cannot be reused. Initialize the replacement
+            // immediately, before scheduling any later color transitions.
             Type.clearVisPropOld(el);
+            this.drawPoint(el);
 
             if (!el.visPropCalc.visible) {
                 this.display(el, false);
@@ -1445,6 +1445,10 @@ JXG.extend(
                     );
                     // Set the CSS style properties - without deleting other properties
                     for (node = 0; node < lenN; node++) if (Type.exists(el[nodeList[node]])) {
+                        if (el.type === Type.OBJECT_TYPE_INPUT && styleList[style] === "cssstyle" &&
+                            el[nodeList[node]] !== el.rendNodeInput) {
+                            continue;
+                        }
                         if (cssString !== "" && el.visPropOld[styleList[style] + '_' + node] !== cssString) {
                             cssList = Type.css2js(cssString);
                             for (prop in cssList) if (cssList.hasOwnProperty(prop)) {
@@ -1493,9 +1497,7 @@ JXG.extend(
                 this.updateInternalTextStyle(el, sc, so);
             }
 
-            if (el.evalVisProp('aria.enabled')) {
-                this.setARIA(el);
-            }
+            this.setARIA(el);
 
             return this;
         },

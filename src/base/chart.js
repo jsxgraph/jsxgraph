@@ -216,7 +216,8 @@ JXG.extend(
          * - width (optional)
          * - dir: 'horizontal' or 'vertical'
          * - colors: array of colors
-         * - labels: array of labels
+         * - withLines: draw the polygon borders, styled by the `borders` attribute
+         * - labels: array of labels that take the place of the corresponding polygon labels
          *
          * @param  {String|JXG.Board} board      The board the chart is drawn on
          * @param  {Array} x          Array of x-coordinates
@@ -228,6 +229,7 @@ JXG.extend(
             var i, text, w,
                 xp0, xp1, xp2, yp,
                 colors,
+                hasLabel,
                 pols = [],
                 p = [],
                 attr,
@@ -266,6 +268,7 @@ JXG.extend(
             attrSub = Type.copyAttributes(attributes, board.options, "chart", 'label');
 
             for (i = 0; i < x.length; i++) {
+                hasLabel = Type.exists(attr.labels) && Type.exists(attr.labels[i]);
                 if (Type.isFunction(x[i])) {
                     xp0 = makeXpFun(i, -0.5);
                     xp1 = makeXpFun(i, 0);
@@ -289,7 +292,7 @@ JXG.extend(
                     p[2] = board.create("point", [yp, xp2], hiddenPoint);
                     p[3] = board.create("point", [0, xp2], hiddenPoint);
 
-                    if (Type.exists(attr.labels) && Type.exists(attr.labels[i])) {
+                    if (hasLabel) {
                         attrSub.anchorX = function (self) {
                             return self.X() >= 0 ? "left" : 'right';
                         };
@@ -303,7 +306,7 @@ JXG.extend(
                     p[2] = board.create("point", [xp2, yp], hiddenPoint);
                     p[3] = board.create("point", [xp2, 0], hiddenPoint);
 
-                    if (Type.exists(attr.labels) && Type.exists(attr.labels[i])) {
+                    if (hasLabel) {
                         attrSub.anchorX = 'middle';
                         attrSub.anchorY = function (self) {
                             return self.Y() >= 0 ? "bottom" : 'top';
@@ -317,8 +320,12 @@ JXG.extend(
                     attr.fillcolor = colors[i % colors.length];
                 }
 
-                pols[i] = board.create("polygon", p, attr);
-                if (Type.exists(attr.labels) && Type.exists(attr.labels[i])) {
+                pols[i] = board.create(
+                    "polygon",
+                    p,
+                    hasLabel ? { ...attr, withlabel: false } : attr
+                );
+                if (hasLabel) {
                     pols[i].text = text;
                     pols[i].addChild(text);
                 }
@@ -933,13 +940,9 @@ JXG.extend(
         },
 
         /**
-         * Template for dynamic charts update.
-         * This method is used to compute new entries
-         * for the arrays this.dataX and
-         * this.dataY. It is used in update.
-         * Default is an empty method, can be overwritten
-         * by the user.
+         * Internal placeholder called by the chart's update method.
          *
+         * @private
          * @returns {JXG.Chart} Reference to this chart object.
          */
         updateDataArray: function () {
@@ -955,7 +958,7 @@ JXG.extend(
  * @elementclass various
  * @augments JXG.Chart
  * @constructor
- * @type JXG.Chart
+ * @type Array
  * @throws {Exception} If the element cannot be constructed with the given parent objects an exception is thrown.
  *
  * For more examples see
@@ -980,6 +983,10 @@ JXG.extend(
  * separated list of strings of the possible chart types
  * 'bar', 'fit', 'line',  'pie', 'point', 'radar', 'spline'.
  *
+ * For data supplied in arrays, the result contains one entry per chart style,
+ * in `chartStyle` order. The entry for `'bar'` is an array of polygons, one
+ * for each bar.
+ *
  * @see JXG.Chart#drawBar
  * @see JXG.Chart#drawFit
  * @see JXG.Chart#drawLine
@@ -990,6 +997,17 @@ JXG.extend(
  *
  * @param {Array} [x] Array of `x`-coordinates (default case, see below for alternatives)
  * @param {Array} y Array of `y`-coordinates (default case, see below for alternatives)
+ *
+ * @example <caption>Update bar heights from an external event</caption>
+ * const values = [1, 2, 3];
+ * const heights = values.map((_, i) => () => values[i]);
+ * board.create('chart', [[0, 1, 2], heights], { chartStyle: 'bar' });
+ *
+ * // Call this from an event handler after the board and chart are set up.
+ * function updateBars() {
+ *     values[1] += 1;
+ *     board.update();
+ * }
  *
  * @example <caption>Bar chart</caption>
  * board = JXG.JSXGraph.initBoard('jxgbox', {
@@ -1229,11 +1247,15 @@ JXG.createChart = function (board, parents, attributes) {
         len,
         table = Env.isBrowser ? board.document.getElementById(parents[0]) : null;
 
+    attr = Type.copyAttributes(attributes, board.options, 'chart');
+    if (attr.hasOwnProperty('colorarray') &&
+        !Type.keysToLowerCase(attributes || {}).hasOwnProperty('colors')) {
+        attr.colors = attr.colorarray;
+    }
+
     if (parents.length === 1 && Type.isString(parents[0])) {
         if (Type.exists(table)) {
             // extract the data
-            attr = Type.copyAttributes(attributes, board.options, 'chart');
-
             table = new DataSource().loadFromTable(
                 parents[0],
                 attr.withheaders,
@@ -1332,7 +1354,6 @@ JXG.createChart = function (board, parents, attributes) {
         return charts;
     }
 
-    attr = Type.copyAttributes(attributes, board.options, 'chart');
     return new JXG.Chart(board, parents, attr);
 };
 
