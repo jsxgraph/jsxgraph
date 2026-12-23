@@ -1927,10 +1927,7 @@ JXG.createPlane3D = function (board, parents, attributes) {
                 attr.polyhedron.shader.enabled = false;
             }
 
-            el.polyhedron = view.create('polyhedron3d', surface, attr.polyhedron);
-            el.addChild(el.polyhedron);
-            el.inherits.push(el.polyhedron);
-            el.polyhedron.setParents(el);
+            view._createSurfacePolyhedron(el, surface, attr.polyhedron);
         }
     }
 

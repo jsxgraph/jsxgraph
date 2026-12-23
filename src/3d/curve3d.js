@@ -489,9 +489,9 @@ JXG.createCurve3D = function (board, parents, attributes) {
     el.inherits.push(el.element2D);
     el.element2D.setParents(el);
 
-    el.element2D.prepareUpdate().update();
     if (!board.isSuspendedUpdate) {
-        el.element2D.updateVisibility().updateRenderer();
+        el.prepareUpdate().update();
+        el.element2D.fullUpdate();
     }
 
     return el;
@@ -735,6 +735,12 @@ JXG.createVectorfield3D = function (board, parents, attributes) {
     Type.extendInstanceMethodMap(el, {
         setF: "setF"
     });
+
+    // The underlying curve was created before the field sampler was installed.
+    if (!board.isSuspendedUpdate) {
+        el.prepareUpdate().update();
+        el.element2D.fullUpdate();
+    }
 
     return el;
 };

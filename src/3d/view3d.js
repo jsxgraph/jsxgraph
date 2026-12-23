@@ -265,6 +265,25 @@ JXG.extend(
         return el;
     },
 
+    // Connect the faces to their owner before the polyhedron's first redraw.
+    _createSurfacePolyhedron: function (owner, mesh, attributes) {
+        var suspended = this.board.isSuspendedUpdate;
+
+        if (!suspended) {
+            this.board.suspendUpdate();
+        }
+        try {
+            owner.polyhedron = this.create('polyhedron3d', mesh, attributes);
+            owner.addChild(owner.polyhedron);
+            owner.inherits.push(owner.polyhedron);
+            owner.polyhedron.setParents(owner);
+        } finally {
+            if (!suspended) {
+                this.board.unsuspendUpdate();
+            }
+        }
+    },
+
     /**
      * Select a single or multiple elements at once.
      * @param {String|Object|function} str The name, id or a reference to a JSXGraph 3D element in the 3D view. An object will

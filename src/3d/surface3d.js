@@ -683,12 +683,10 @@ JXG.createParametricSurface3D = function (board, parents, attributes) {
         }
 
         // Create the polyhedron representing the parametricsurface3d
-        el.polyhedron = view.create('polyhedron3d', surface, attr.polyhedron);
-        el.addChild(el.polyhedron);
-        el.inherits.push(el.polyhedron);
-        el.polyhedron.setParents(el);
+        view._createSurfacePolyhedron(el, surface, attr.polyhedron);
+    } else if (!board.isSuspendedUpdate) {
+        el.prepareUpdate().update();
     }
-    // Wireframe
     el.element2D.prepareUpdate().update();
     if (!board.isSuspendedUpdate) {
         el.element2D.updateVisibility().updateRenderer();
