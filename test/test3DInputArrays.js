@@ -61,4 +61,24 @@ describe("Reusing arrays in constructions", function () {
         var turn = view.create("transform3d", [1, [0, 0, 1], get], { type: "rotate" });
         view.create("point3d", [view.create("point3d", [1, 0, 0]), turn]);
     });
+
+    it("scales plotted vectors without scaling a shared 2D vector", function () {
+        var velocity = [2, 4], range = [0, 1, 1],
+            field = board.create("vectorfield", [function (x, y) {
+                return velocity;
+            }, range, range], { scale: 0.5 });
+        board.update();
+        expect(velocity).toEqual([2, 4]);
+        expect(field.dataY[1]).toBe(2);
+    });
+
+    it("scales plotted vectors without scaling a shared 3D vector", function () {
+        var velocity = [2, 4, 6], range = [0, 1, 1],
+            field = view.create("vectorfield3d", [function (x, y, z) {
+                return velocity;
+            }, range, range, range], { scale: 0.5 });
+        board.update();
+        expect(velocity).toEqual([2, 4, 6]);
+        expect(field.dataZ[1]).toBe(3);
+    });
 });

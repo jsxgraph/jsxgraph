@@ -684,7 +684,7 @@ JXG.createVectorfield3D = function (board, parents, attributes) {
         for (i = 0, x = start[0]; i <= steps[0]; x += delta[0], i++) {
             for (j = 0, y = start[1]; j <= steps[1]; y += delta[1], j++) {
                 for (k = 0, z = start[2]; k <= steps[2]; z += delta[2], k++) {
-                    v = this.F(x, y, z);
+                    v = this.F(x, y, z).slice();
                     nrm = Mat.norm(v);
                     if (nrm < Number.EPSILON) {
                         continue;
