@@ -783,6 +783,13 @@ JXG.JSXGraph = {
         }
         board.suspendUpdate();
 
+        // Stop parent boards from updating the freed renderer.
+        for (el in JXG.boards) {
+            if (JXG.boards[el] !== board && JXG.boards[el] && JXG.boards[el].removeChild) {
+                JXG.boards[el].removeChild(board);
+            }
+        }
+
         // Each registered object gets its own remove call, including parts of composite elements.
         board._isFreeing = true;
         try {
