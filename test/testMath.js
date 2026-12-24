@@ -355,3 +355,74 @@ describe("Interval evaluation of error functions", function () {
         expect(ia.isEmpty(ia.erfi(ia.Interval(-2, -1.1)))).toBeTrue();
     });
 });
+
+describe("Interval evaluation of functions in JessieCode terms", function () {
+    var ia = JXG.Math.IntervalArithmetic,
+        intervals = [[-2.7, -1.2], [-0.8, -0.3], [-0.4, 0.6], [0.2, 0.7], [0, 1], [1.4, 1.8], [1.2, 3.6], [-3, 4]],
+        functions = {
+            tanh: Math.tanh,
+            atanh: Math.atanh,
+            floor: Math.floor,
+            ceil: Math.ceil,
+            round: Math.round
+        };
+
+    ["cot", "acot", "asinh", "acosh", "cbrt", "ndtr", "ndtri", "sign", "factorial"].forEach(function (name) {
+        functions[name] = function (x) {
+            return JXG.Math[name](x);
+        };
+    });
+
+    Object.keys(functions).forEach(function (name) {
+        it("Encloses all values of " + name, function () {
+            intervals.forEach(function (bounds) {
+                var range = ia[name](ia.Interval(bounds[0], bounds[1])),
+                    i, x, y;
+
+                for (i = 0; i <= 50; i++) {
+                    x = bounds[0] + ((bounds[1] - bounds[0]) * i) / 50;
+                    y = functions[name](x);
+                    if (isFinite(y)) {
+                        expect(range.lo).withContext(name + "(" + x + ")").toBeLessThanOrEqual(y + 1e-12);
+                        expect(range.hi).withContext(name + "(" + x + ")").toBeGreaterThanOrEqual(y - 1e-12);
+                    }
+                }
+            });
+        });
+    });
+
+    it("Returns tight bounds", function () {
+        expect(ia.tanh(ia.Interval(-1, 2)).lo).toBeCloseTo(Math.tanh(-1), 12);
+        expect(ia.tanh(ia.Interval(-1, 2)).hi).toBeCloseTo(Math.tanh(2), 12);
+        expect(ia.acot(ia.Interval(1, 2)).lo).toBeCloseTo(Math.atan(0.5), 12);
+        expect(ia.acot(ia.Interval(1, 2)).hi).toBeCloseTo(Math.PI / 4, 12);
+        expect(ia.cot(ia.Interval(1, 2)).lo).toBeCloseTo(1 / Math.tan(2), 12);
+        expect(ia.cot(ia.Interval(1, 2)).hi).toBeCloseTo(1 / Math.tan(1), 12);
+        expect(ia.nthroot(ia.Interval(-8, 27), 3).lo).toBeCloseTo(-2, 12);
+        expect(ia.nthroot(ia.Interval(-8, 27), 3).hi).toBeCloseTo(3, 12);
+        expect(ia.isEmpty(ia.acosh(ia.Interval(-1, 0.5)))).toBeTrue();
+        expect(ia.isEmpty(ia.atanh(ia.Interval(2, 3)))).toBeTrue();
+    });
+
+    it("Plots terms with these functions with plotVersion 4", function () {
+        var container = document.createElement("div"),
+            board;
+
+        container.style.width = container.style.height = "100px";
+        document.body.appendChild(container);
+        board = JXG.JSXGraph.initBoard(container, {boundingbox: [-5, 5, 5, -5]});
+
+        spyOn(console, "log");
+        Object.keys(functions).forEach(function (name) {
+            // JXG.Math.factorial(NaN) exceeds the call stack
+            var term = name + (name === "factorial" ? "(x)" : "(sqrt(x))");
+
+            expect(function () {
+                board.create("functiongraph", [term], {plotVersion: 4});
+            }).withContext(term).not.toThrow();
+        });
+
+        JXG.JSXGraph.freeBoard(board);
+        container.remove();
+    });
+});
