@@ -1846,9 +1846,10 @@ JXG.extend(
                     // this is required in any case because otherwise the box won't be shown until the point is dragged
                     this.updateInfobox(pEl);
 
+                    // Also elements which are already highlighted, e.g. because of the keyboard focus, are below the pointer.
+                    overObjects[pId] = pEl;
                     if (!Type.exists(this.highlightedObjects[pId])) {
                         // highlight only if not highlighted
-                        overObjects[pId] = pEl;
                         pEl.highlight();
                         // triggers board event.
                         this.triggerEventHandlers(['mousehit', 'hit'], [evt, pEl, target]);
