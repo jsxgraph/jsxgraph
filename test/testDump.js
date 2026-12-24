@@ -162,6 +162,42 @@ describe("Transformed curves in board exports", function () {
     });
 });
 
+describe("3D views in board exports", function () {
+    it("warns that a 3D view can not be restored from the exported code", function () {
+        var container = document.createElement("div"),
+            board, view, warnings;
+
+        container.style.cssText = "width: 200px; height: 200px;";
+        document.body.appendChild(container);
+        board = JXG.JSXGraph.initBoard(container, {renderer: "no", resize: {enabled: false}});
+        spyOn(console, "warn");
+        try {
+            board.create("point", [1, 2]);
+            JXG.Dump.toJavaScript(board);
+            JXG.Dump.toJessie(board);
+            expect(console.warn).not.toHaveBeenCalled();
+
+            view = board.create("view3d", [[-4, -4], [8, 8], [[-1, 1], [-1, 1], [-1, 1]]], {});
+            JXG.Dump.toJSON(board);
+            expect(console.warn).not.toHaveBeenCalled();
+
+            JXG.Dump.toJavaScript(board);
+            JXG.Dump.toJessie(board);
+            warnings = console.warn.calls.allArgs().map(function (args) {
+                return args.join(" ");
+            });
+            expect(warnings.length).toBe(2);
+            warnings.forEach(function (warning) {
+                expect(warning).toContain("3D views can not be restored");
+                expect(warning).toContain(view.id);
+            });
+        } finally {
+            JXG.JSXGraph.freeBoard(board);
+            container.remove();
+        }
+    });
+});
+
 describe("Test JXG.Dump", function () {
     var board;
 

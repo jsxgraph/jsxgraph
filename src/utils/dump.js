@@ -320,6 +320,9 @@ JXG.Dump = {
 
             if (!obj.dumped && obj.dump) {
                 element.type = obj.getType();
+                if (element.type === "view3d" && json !== true) {
+                    JXG.warn("JXG.Dump: 3D views can not be restored from the exported code (view '" + obj.id + "').");
+                }
                 element.parents = obj.getParents().slice();
                 element.children = [];
 
@@ -467,6 +470,8 @@ JXG.Dump = {
 
     /**
      * Exports the construction in `board` to JessieCode.
+     * 3D views are not supported: a board that contains a {@link View3D} can not be restored
+     * from the exported code. In this case, a warning is written to the console.
      * @param {JXG.Board} board
      * @param {Boolean} [noAttributes=false] If true, output contains no attributes beside 'id' and 'name'
      * @returns {String} The construction as JessieCode code
@@ -595,6 +600,8 @@ JXG.Dump = {
 
     /**
      * Exports the construction in `board` to JavaScript.
+     * 3D views are not supported: a board that contains a {@link View3D} can not be restored
+     * from the exported code. In this case, a warning is written to the console.
      * @param {JXG.Board} board
      * @returns {String} The construction as JavaScript code
      * @see JXG.Dump#dump
