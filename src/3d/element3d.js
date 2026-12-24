@@ -139,6 +139,18 @@ JXG.extend(JXG.GeometryElement3D.prototype, {
                             changed3D = true;
                         }
                         break;
+                    case "name":
+                        // As in element.js, null is not a name. The 2D element has the same name.
+                        if (value !== null) {
+                            if (this.view.elementsByName[this.name] === this) {
+                                delete this.view.elementsByName[this.name];
+                            }
+                            this.name = value;
+                            this.view.elementsByName[this.name] = this;
+                        }
+                        this._set(key, value);
+                        attr2D[i] = value;
+                        break;
                     default:
                         if (value !== null && Type.isObject(value) && !Type.exists(value.board)) {
                             // Subobjects like shader: {...}: overwrite only the supplied values, see element.js

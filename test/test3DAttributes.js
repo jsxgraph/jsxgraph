@@ -270,4 +270,44 @@ describe("Test 3D attributes", function () {
             expect(drawn.visPropCalc.visible).toBe(true);
         });
     });
+
+    it("finds a renamed element by its new name", function () {
+        var p = view.create("point3d", [0, 0, 0], { name: "P" }),
+            q = view.create("point3d", [1, 0, 0]),
+            name = q.name,
+            solid = view.create(
+                "polyhedron3d",
+                [
+                    [
+                        [0, 0, 0],
+                        [1, 0, 0],
+                        [0, 1, 0],
+                        [0, 0, 1]
+                    ],
+                    [
+                        [0, 1, 2],
+                        [0, 1, 3]
+                    ]
+                ],
+                { name: "solid" }
+            );
+
+        p.setAttribute({ name: "S" });
+        expect(p.name).toBe("S");
+        expect(p.element2D.name).toBe("S");
+        expect(view.select("S")).toBe(p);
+        expect(view.select("P")).toBe("P");
+
+        // The old name is free, but it is given only once.
+        q.setName("T");
+        expect(view.select("T")).toBe(q);
+        expect(view.create("point3d", [2, 0, 0]).name).toBe(name);
+        expect(q.name).toBe("T");
+
+        // A polyhedron, not one of its faces
+        solid.setAttribute({ name: "tetra" });
+        expect(solid.name).toBe("tetra");
+        expect(view.select("tetra")).toBe(solid);
+        expect(view.select("solid")).toBe("solid");
+    });
 });
