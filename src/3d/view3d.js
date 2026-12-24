@@ -80,14 +80,6 @@ JXG.View3D = function (board, parents, attributes) {
     this.depthOrdered = {};
 
     /**
-     * TODO: why deleted?
-     * An array containing all geometric objects in this view in the order of construction.
-     * @type Array
-     * @private
-     */
-    // this.objectsList = [];
-
-    /**
      * An associative array / dictionary to store the objects of the board by name. The name of the object is the key and value is a reference to the object.
      * @type Object
      * @private
@@ -265,6 +257,25 @@ JXG.extend(
         return el;
     },
 
+    // Connect the faces to their owner before the polyhedron's first redraw.
+    _createSurfacePolyhedron: function (owner, mesh, attributes) {
+        var suspended = this.board.isSuspendedUpdate;
+
+        if (!suspended) {
+            this.board.suspendUpdate();
+        }
+        try {
+            owner.polyhedron = this.create('polyhedron3d', mesh, attributes);
+            owner.addChild(owner.polyhedron);
+            owner.inherits.push(owner.polyhedron);
+            owner.polyhedron.setParents(owner);
+        } finally {
+            if (!suspended) {
+                this.board.unsuspendUpdate();
+            }
+        }
+    },
+
     /**
      * Select a single or multiple elements at once.
      * @param {String|Object|function} str The name, id or a reference to a JSXGraph 3D element in the 3D view. An object will
@@ -324,7 +335,7 @@ JXG.extend(
             (Type.isFunction(s) || (Type.isObject(s) && !Type.isFunction(s.setAttribute)))
         ) {
             // It's a function or an object, but not an element
-            flist = Type.filterElements(this.objectsList, s);
+            flist = Type.filterElements(Object.values(this.objects), s);
 
             olist = {};
             l = flist.length;
@@ -614,6 +625,12 @@ JXG.extend(
             el_equiv_loss, el_flip_equiv_loss, el_interval_loss,
             bank_smax, bank_smin;
 
+        // Changing bounds restores the sliders from the angles. Pick up edits
+        // made while board updates were suspended before resetting the sliders.
+        if (!Type.exists(this._trackball) && this.anglesHaveMoved()) {
+            this.getAnglesFromSliders();
+        }
+
         // update stored trackball toggle
         this.trackballEnabled = this.evalVisProp('trackball.enabled');
 
@@ -694,11 +711,9 @@ JXG.extend(
             // wrap and clamp the azimuth and bank angle into the slider range
             this.angles.az = Mat.wrapAndClamp(this.angles.az, az_smin, az_smax, 2 * Math.PI);
             this.angles.bank = Mat.wrapAndClamp(this.angles.bank, bank_smin, bank_smax, 2 * Math.PI);
-
-            // since we're using `clamp`, angles may have changed
-            this.matrix3DRot = this.getRotationFromAngles();
         }
 
+        this.matrix3DRot = this.getRotationFromAngles();
         // restore slider positions
         this.setSlidersFromAngles();
     },
@@ -1763,8 +1778,8 @@ JXG.extend(
             dataX = [],
             dataY = [];
 
-        delta_u = (Type.evaluate(interval_u[1]) - Type.evaluate(interval_u[0])) / steps_u;
-        delta_v = (Type.evaluate(interval_v[1]) - Type.evaluate(interval_v[0])) / steps_v;
+        delta_u = steps_u === 0 ? 0 : (Type.evaluate(interval_u[1]) - Type.evaluate(interval_u[0])) / steps_u;
+        delta_v = steps_v === 0 ? 0 : (Type.evaluate(interval_v[1]) - Type.evaluate(interval_v[0])) / steps_v;
 
         for (i_u = 0; i_u <= steps_u; i_u++) {
             u = interval_u[0] + delta_u * i_u;
@@ -1887,6 +1902,10 @@ JXG.extend(
         }
         r = this.getCameraDistance();
 
+        // setValue clamps to the current bounds, even during suspendUpdate.
+        if (this.trackballEnabled !== this.evalVisProp('trackball.enabled')) {
+            this.updateAngleSliderBounds();
+        }
         this.az_slide.setValue(az);
         this.el_slide.setValue(el);
         this.board.update();
@@ -2231,11 +2250,21 @@ JXG.extend(
             view = this,
             board = this.board,
             pointerId = evt.pointerId,
+            mousePressed = evt.pointerType === 'mouse' && evt.buttons > 0,
             listeners = [],
             listen = function (node, type, handler, options) {
                     // Keep the original targets even if 'outside' changes during the drag.
                     var listener = function (event) {
                         if (type === 'wheel' || event.pointerId === pointerId) {
+                            if (type === 'pointermove' && mousePressed &&
+                                event.pointerType === 'mouse' && event.buttons === 0) {
+                                view.pointerUpHandler();
+                                // An outside move can bypass the board's own listener.
+                                if (!board._view3DPointer && board.hasPointerUp) {
+                                    board.pointerUpListener(event);
+                                }
+                                return;
+                            }
                             handler.call(view, event);
                         }
                     };

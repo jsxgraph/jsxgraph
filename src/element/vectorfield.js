@@ -238,8 +238,7 @@ JXG.createVectorField = function (board, parents, attributes) {
         for (i = 0, x = start_x; i <= steps_x; x += delta_x, i++) {
             for (j = 0, y = start_y; j <= steps_y; y += delta_y, j++) {
                 v = this.F(x, y);
-                v[0] *= scale;
-                v[1] *= scale;
+                v = [v[0] * scale, v[1] * scale];
 
                 Type.concat(this.dataX, [x, x + v[0], NaN]);
                 Type.concat(this.dataY, [y, y + v[1], NaN]);

@@ -137,8 +137,7 @@ JXG.extend(
         updateCoords: function() {
             var steps = this.evalVisProp('numberpointshigh'),
                 r, s, e, t,
-                u, i,
-                c3d;
+                u, i;
 
             this.points = [];
 
@@ -169,9 +168,7 @@ JXG.extend(
                             t = i / (steps - 1);
                             u = (1 - t) * s + t * e;
                         }
-                        c3d = this.F(u);
-                        c3d.unshift(1);
-                        this.points.push(c3d);
+                        this.points.push([1].concat(this.F(u)));
                     }
                 }
             }
@@ -203,9 +200,6 @@ JXG.extend(
             for (i = 0; i < t.length; i++) {
                 t[i].update();
             }
-            if (c3d.length === 3) {
-                c3d.unshift(1);
-            }
 
             if (this === this.baseElement) {
                 if (Type.exists(this._F)) {
@@ -216,8 +210,7 @@ JXG.extend(
             } else {
                 c3d = this.baseElement.evalF(u);
             }
-            c3d.unshift(1);
-            c3d = Mat.matVecMult(t[0].matrix, c3d);
+            c3d = Mat.matVecMult(t[0].matrix, [1].concat(c3d));
             for (i = 1; i < t.length; i++) {
                 c3d = Mat.matVecMult(t[i].matrix, c3d);
             }
@@ -489,9 +482,9 @@ JXG.createCurve3D = function (board, parents, attributes) {
     el.inherits.push(el.element2D);
     el.element2D.setParents(el);
 
-    el.element2D.prepareUpdate().update();
     if (!board.isSuspendedUpdate) {
-        el.element2D.updateVisibility().updateRenderer();
+        el.prepareUpdate().update();
+        el.element2D.fullUpdate();
     }
 
     return el;
@@ -697,9 +690,7 @@ JXG.createVectorfield3D = function (board, parents, attributes) {
                         continue;
                     }
 
-                    v[0] *= scale;
-                    v[1] *= scale;
-                    v[2] *= scale;
+                    v = [v[0] * scale, v[1] * scale, v[2] * scale];
                     Type.concat(this.dataX, [x, x + v[0], NaN]);
                     Type.concat(this.dataY, [y, y + v[1], NaN]);
                     Type.concat(this.dataZ, [z, z + v[2], NaN]);
@@ -735,6 +726,12 @@ JXG.createVectorfield3D = function (board, parents, attributes) {
     Type.extendInstanceMethodMap(el, {
         setF: "setF"
     });
+
+    // The underlying curve was created before the field sampler was installed.
+    if (!board.isSuspendedUpdate) {
+        el.prepareUpdate().update();
+        el.element2D.fullUpdate();
+    }
 
     return el;
 };

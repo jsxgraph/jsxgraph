@@ -1689,7 +1689,7 @@ JXG.createText = function (board, parents, attributes) {
 
     if (attr.rotate !== 0) {
         // This is the default value, i.e. no rotation
-        t.addRotation(attr.rotate);
+        t._setRotation(attr.rotate);
     }
 
     return t;

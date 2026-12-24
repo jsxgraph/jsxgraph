@@ -208,7 +208,10 @@ JXG.extend(
             var i, len,
                 eps = Mat.eps * Mat.eps;
 
-            this.normal = Type.evaluate(this.normalFunc);
+            this.normal = Array.from(Type.evaluate(this.normalFunc));
+            if (this.normal.length === 3) {
+                this.normal.unshift(0);
+            }
 
             // scale normal to unit length
             len = Mat.norm(this.normal);
@@ -303,9 +306,6 @@ JXG.createCircle3D = function (board, parents, attributes) {
         radius = parents[3],
         el;
 
-    if (Type.isArray(normal) && normal.length === 3) {
-        normal.unshift(0);
-    }
     // Create element
     el = new JXG.Circle3D(view, center, normal, radius, attr);
 

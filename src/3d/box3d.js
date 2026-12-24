@@ -344,6 +344,16 @@ JXG.createMesh3D = function (board, parents, attributes) {
     el.range1 = parents[4];
     el.range2 = parents[5];
 
+    // Count the intervals between multiples of the requested width.
+    function gridRange(start, end, step) {
+        var lo = start / step,
+            hi = end / step,
+            first = Math.ceil(lo - Number.EPSILON * Math.abs(lo)),
+            last = Math.floor(hi + Number.EPSILON * Math.abs(hi));
+
+        return [first * step, last * step, last - first];
+    }
+
     /**
      * @ignore
      */
@@ -363,6 +373,9 @@ JXG.createMesh3D = function (board, parents, attributes) {
 
         this.dataX = [];
         this.dataY = [];
+        if (!(step_u > 0 && step_v > 0)) {
+            return;
+        }
 
         if (Type.isFunction(this.point)) {
             q = this.point();
@@ -426,8 +439,8 @@ JXG.createMesh3D = function (board, parents, attributes) {
                     return q[2] + u * v1[2] + v * v2[2];
                 }
             ],
-            [Math.ceil(s1), Math.floor(e1), (Math.ceil(e1) - Math.floor(s1)) / step_u],
-            [Math.ceil(s2), Math.floor(e2), (Math.ceil(e2) - Math.floor(s2)) / step_v]
+            gridRange(s1, e1, step_u),
+            gridRange(s2, e2, step_v)
         );
         this.dataX = res[0];
         this.dataY = res[1];

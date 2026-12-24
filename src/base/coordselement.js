@@ -571,7 +571,7 @@ JXG.extend(
          */
         findClosestSnapValue: function (pos) {
             var i, d,
-                snapValues, snapValueDistance,
+                snapValues, snapValueDistance, tolerance,
                 snappedTo = null;
 
             // Snap the glider to snap values.
@@ -581,9 +581,12 @@ JXG.extend(
             if (Type.isArray(snapValues) &&
                 Math.abs(this._smax - this._smin) >= Mat.eps &&
                 snapValueDistance > 0.0) {
+                // Projecting from screen coordinates can move a value on
+                // the boundary a few ulps inside the attraction interval.
+                tolerance = 8 * Number.EPSILON * Math.abs(this._smax - this._smin);
                 for (i = 0; i < snapValues.length; i++) {
                     d = Math.abs(pos * (this._smax - this._smin) + this._smin - snapValues[i]);
-                    if (d < snapValueDistance) {
+                    if (d === 0 || d + tolerance < snapValueDistance) {
                         snapValueDistance = d;
                         snappedTo = i;
                     }

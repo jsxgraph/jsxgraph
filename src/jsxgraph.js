@@ -179,11 +179,12 @@ JXG.JSXGraph = {
      * Merge the user supplied attributes with the attributes in options.js
      *
      * @param {Object} attributes User supplied attributes
+     * @param {Object} [options] Board options, including any theme supplied by initBoard
      * @returns {Object} Merged attributes for the board
      *
      * @private
      */
-    _setAttributes: function (attributes, options) {
+    _setAttributes: function (attributes, options = Type.deepCopy(Options, {}, true)) {
         // merge attributes
         var attr = Type.copyAttributes(attributes, options, 'board'),
 
@@ -757,7 +758,7 @@ JXG.JSXGraph = {
             attr
         );
         this._fillBoard(board, attr, dimensions);
-        FileReader.parseString(string, board, format, true, callback);
+        FileReader.parseString(string, board, format, callback);
 
         return board;
     },

@@ -1049,46 +1049,25 @@ JXG.extend(
                 ownerDoc = this.document.ownerDocument || this.document,
                 docElement = ownerDoc.documentElement || this.document.body.parentNode,
                 docBody = ownerDoc.body,
-                container = this.containerObj,
-                zoom,
-                o;
+                container = this.containerObj;
 
-            /**
-             * During drags and origin moves the container element is usually not changed.
-             * Check the position of the upper left corner at most every 1000 msecs
-             */
-            if (
-                this.cPos.length > 0 &&
-                (this.mode === this.BOARD_MODE_DRAG ||
-                    this.mode === this.BOARD_MODE_MOVE_ORIGIN ||
-                    new Date().getTime() - this.positionAccessLast < 1000)
-            ) {
-                return this.cPos;
-            }
-            this.positionAccessLast = new Date().getTime();
-
-            // Check if getBoundingClientRect exists. If so, use this as this covers *everything*
-            // even CSS3D transformations etc.
-            // Supported by all browsers but IE 6, 7.
+            // Scrolling or a layout shift can move the board even during a drag.
+            // Reuse the border and padding calculation only at the same position.
             if (container.getBoundingClientRect) {
                 crect = container.getBoundingClientRect();
-
-                zoom = 1.0;
-                // Recursively search for zoom style entries.
-                // This is necessary for reveal.js on webkit.
-                // It fails if the user does zooming
-                o = container;
-                while (o && Type.exists(o.parentNode)) {
-                    if (
-                        Type.exists(o.style) &&
-                        Type.exists(o.style.zoom) &&
-                        o.style.zoom !== ''
-                    ) {
-                        zoom *= parseFloat(o.style.zoom);
-                    }
-                    o = o.parentNode;
+                if (this.cPos.length > 0 && this._containerRect &&
+                    crect.left === this._containerRect.left && crect.top === this._containerRect.top &&
+                    (this.mode === this.BOARD_MODE_DRAG ||
+                        this.mode === this.BOARD_MODE_MOVE_ORIGIN ||
+                        Date.now() - this.positionAccessLast < 1000)
+                ) {
+                    return this.cPos;
                 }
-                cPos = [crect.left * zoom, crect.top * zoom];
+                this._containerRect = crect;
+                this.positionAccessLast = Date.now();
+
+                // The client rectangle already includes CSS zoom.
+                cPos = [crect.left, crect.top];
 
                 // add border width
                 cPos[0] += Env.getProp(container, 'border-left-width');
@@ -1430,11 +1409,18 @@ JXG.extend(
             //for (el in this.objects) {
             for (el = 0; el < len; el++) {
                 pEl = this.objectsList[el];
+                // Handlers may have removed elements
+                if (!pEl) {
+                    break;
+                }
                 haspoint = pEl.hasPoint && pEl.hasPoint(x, y);
 
                 if (pEl.visPropCalc.visible && haspoint) {
                     pEl.triggerEventHandlers([type + 'down', 'down'], [evt]);
                     this.downObjects.push(pEl);
+                    if (pEl._pos === -1) {
+                        continue;
+                    }
                 }
 
                 if (haspoint &&
@@ -1494,7 +1480,7 @@ JXG.extend(
 
             // A one-element array is returned.
             if (this.attr.takefirst) {
-                collect.length = 1;
+                collect = collect.slice(0, 1);
                 this._drag_offset = offset[0];
             } else {
                 collect = collect.slice(-1);
@@ -1869,6 +1855,10 @@ JXG.extend(
             // Elements  below the mouse pointer which are not highlighted yet will be highlighted.
             for (el = 0; el < len; el++) {
                 pEl = this.objectsList[el];
+                // Handlers may have removed elements
+                if (!pEl) {
+                    break;
+                }
                 pId = pEl.id;
                 if (
                     Type.exists(pEl.hasPoint) &&
@@ -1897,6 +1887,10 @@ JXG.extend(
 
             for (el = 0; el < len; el++) {
                 pEl = this.objectsList[el];
+                // Handlers may have removed elements
+                if (!pEl) {
+                    break;
+                }
                 pId = pEl.id;
                 if (pEl.mouseover) {
                     if (!overObjects[pId]) {
@@ -2888,6 +2882,16 @@ JXG.extend(
                 // this._pointerClearTouches();
             }
 
+            // A missing click (e.g. after a touch drag) must not leave a
+            // previous target on the list for the next press.
+            if (!Type.evaluate(this.attr.dblclicksuppressclick)) {
+                this.clickObjects = {};
+            }
+
+            if (evt.pointerType === 'mouse') {
+                this._pressedMouse = evt.buttons > 0 ? evt : null;
+            }
+
             if (!this.hasPointerUp) {
                 if (window.navigator.msPointerEnabled) {
                     // IE10-
@@ -2957,8 +2961,8 @@ JXG.extend(
                 num: evt.pointerId,
                 X: pos[0],
                 Y: pos[1],
-                Xprev: NaN,
-                Yprev: NaN,
+                Xprev: pos[0],
+                Yprev: pos[1],
                 Xstart: [],
                 Ystart: [],
                 Zstart: []
@@ -3076,7 +3080,7 @@ JXG.extend(
          */
         _handleClicks: function(evt, evtArray) {
             var that = this,
-                el, delay, suppress;
+                el, delay, suppress, clicked;
 
             if (this.selectingMode) {
                 evt.stopPropagation();
@@ -3115,12 +3119,11 @@ JXG.extend(
                     }
                 }
 
-                // Clear list of clicked elements with a delay
-                setTimeout(function() {
-                    for (el in that.clickObjects) {
-                        if (that.clickObjects.hasOwnProperty(el)) {
-                            delete that.clickObjects[el];
-                        }
+                // A timer from an earlier press must not clear a newer list.
+                clicked = this.clickObjects;
+                setTimeout(function () {
+                    if (that.clickObjects === clicked) {
+                        that.clickObjects = {};
                     }
                 }, delay);
             }
@@ -3211,11 +3214,6 @@ JXG.extend(
          * @returns {Boolean}
          */
         pointerMoveListener: function (evt) {
-            var i, j, pos,
-                eps,
-                touchTargets,
-                type = 'mouse'; // in case of no browser
-
             if (
                 this._getPointerInputDevice(evt) === 'touch' &&
                 !this._isPointerRegistered(evt)
@@ -3226,9 +3224,35 @@ JXG.extend(
                 return this.BOARD_MODE_NONE;
             }
 
+            // A dialog can swallow pointerup. End at the last pressed position,
+            // before throttling, without treating missing button data as a release.
+            if (this._pressedMouse && evt.pointerType === 'mouse' &&
+                evt.pointerId === this._pressedMouse.pointerId) {
+                if (evt.buttons === 0) {
+                    return this.pointerUpListener(this._pressedMouse);
+                }
+                this._pressedMouse = evt;
+            }
+
             if (!this.checkFrameRate(evt)) {
+                if (this.mode === this.BOARD_MODE_DRAG || this.mode === this.BOARD_MODE_MOVE_ORIGIN) {
+                    this._pendingMoves = this._pendingMoves || {};
+                    this._pendingMoves[evt.pointerId] = evt;
+                }
                 return false;
             }
+            if (this._pendingMoves) {
+                delete this._pendingMoves[evt.pointerId];
+            }
+            return this._handlePointerMove(evt);
+        },
+
+        /** @private */
+        _handlePointerMove: function (evt) {
+            var i, j, pos,
+                eps,
+                touchTargets,
+                type = 'mouse'; // in case of no browser
 
             if (this.mode !== this.BOARD_MODE_DRAG) {
                 this.dehighlightAll();
@@ -3248,6 +3272,10 @@ JXG.extend(
             eps = this.options.precision.hasPoint * 0.3333;
 
             pos = this.getMousePosition(evt);
+            if (this._leftDuringDrag && pos[0] >= 0 && pos[0] <= this.canvasWidth &&
+                    pos[1] >= 0 && pos[1] <= this.canvasHeight) {
+                this._leftDuringDrag = false;
+            }
             // Ignore pointer move event if too close at the border
             // and setPointerCapture is off
             if (Type.evaluate(this.attr.movetarget) === null &&
@@ -3330,7 +3358,15 @@ JXG.extend(
         pointerUpListener: function (evt) {
             var i, j, found, eh,
                 touchTargets,
+                pending = evt && this._pendingMoves && this._pendingMoves[evt.pointerId],
                 updateNeeded = false;
+
+            this._pressedMouse = null;
+            this._pendingMoves = null;
+            // Apply the final throttled move before up handlers see the object.
+            if (pending && evt.type !== 'pointercancel') {
+                this._handlePointerMove(pending);
+            }
 
             this.triggerEventHandlers(['touchend', 'up', 'pointerup', 'MSPointerUp'], [evt]);
             this.displayInfobox(false);
@@ -3352,6 +3388,11 @@ JXG.extend(
 
             this.finalizeSketchCurve(evt);
             this.originMoveEnd();
+            // View3D's document listener runs after this one. Include dependent
+            // 2D elements in the existing release update of the owning pointer.
+            if (evt && this._view3DPointer && evt.pointerId === this._view3DPointer.id) {
+                this._change3DView = false;
+            }
             this.update();
 
             // selection
@@ -3399,7 +3440,8 @@ JXG.extend(
                 }
             }
 
-            if (this.hasPointerUp) {
+            // Another pointer may lift before the one rotating the view.
+            if (this.hasPointerUp && (!this._view3DPointer || this._view3DPointer.id === evt.pointerId)) {
                 if (window.navigator.msPointerEnabled) {
                     // IE10-
                     Env.removeEvent(this.document, 'MSPointerUp', this.pointerUpListener, this);
@@ -3412,6 +3454,10 @@ JXG.extend(
 
             // After one finger leaves the screen the gesture is stopped.
             this._pointerClearTouches(evt.pointerId);
+            if (this._leftDuringDrag) {
+                this._leftDuringDrag = false;
+                this.pointerLeaveListener(evt);
+            }
             if (this._getPointerInputDevice(evt) !== 'touch') {
                 this.dehighlightAll();
             }
@@ -3434,8 +3480,20 @@ JXG.extend(
          * @returns {Boolean}
          */
         pointerLeaveListener: function (evt) {
+            var board = this;
+
             this.displayInfobox(false);
             this.dehighlightAll();
+            if (this.mode === this.BOARD_MODE_DRAG) {
+                this._leftDuringDrag = true;
+            } else {
+                this.objectsList.slice().forEach(function (el) {
+                    if (el.mouseover && board.objects[el.id] === el) {
+                        el.mouseover = false;
+                        el.triggerEventHandlers(['mouseout', 'out'], [evt]);
+                    }
+                });
+            }
 
             return true;
         },
@@ -3577,8 +3635,8 @@ JXG.extend(
                             num: i,
                             X: evtTouches[i].screenX,
                             Y: evtTouches[i].screenY,
-                            Xprev: NaN,
-                            Yprev: NaN,
+                            Xprev: pos[0],
+                            Yprev: pos[1],
                             Xstart: [],
                             Ystart: [],
                             Zstart: []
@@ -4018,8 +4076,8 @@ JXG.extend(
                         {
                             X: pos[0],
                             Y: pos[1],
-                            Xprev: NaN,
-                            Yprev: NaN
+                            Xprev: pos[0],
+                            Yprev: pos[1]
                         }
                     ]
                 };
@@ -4241,6 +4299,7 @@ JXG.extend(
                 dx = Type.evaluate(this.attr.keyboard.dx) / this.unitX,
                 dy = Type.evaluate(this.attr.keyboard.dy) / this.unitY,
                 // u = 100,
+                values, value, range, step, distance, i,
                 doZoom = false,
                 done = true,
                 dir, sign = 1, sliderStep = 0, glideStep = 0,
@@ -4292,10 +4351,10 @@ JXG.extend(
                     this.clickRightArrow();
 
                     // Zoom keys
-                } else if (doZoom && evt.keyCode === 171) {
+                } else if (doZoom && [61, 107, 171, 187].indexOf(evt.keyCode) !== -1) {
                     // +
                     this.zoomIn();
-                } else if (doZoom && evt.keyCode === 173) {
+                } else if (doZoom && [109, 173, 189].indexOf(evt.keyCode) !== -1) {
                     // -
                     this.zoomOut();
                 } else if (doZoom && evt.keyCode === 79) {
@@ -4317,11 +4376,10 @@ JXG.extend(
                         dy = Type.evaluate(el.visProp.keyboardstepy);
                     }
                     if (Type.exists(el._smin)) {
-                        // Slider: keyboardStep defaults to the slider's snapWidth
+                        // Slider: without keyboardStep the step is computed from
+                        // snapWidth, snapValues, or keyboard.dx and dy below.
                         if (Type.exists(el.visProp.keyboardstep)) {
                             sliderStep = Type.evaluate(el.visProp.keyboardstep);
-                        } else if (Type.evaluate(el.visProp.snapwidth) > 0) {
-                            sliderStep = Type.evaluate(el.visProp.snapwidth);
                         }
                     } else if (el.type === Const.OBJECT_TYPE_GLIDER && Type.exists(el.position)) {
                         // Glider: all arrow keys move along the slide object in units of
@@ -4410,6 +4468,37 @@ JXG.extend(
                     !el.evalVisProp('fixed')
                 ) {
                     this.mode = this.BOARD_MODE_DRAG;
+                    if (!sliderStep && el.elType === 'slider' && el._smax !== el._smin) {
+                        // Take exactly one step along the slider, even for a
+                        // step smaller than the keyboard's pixel increment.
+                        sX = el.point2.X() - el.point1.X();
+                        sY = el.point2.Y() - el.point1.Y();
+                        range = el._smax - el._smin;
+                        sign = Math.sign((dir[0] * sX + dir[1] * sY) * range);
+                        value = el.Value();
+                        step = el.evalVisProp('snapwidth');
+                        if (!(step > 0) && sign !== 0) {
+                            // Without snapWidth the step is keyboard.dx or dy, measured along the slider.
+                            step = Math.abs((dir[0] * sX + dir[1] * sY) * range) / (sX * sX + sY * sY);
+                        }
+                        // A snap value holds the slider within snapValueDistance. Leave it in one step:
+                        // to the edge of that range or to the next snap value, whichever is nearer.
+                        values = el.evalVisProp('snapvalues');
+                        distance = el.evalVisProp('snapvaluedistance');
+                        if (sign !== 0 && Type.isArray(values) && distance > 0) {
+                            i = el.findClosestSnapValue((value + sign * step - el._smin) / range);
+                            if (i !== null && Math.abs(values[i] - value) < Mat.eps) {
+                                step = distance;
+                                for (i = 0; i < values.length; i++) {
+                                    distance = sign * (values[i] - value);
+                                    if (distance > Mat.eps && distance < step) {
+                                        step = distance;
+                                    }
+                                }
+                            }
+                        }
+                        dir = [sX * sign * step / range, sY * sign * step / range];
+                    }
                     if (Type.exists(el.coords) && !sliderStep && !glideStep) {
                         dir[0] += actPos[0];
                         dir[1] += actPos[1];
@@ -5208,11 +5297,7 @@ JXG.extend(
          * @see JXG.Board#getAllUnderMouse
          */
         getUsrCoordsOfMouse: function (evt) {
-            var cPos = this.getCoordsTopLeftCorner(),
-                absPos = Env.getPosition(evt, null, this.document),
-                x = absPos[0] - cPos[0],
-                y = absPos[1] - cPos[1],
-                newCoords = new Coords(Const.COORDS_BY_SCREEN, [x, y], this);
+            var newCoords = new Coords(Const.COORDS_BY_SCREEN, this.getMousePosition(evt), this);
 
             return newCoords.usrCoords.slice(1);
         },
@@ -5238,10 +5323,7 @@ JXG.extend(
          * @see JXG.Board#getAllUnderMouse
          */
         getAllObjectsUnderMouse: function (evt) {
-            var cPos = this.getCoordsTopLeftCorner(),
-                absPos = Env.getPosition(evt, null, this.document),
-                dx = absPos[0] - cPos[0],
-                dy = absPos[1] - cPos[1],
+            var pos = this.getMousePosition(evt),
                 elList = [],
                 el,
                 pEl,
@@ -5249,7 +5331,7 @@ JXG.extend(
 
             for (el = 0; el < len; el++) {
                 pEl = this.objectsList[el];
-                if (pEl.visPropCalc.visible && pEl.hasPoint && pEl.hasPoint(dx, dy)) {
+                if (pEl.visPropCalc.visible && pEl.hasPoint && pEl.hasPoint(pos[0], pos[1])) {
                     elList[elList.length] = pEl;
                 }
             }
@@ -5610,7 +5692,7 @@ JXG.extend(
                 this.keepaspectratio,
                 'update'
             );
-            return this.applyZoom();
+            return this.calculateSnapSizes();
         },
 
         /**
@@ -5651,7 +5733,7 @@ JXG.extend(
                 'update'
             );
 
-            return this.applyZoom();
+            return this.calculateSnapSizes();
         },
 
         /**
@@ -5679,7 +5761,7 @@ JXG.extend(
                     'reset'
                 );
             }
-            return this.applyZoom();
+            return this.calculateSnapSizes();
         },
 
         /**
@@ -5725,7 +5807,7 @@ JXG.extend(
                 'update'
             );
 
-            return this.applyZoom();
+            return this.calculateSnapSizes();
         },
 
         /**
@@ -5852,17 +5934,26 @@ JXG.extend(
             }
 
             try {
-                // remove all children.
-                for (el in object.childElements) {
-                    if (object.childElements.hasOwnProperty(el)) {
-                        object.childElements[el].board._removeObj(object.childElements[el]);
+                // Remove all children.
+                if (object.type === Const.OBJECT_TYPE_VIEW3D) {
+                    // Remove all 3D elements in a view3d
+                    for (el in object.objects) {
+                        if (object.objects.hasOwnProperty(el)) {
+                            object.removeObject(object.objects[el]);
+                        }
                     }
-                }
+                } else {
+                    for (el in object.childElements) {
+                        if (object.childElements.hasOwnProperty(el)) {
+                            object.childElements[el].board._removeObj(object.childElements[el]);
+                        }
+                    }
 
-                // Remove all children in elements like turtle
-                for (el in object.objects) {
-                    if (object.objects.hasOwnProperty(el)) {
-                        object.objects[el].board._removeObj(object.objects[el]);
+                    // Remove all children in elements like turtle
+                    for (el in object.objects) {
+                        if (object.objects.hasOwnProperty(el)) {
+                            object.objects[el].board._removeObj(object.objects[el]);
+                        }
                     }
                 }
 
@@ -7092,8 +7183,6 @@ JXG.extend(
                 this.keepaspectratio = false;
             }
 
-            this.moveOrigin(-this.unitX * (bbox[0] - offX), this.unitY * (bbox[1] + offY));
-
             if (setZoom === 'update') {
                 this.zoomX *= this.unitX / ux;
                 this.zoomY *= this.unitY / uy;
@@ -7101,6 +7190,9 @@ JXG.extend(
                 this.zoomX = Type.exists(this.attr.zoomx) ? this.attr.zoomx : 1.0;
                 this.zoomY = Type.exists(this.attr.zoomy) ? this.attr.zoomy : 1.0;
             }
+
+            // moveOrigin redraws elements that depend on the zoom factors.
+            this.moveOrigin(-this.unitX * (bbox[0] - offX), this.unitY * (bbox[1] + offY));
 
             return this;
         },
@@ -7434,7 +7526,7 @@ JXG.extend(
             }
 
             // Redraw navbar to handle the remaining show* attributes
-            node = this.containerObj.ownerDocument.getElementById(this.container + "_navigationbar");
+            node = this.containerObj && this.containerObj.ownerDocument.getElementById(this.container + "_navigationbar");
             if (Type.exists(node)) {
                 node.remove();
                 this.renderer.drawNavigationBar(this, this.attr.navbar);
