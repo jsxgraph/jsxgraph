@@ -238,4 +238,36 @@ describe("Test 3D attributes", function () {
             expect(color(changed)).toBe(color(created));
         });
     });
+
+    it("changes and hides circles", function () {
+        var circle = view.create(
+                "circle3d",
+                [
+                    [0, 0, 0],
+                    [0, 0, 1],
+                    1
+                ],
+                { strokeColor: "#0000ff" }
+            ),
+            spheres = [-0.5, 0.5].map(function (x) {
+                return view.create("sphere3d", [[x, 0, 0], 1]);
+            }),
+            intersection = view.create("intersectioncircle3d", spheres);
+
+        [circle, intersection].forEach(function (el) {
+            var drawn = el.curve.element2D;
+
+            el.setAttribute({ strokeColor: "#ff0000", strokeWidth: 7 });
+            expect(drawn.evalVisProp("strokecolor")).toBe("#ff0000");
+            expect(drawn.evalVisProp("strokewidth")).toBe(7);
+            expect(el.getAttribute("strokeWidth")).toBe(7);
+
+            el.hide();
+            expect(drawn.visPropCalc.visible).toBe(false);
+            board.update();
+            expect(drawn.visPropCalc.visible).toBe(false);
+            el.show();
+            expect(drawn.visPropCalc.visible).toBe(true);
+        });
+    });
 });
