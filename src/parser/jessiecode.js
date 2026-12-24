@@ -2574,7 +2574,13 @@ JXG.extend(JXG.JessieCode.prototype, /** @lends JXG.JessieCode.prototype */ {
         if (!Type.exists(step)) {
             step = 1;
         }
-        return Math.round(Math.random() * (max - min) / step) * step + min;
+        // Number of steps that fit between min and max. Rounding the quotient first keeps
+        // max in reach when (max - min) / step lands just below a whole number, e.g. 0.3 / 0.1.
+        var n = Math.floor(Math.round((max - min) / step * 1e9) / 1e9);
+
+        // Pick one of the n + 1 values with equal chance. Rounding random * n gave
+        // min and max half the chance of each value in between.
+        return Math.floor(Math.random() * (n + 1)) * step + min;
     },
 
     DDD: function (f) {
