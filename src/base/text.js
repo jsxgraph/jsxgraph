@@ -450,6 +450,7 @@ JXG.extend(
                     that = this;
                     window.setTimeout(function () {
                         that.size = [node.offsetWidth, node.offsetHeight];
+                        that._isSizeOutdated = that.htmlStr !== that.plaintext;
 
                         // This would be the way to determine the height of a MathJax formula
                         // rendered with SVG (i.e. using tex-svg-nofont).
@@ -488,6 +489,7 @@ JXG.extend(
                     that = this;
                     window.setTimeout(function () {
                         try {
+                            that._isSizeOutdated = that.htmlStr !== that.plaintext;
                             tmp = node.getBBox();
                             that.size = [tmp.width, tmp.height];
                             that.needsUpdate = true;
@@ -691,7 +693,15 @@ JXG.extend(
             ) {
                 this.setAutoPosition().updateConstraint();
             }
-            return this.updateRendererGeneric('updateText');
+            this.updateRendererGeneric('updateText');
+
+            // The renderer does not write the content of a hidden text. If the content was changed
+            // in the meantime, the size can be determined only after the text is visible again.
+            if (this._isSizeOutdated && this.htmlStr === this.plaintext) {
+                this._isSizeOutdated = false;
+                this.updateSize();
+            }
+            return this;
         },
 
         /**
