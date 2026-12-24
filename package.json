@@ -4,8 +4,11 @@
   "homepage": "https://jsxgraph.org",
   "version": "1.14.4",
   "exports": {
-    "types": "./src/index.d.ts",
-    "default": "./src/index.js"
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./distrib/*": "./distrib/*"
   },
   "main": "./distrib/jsxgraphcore.js",
   "module": "./src/index.js",
