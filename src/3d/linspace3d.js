@@ -1865,6 +1865,11 @@ JXG.createPlane3D = function (board, parents, attributes) {
                     }
                 }
 
+                // setAttribute() may change the colormap later.
+                el.element2D.on('attribute:colormap', function () {
+                    staticColorMap = false;
+                });
+
                 attr.polyhedron.fillcolorarray = [];
                 attr.polyhedron.fillcolor = (self) => {
                     var j, hsl,
