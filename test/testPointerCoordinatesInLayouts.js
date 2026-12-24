@@ -27,7 +27,7 @@
     and <https://opensource.org/licenses/MIT/>.
  */
 
-describe("Board pointer coordinates", function () {
+describe("Board pointer coordinates in zoomed and scaled layouts", function () {
     var wrapper, box, board;
 
     beforeEach(function () {

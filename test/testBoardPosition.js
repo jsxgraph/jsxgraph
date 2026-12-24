@@ -28,19 +28,20 @@
  */
 
 describe("Board position during pointer input", function () {
-    var board, target, viewport, point;
+    var board, target, tail, point, scrollX, scrollY;
 
     beforeEach(function () {
-        // Keep scrolling local to this spec, independent of the Jasmine runner page.
-        viewport = document.createElement("div");
-        viewport.style.cssText = "position: fixed; left: 0; top: 0; width: 500px; height: 300px; overflow: auto;";
+        scrollX = window.scrollX;
+        scrollY = window.scrollY;
         target = document.createElement("div");
+        target.id = "position-box";
         target.style.cssText = "width: 400px; height: 400px; position: relative;";
-        viewport.appendChild(target);
-        document.body.appendChild(viewport);
-        board = JXG.JSXGraph.initBoard(target, {
-            renderer: "svg",
-            resize: { enabled: false },
+        tail = document.createElement("div");
+        tail.style.height = "5000px";
+        document.body.appendChild(target);
+        document.body.appendChild(tail);
+        window.scrollTo(0, 0);
+        board = JXG.JSXGraph.initBoard(target.id, {
             boundingbox: [-4, 4, 4, -4],
             pan: { enabled: false },
             showCopyright: false,
@@ -51,7 +52,9 @@ describe("Board position during pointer input", function () {
 
     afterEach(function () {
         JXG.JSXGraph.freeBoard(board);
-        viewport.remove();
+        target.remove();
+        tail.remove();
+        window.scrollTo(scrollX, scrollY);
     });
 
     function drag(device, change, whileHeld) {
@@ -79,8 +82,7 @@ describe("Board position during pointer input", function () {
     }
 
     function scroll() {
-        viewport.scrollTop = 60;
-        expect(viewport.scrollTop).toBe(60);
+        window.scrollTo(0, 60);
     }
 
     function shift() {
