@@ -355,3 +355,40 @@ describe("Interval evaluation of error functions", function () {
         expect(ia.isEmpty(ia.erfi(ia.Interval(-2, -1.1)))).toBeTrue();
     });
 });
+
+describe("Trust region steps with undefined objective values", function () {
+    var nlp = JXG.Math.Nlp;
+
+    function objective(n, m, x, con) {
+        if (m) {
+            con[0] = x[0] + 3;
+            con[1] = 3 - x[0];
+        }
+        return x[0] < 0 ? NaN : x[0];
+    }
+
+    it("Returns the incumbent when the unconstrained step cycles", function () {
+        var x = [0.402],
+            product = nlp.DOT_PRODUCT_ROW_COL,
+            calls = 0;
+
+        // Bound the regression itself so a failure cannot hang the suite.
+        spyOn(nlp, "DOT_PRODUCT_ROW_COL").and.callFake(function () {
+            if (++calls > 1000) {
+                throw new Error("Trust region step did not terminate");
+            }
+            return product.apply(nlp, arguments);
+        });
+        expect(nlp.FindMinimum(objective, 1, 0, x, 0.6, 1e-7, 0, 200))
+            .toBe(nlp.DivergingRoundingErrors);
+        expect(x[0]).toBe(0.402);
+    });
+
+    it("Allows a constrained search to recover after the same undefined trial", function () {
+        var x = [0.402];
+
+        expect(nlp.FindMinimum(objective, 1, 2, x, 0.6, 1e-7, 0, 200)).toBe(nlp.Normal);
+        expect(x[0]).toBeCloseTo(-9.674072240861846e-9, 14);
+        expect(nlp.lastNumberOfEvaluations).toBe(50);
+    });
+});

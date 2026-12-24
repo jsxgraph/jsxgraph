@@ -550,6 +550,10 @@ JXG.Math.Nlp = {
                         //     Calculate DX = x(*)-x(0).
                         //     Branch if the length of DX is less than 0.5*RHO.
                         ifull = this.trstlp(n, m, a, con, rho, dx);
+                        if (ifull === null) {
+                            status = this.DivergingRoundingErrors;
+                            break L_40;
+                        }
                         if (!ifull) {
                             temp = 0.0;
                             for (k = 1; k <= n; ++k) {
@@ -835,6 +839,7 @@ JXG.Math.Nlp = {
             vmultd = this.arr(2 + m),
             iact = this.arr(2 + m),
             mcon = m,
+            restarts = 0,
             nact = 0,
             icon, resmax,
             i, k, first, optold, icount,
@@ -1293,6 +1298,12 @@ JXG.Math.Nlp = {
 
                 if (step === stpful) {
                     return true;
+                }
+                // Only stage one can shorten the step. A NaN in stage two
+                // restarts it with a fresh cycling counter. Allow active-set
+                // changes to finish, but stop repeated failed restarts.
+                if (mcon > m && ++restarts > n + m + 1) {
+                    return null;
                 }
             } while (endless);
 
