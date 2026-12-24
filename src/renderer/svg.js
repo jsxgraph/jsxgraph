@@ -116,6 +116,14 @@ JXG.SVGRenderer = function (container, dim) {
     this.svgRoot.appendChild(this.defs);
 
     /**
+     * Functions which set changed colors, see {@link JXG.SVGRenderer#_setAttribute}. They are waiting
+     * for the timer or for an export.
+     * @type Array
+     * @private
+     */
+    this._delayedWrites = [];
+
+    /**
      * Filters are used to apply shadows.
      * @type Node
      * @see https://www.w3.org/TR/SVG2/struct.html#DefsElement
@@ -1513,7 +1521,9 @@ JXG.extend(
          *
          * @param {Function} setFunc       Some function which usually sets some attributes
          * @param {String} testAttribute If this string is the empty string  the function is called immediately,
-         *                               otherwise it is called in a setImeout.
+         *                               otherwise it is called in a setImeout, together with all functions
+         *                               which are waiting at that time.
+         * @see JXG.SVGRenderer#_doDelayedWrites
          * @see JXG.SVGRenderer#setObjectFillColor
          * @see JXG.SVGRenderer#setObjectStrokeColor
          * @see JXG.SVGRenderer#_setArrowColor
@@ -1523,7 +1533,26 @@ JXG.extend(
             if (testAttribute === "") {
                 setFunc();
             } else {
-                window.setTimeout(setFunc, 1);
+                this._delayedWrites.push(setFunc);
+                if (this._delayedWrites.length === 1) {
+                    window.setTimeout(this._doDelayedWrites.bind(this), 1);
+                }
+            }
+        },
+
+        /**
+         * Call all functions which have been delayed by {@link JXG.SVGRenderer#_setAttribute} in their order.
+         *
+         * @see JXG.SVGRenderer#dumpToDataURI
+         * @private
+         */
+        _doDelayedWrites: function () {
+            var i,
+                writes = this._delayedWrites;
+
+            this._delayedWrites = [];
+            for (i = 0; i < writes.length; i++) {
+                writes[i]();
             }
         },
 
@@ -2343,6 +2372,9 @@ JXG.extend(
          *
          */
         dumpToDataURI: function (ignoreTexts) {
+            // The export has to show the colors of the last update, too.
+            this._doDelayedWrites();
+
             var svgRoot = this.svgRoot,
                 btoa = window.btoa || Base64.encode,
                 svg, i, len, str,
