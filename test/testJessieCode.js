@@ -205,4 +205,26 @@ describe("Test JessieCode", function () {
         expect(p.Y()).toEqual(2);
     });
 
+    it("Jessiecode randint gives every value the same chance", function() {
+        var counts = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0},
+            i, r;
+
+        // Math.random() swept evenly over [0, 1): each value of a die should get 1/6 of it.
+        spyOn(Math, 'random');
+        for (i = 0; i < 600; i++) {
+            r = (i + 0.5) / 600;
+            Math.random.and.returnValue(r);
+            counts[board.jc.randint(1, 6)]++;
+        }
+        expect(counts).toEqual({1: 100, 2: 100, 3: 100, 4: 100, 5: 100, 6: 100});
+    });
+
+    it("Jessiecode randint keeps the steps inside the range", function() {
+        spyOn(Math, 'random').and.returnValue(0.999);
+        expect(board.jc.randint(0, 0.3, 0.1)).toBeCloseTo(0.3, 12);
+        expect(board.jc.randint(0, 10, 4)).toEqual(8);
+        Math.random.and.returnValue(0);
+        expect(board.jc.randint(-3, 3)).toEqual(-3);
+    });
+
 });
