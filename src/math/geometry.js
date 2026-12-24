@@ -4488,6 +4488,14 @@ JXG.extend(
             return [1, target.X.apply(target, params), target.Y.apply(target, params), target.Z.apply(target, params)];
         },
 
+        /**
+         * Orthogonal projection of a 3D point onto a plane.
+         *
+         * @param {Array} point Coordinates [x, y, z]
+         * @param {Array} normal Normal of the plane, array of length 3. It does not have to be a unit vector.
+         * @param {Array} [foot=[0,0,0]] Coordinates [x, y, z] of a point on the plane
+         * @returns {Array} Coordinates [x, y, z] of the projected point
+         */
         project3DTo3DPlane: function (point, normal, foot) {
             // TODO: homogeneous 3D coordinates
             var sol = [0, 0, 0],
@@ -4501,9 +4509,9 @@ JXG.extend(
             le = Mat.norm(normal);
             d1 = Mat.innerProduct(point, normal, 3);
             d2 = Mat.innerProduct(foot, normal, 3);
-            // (point - lbda * normal / le) * normal / le == foot * normal / le
-            // => (point * normal - foot * normal) ==  lbda * le
-            lbda = (d1 - d2) / le;
+            // (point - lbda * normal) * normal == foot * normal
+            // => (point * normal - foot * normal) == lbda * le * le
+            lbda = (d1 - d2) / (le * le);
             sol = Mat.axpy(-lbda, normal, point);
 
             return sol;

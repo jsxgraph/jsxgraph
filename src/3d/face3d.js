@@ -266,9 +266,9 @@ JXG.extend(
         },
 
         update: function () {
-            var i, le,
+            var i, j, le,
                 phdr, nrm,
-                p1, p2,
+                p1, p2, a, b,
                 face;
 
             if (this.needsUpdate && !this.view.board._change3DView) {
@@ -288,18 +288,30 @@ JXG.extend(
                     return this;
                 }
 
-                // Update spanning vectors
+                // Update spanning vectors.
+                // If they are parallel, e.g. at the pole of a sphere where two vertices
+                // of a face coincide, continue with the next vertices.
                 p1 = phdr.coords[face[0]];
-                p2 = phdr.coords[face[1]];
-                this.vec1 = [p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2], p2[3] - p1[3]];
+                j = 1;
+                do {
+                    p2 = phdr.coords[face[j]];
+                    this.vec1 = [p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2], p2[3] - p1[3]];
 
-                p2 = phdr.coords[face[2]];
-                this.vec2 = [p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2], p2[3] - p1[3]];
+                    p2 = phdr.coords[face[j + 1]];
+                    this.vec2 = [p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2], p2[3] - p1[3]];
 
-                // Update Hesse form, i.e. normal and d
-                this.normal = Mat.crossProduct(this.vec1.slice(1), this.vec2.slice(1));
-                nrm = Mat.norm(this.normal);
-                this.normal.unshift(0);
+                    // Cross the spatial components directly in homogeneous coordinates.
+                    a = this.vec1;
+                    b = this.vec2;
+                    this.normal = [
+                        0,
+                        a[2] * b[3] - a[3] * b[2],
+                        a[3] * b[1] - a[1] * b[3],
+                        a[1] * b[2] - a[2] * b[1]
+                    ];
+                    nrm = Mat.norm(this.normal);
+                    j++;
+                } while (nrm <= 1.e-12 && j < le - 1);
 
                 if (Math.abs(nrm) > 1.e-12) {
                     for (i = 1; i < 4; i++) {
