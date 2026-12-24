@@ -1260,7 +1260,7 @@ JXG.Options = {
         /**
          * Show a button which allows to clear all traces of a board.
          * This button can be accessed by JavaScript or CSS with
-         * the ID `"{board_id}_navigation_button_cleartraces"` or by the CSS classes
+         * the ID `"{container_id}_navigation_cleartraces"` or by the CSS classes
          * `JXG_navigation_button"` or
          * `JXG_navigation_button_cleartraces"`.
          *
@@ -1286,7 +1286,7 @@ JXG.Options = {
         /**
          * Show a button in the navigation bar to start fullscreen mode.
          * This button can be accessed by JavaScript or CSS with
-         * the ID `"{board_id}_navigation_button_fullscreen"` or by the CSS classes
+         * the ID `"{container_id}_navigation_fullscreen"` or by the CSS classes
          * `JXG_navigation_button"` or
          * `JXG_navigation_button_fullscreen"`.
          *
@@ -1333,10 +1333,10 @@ JXG.Options = {
          * Display of navigation arrows and zoom buttons in the navigation bar.
          *
          * The navigation bar has the
-         * the ID `"{board_id}_navigation"` and the CSS class
+         * the ID `"{container_id}_navigationbar"` and the CSS class
          * `JXG_navigation"`.
          * The individual buttons can be accessed by JavaScript or CSS with
-         * the ID `"{board_id}_navigation_button_{type}"` or by the CSS classes
+         * the ID `"{container_id}_navigation_{type}"` or by the CSS classes
          * `JXG_navigation_button"` or
          * `JXG_navigation_button_{type}"`, where `{type}`
          * is one of `left`, `right`, or `up`, `down`,
@@ -1355,7 +1355,7 @@ JXG.Options = {
          * Show a button in the navigation bar to force reload of a construction.
          * Works only with the JessieCode tag.
          * This button can be accessed by JavaScript or CSS with
-         * the ID `"{board_id}_navigation_button_reload"` or by the CSS classes
+         * the ID `"{container_id}_navigation_reload"` or by the CSS classes
          * `JXG_navigation_button"` or
          * `JXG_navigation_button_reload"`.
          *
@@ -1370,7 +1370,7 @@ JXG.Options = {
         /**
          * Show a button in the navigation bar to enable screenshots.
          * This button can be accessed by JavaScript or CSS with
-         * the ID `"{board_id}_navigation_button_screenshot"` or by the CSS classes
+         * the ID `"{container_id}_navigation_screenshot"` or by the CSS classes
          * `JXG_navigation_button"` or
          * `JXG_navigation_button_screenshot"`.
          *
@@ -1387,7 +1387,7 @@ JXG.Options = {
          * showNavigation has to be set to true.
          *
          * The individual buttons can be accessed by JavaScript or CSS with
-         * the ID `"{board_id}_navigation_button_{type}"` or by the CSS classes
+         * the ID `"{container_id}_navigation_{type}"` or by the CSS classes
          * `JXG_navigation_button"` or
          * `JXG_navigation_button_{type}"`, where `{type}`
          * is `in`, `100`, or `out`.
