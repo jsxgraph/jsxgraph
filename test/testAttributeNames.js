@@ -28,4 +28,16 @@ describe("Repeated attribute names", function () {
         expect(values).toEqual([11, 12, 17, undefined]);
         expect(count).toBeLessThan(2);
     });
+
+    it("accepts names that also occur on an object prototype", function () {
+        var get = JXG.GeometryElement.prototype.evalVisProp,
+            owner = { visProp: Object.create(null) };
+
+        owner.visProp.constructor = 3;
+        owner.visProp.__proto__ = 5;
+        expect(get.call(owner, "constructor")).toBe(3);
+        expect(get.call(owner, "__proto__")).toBe(5);
+        owner.visProp.constructor = 7;
+        expect(get.call(owner, "constructor")).toBe(7);
+    });
 });

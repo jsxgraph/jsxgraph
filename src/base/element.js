@@ -44,7 +44,8 @@ import Type from "../utils/type.js";
 
 // The global and board shadow options can both be replaced by booleans.
 var defaultShadow = Type.deepCopy(Options.elements.shadow),
-    attributeNames = new Map();
+    attributeNames = Object.create(null),
+    attributeCount = 0;
 
 /**
  * Constructs a new GeometryElement object.
@@ -1649,7 +1650,7 @@ JXG.extend(
          */
         evalVisProp: function (key) {
             var val, arr, i, le, e, o, found, lists, entry, list,
-                name = attributeNames.get(key);
+                name = typeof key === 'string' && attributeNames[key];
 
             // Only the spelling is shared. The value can change on every read.
             if (!name) {
@@ -1658,8 +1659,9 @@ JXG.extend(
                     name.parts = name.lower.split('.');
                 }
                 // Pages may supply arbitrary names.
-                if (typeof key === 'string' && key.length <= 128 && attributeNames.size < 512) {
-                    attributeNames.set(key, name);
+                if (typeof key === 'string' && key.length <= 128 && attributeCount < 512) {
+                    attributeNames[key] = name;
+                    attributeCount++;
                 }
             }
             key = name.lower;
