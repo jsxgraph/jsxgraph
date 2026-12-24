@@ -593,6 +593,33 @@ JXG.extend(
         },
 
         /**
+         * In a page which is written from right to left, let the content decide on the direction of the text:
+         * numbers and coordinates are read from left to right.
+         * @private
+         */
+        _useContentDirection: function () {
+            var board = this.board;
+
+            if (!Type.exists(this.rendNode)) {
+                return;
+            }
+            if (!Type.exists(board._isRTL)) {
+                // Read the style only once for each board, since the browser has to compute it.
+                board._isRTL = Env.getStyle(board.containerObj, 'direction') === 'rtl';
+            }
+            if (!board._isRTL) {
+                return;
+            }
+            if (this.evalVisProp('display') === 'html') {
+                this.rendNode.setAttribute('dir', 'auto');
+            } else {
+                // The direction also determines the meaning of the attribute text-anchor.
+                this.rendNode.setAttribute('direction', 'ltr');
+                this.rendNode.setAttribute('unicode-bidi', 'plaintext');
+            }
+        },
+
+        /**
          * Return the width of the text element.
          * @returns {Array} [width, height] in pixel
          */
