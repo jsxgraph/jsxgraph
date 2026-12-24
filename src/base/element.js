@@ -43,7 +43,9 @@ import Color from "../utils/color.js";
 import Type from "../utils/type.js";
 
 // The global and board shadow options can both be replaced by booleans.
-var defaultShadow = Type.deepCopy(Options.elements.shadow);
+var defaultShadow = Type.deepCopy(Options.elements.shadow),
+    attributeNames = Object.create(null),
+    attributeCount = 0;
 
 /**
  * Constructs a new GeometryElement object.
@@ -1647,19 +1649,26 @@ JXG.extend(
          * @see JXG#evaluate
          */
         evalVisProp: function (key) {
-            var val, arr, i, le,
-                e, o, found,
-                // Handle 'inherit':
-                lists = [this.descendants, this.ancestors],
-                entry, list;
+            var val, arr, i, le, e, o, found, lists, entry, list,
+                name = typeof key === 'string' && attributeNames[key];
 
-            key = key.toLowerCase();
-            if (key.indexOf('.') === -1) {
-                // e.g. 'visible'
+            // Only the spelling is shared. The value can change on every read.
+            if (!name) {
+                name = { lower: key.toLowerCase(), parts: null };
+                if (name.lower.indexOf('.') >= 0) {
+                    name.parts = name.lower.split('.');
+                }
+                // Pages may supply arbitrary names.
+                if (typeof key === 'string' && key.length <= 128 && attributeCount < 512) {
+                    attributeNames[key] = name;
+                    attributeCount++;
+                }
+            }
+            key = name.lower;
+            arr = name.parts;
+            if (!arr) {
                 val = this.visProp[key];
             } else {
-                // e.g. label.visible
-                arr = key.split('.');
                 le = arr.length;
                 val = this.visProp;
                 for (i = 0; i < le; i++) {
@@ -1693,6 +1702,7 @@ JXG.extend(
                 (key !== 'visible' &&   // 'visible' is treated separately (for historic reasons)
                  key !== 'showinfobox') // 'inherits' from board (not any ancestor or descendant)
             ) {
+                lists = [this.descendants, this.ancestors];
                 for (entry in lists) if (lists.hasOwnProperty(entry)) {
                     list = lists[entry];
                     found = false;
