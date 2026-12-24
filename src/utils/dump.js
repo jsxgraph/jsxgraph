@@ -424,24 +424,25 @@ JXG.Dump = {
 
     /**
      * Transformations have no board ID. Recreate static 2D transformations
-     * inline so the exported point still follows its base point.
+     * inline so the exported point or curve still follows its base element.
      * @private
      */
     _scriptParents: function (board, element, jessie) {
-        var point, i, t, values, transforms, numeric,
+        var el, base, i, t, values, transforms, numeric,
             parents = element.parents.join(", ");
 
-        if (element.type !== "point" || element.parents.length !== 1) {
+        if ((element.type !== "point" && element.type !== "curve") || element.parents.length !== 1) {
             return parents;
         }
-        point = board.objects[element.attributes.id];
-        if (!point.baseElement || point.baseElement === point || !point.transformations.length) {
+        el = board.objects[element.attributes.id];
+        base = element.type === "point" ? el.baseElement : el._transformationSource;
+        if (!base || base === el || !el.transformations.length) {
             return parents;
         }
 
         transforms = [];
-        for (i = 0; i < point.transformations.length; i++) {
-            t = point.transformations[i];
+        for (i = 0; i < el.transformations.length; i++) {
+            t = el.transformations[i];
             // Matrix and affinematrix take nested arrays, so isNumericMatrix
             // is false even when every entry is a constant.
             numeric = t.isNumericMatrix ||
