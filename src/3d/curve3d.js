@@ -713,9 +713,9 @@ JXG.createVectorfield3D = function (board, parents, attributes) {
                             y + v[1] - leg_y * Math.sin(phi) * Math.cos(theta2),
                             NaN]);
                         Type.concat(this.dataZ, [
-                            z + v[2] - leg_z * Math.sin(theta2),
-                            z + v[2],
                             z + v[2] - leg_z * Math.sin(theta1),
+                            z + v[2],
+                            z + v[2] - leg_z * Math.sin(theta2),
                             NaN]);
                     }
                 }

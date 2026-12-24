@@ -52,4 +52,23 @@ describe("Vectorfield3D", function () {
             }).toThrowError(/Can't create vector field 3D/);
         });
     });
+
+    it("opens the arrow head by the same angle for every direction", function () {
+        [[1, 0, 0], [1, 0, 0.5], [1, 0, 1], [1, 2, -1], [0, 0, 1]].forEach(function (v) {
+            var angle = Math.PI / 6,
+                field = view.create("vectorfield3d", [function (x, y, z) { return v; }, steps, steps, steps], {
+                    arrowhead: { size: 5, angle: angle }
+                });
+
+            // The shaft and a gap come first, then leg, tip and leg of the head.
+            [3, 5].forEach(function (i) {
+                var leg = ["dataX", "dataY", "dataZ"].map(function (key) {
+                    return field[key][4] - field[key][i];
+                });
+
+                expect(JXG.Math.norm(leg)).toBeCloseTo(5 / board.unitX, 10);
+                expect(JXG.Math.innerProduct(leg, v, 3) / JXG.Math.norm(leg) / JXG.Math.norm(v)).toBeCloseTo(Math.cos(angle), 10);
+            });
+        });
+    });
 });
