@@ -10310,6 +10310,7 @@ JXG.Options = {
         /**
          * If set to true, the text is parsed and evaluated.
          * For labels parse==true results in converting names of the form k_a to subscripts.
+         * This needs HTML tags: texts with display=='internal' show the name as it is.
          * If the text is given by string and parse==true, the string is parsed as
          * JessieCode expression.
          *

@@ -523,12 +523,12 @@ JXG.extend(
         },
 
         /**
-         * Replace _{} by &lt;sub&gt;
+         * Replace _{} by &lt;sub&gt;. Internal texts can not contain HTML tags and stay as they are.
          * @param {String} te String containing _{}.
          * @returns {String} Given string with _{} replaced by &lt;sub&gt;.
          */
         replaceSub: function (te) {
-            if (!te.indexOf) {
+            if (!te.indexOf || this.evalVisProp('display') === 'internal') {
                 return te;
             }
 
@@ -557,12 +557,12 @@ JXG.extend(
         },
 
         /**
-         * Replace ^{} by &lt;sup&gt;
+         * Replace ^{} by &lt;sup&gt;. Internal texts can not contain HTML tags and stay as they are.
          * @param {String} te String containing ^{}.
          * @returns {String} Given string with ^{} replaced by &lt;sup&gt;.
          */
         replaceSup: function (te) {
-            if (!te.indexOf) {
+            if (!te.indexOf || this.evalVisProp('display') === 'internal') {
                 return te;
             }
 
