@@ -310,4 +310,32 @@ describe("Test 3D attributes", function () {
         expect(view.select("tetra")).toBe(solid);
         expect(view.select("solid")).toBe("solid");
     });
+
+    it("hides a slider with its view, also if it is shown by a function or later", function () {
+        var other = board.create("view3d", [[-2, -2], [4, 4], [[-1, 1], [-1, 1], [-1, 1]]], {
+                az: {
+                    slider: {
+                        visible: function () {
+                            return true;
+                        }
+                    }
+                }
+            }),
+            isShown = function (v) {
+                return [v.az_slide, v.az_slide.baseline, v.az_slide.label].map(function (el) {
+                    return el.visPropCalc.visible;
+                });
+            };
+
+        view.az_slide.setAttribute({ visible: true });
+        [view, other].forEach(function (v) {
+            expect(isShown(v)).toEqual([true, true, true]);
+            v.hide();
+            expect(isShown(v)).toEqual([false, false, false]);
+            board.update();
+            expect(isShown(v)).toEqual([false, false, false]);
+            v.show();
+            expect(isShown(v)).toEqual([true, true, true]);
+        });
+    });
 });

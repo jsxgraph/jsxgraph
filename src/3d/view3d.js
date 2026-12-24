@@ -797,7 +797,7 @@ JXG.extend(
     update: function () {
         var r, stretch,
             mat2D, objectToClip, size,
-            dx, dy;
+            dx, dy, hidden;
             // objectsList;
 
         if (
@@ -809,6 +809,13 @@ JXG.extend(
             this.needsUpdate = false;
             return this;
         }
+
+        // The sliders are elements of the board. Whatever their own attribute
+        // 'visible' says, they are hidden together with the view.
+        hidden = this.evalVisProp('visible') === false;
+        this.az_slide.hiddenByParent = hidden;
+        this.el_slide.hiddenByParent = hidden;
+        this.bank_slide.hiddenByParent = hidden;
 
         mat2D = [
             [1, 0, 0],
