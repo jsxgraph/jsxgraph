@@ -2165,7 +2165,7 @@ JXG.extend(Options, {
          * @attribute
          * @type Object
          * @default {
-         *   enabled: false,
+         *   enabled: true,
          *   layers: [12, 13]
          * }
          */
