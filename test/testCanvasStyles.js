@@ -76,6 +76,21 @@ describe("CanvasStyles", function () {
         });
     });
 
+    [
+        ["#00ff00", 1], ["green", 1], ["rgb(0, 255, 0)", 1], ["hsl(120, 100%, 50%)", 1],
+        ["rgba(0, 255, 0, 0.5)", 0.5], ["hsla(120, 100%, 50%, 0.5)", 0.5], ["#00ff0080", 0.5]
+    ].forEach(function (color) {
+        it("applies the second opacity to the gradient color " + color[0], function () {
+            init({renderer: "canvas"});
+            board.create("circle", [[0, 0], 4], {
+                gradient: "linear", strokeWidth: 0, fillOpacity: 1, fillColor: "#ff0000",
+                gradientSecondColor: color[0], gradientSecondOpacity: 0.6
+            });
+            board.update();
+            expect(Math.abs(alpha(358, 200) - 255 * 0.6 * color[1])).toBeLessThan(8);
+        });
+    });
+
     it("centres a square point's outline on all four sides", function () {
         init({renderer: "canvas"});
         board.create("point", [0, 0], {face: "[]", size: 20, strokeWidth: 8,
