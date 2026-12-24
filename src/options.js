@@ -1479,6 +1479,7 @@ JXG.Options = {
          * Title string for the board.
          * Primarily used in an invisible text element for assistive technologies.
          * The title is implemented with the attribute 'aria-label' in the JSXGraph container.
+         * Without a title, an 'aria-label' which is already set in the container is kept.
          *
          * Content should be accessible to all users, not just to those with
          * screen readers. Consider instead adding a text element with the title and add the attribute

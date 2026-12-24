@@ -245,7 +245,7 @@ JXG.JSXGraph = {
      */
     _setARIA: function (container, attr) {
         var doc = attr.document,
-            node_jsx;
+            node_jsx, label;
             // Unused variables, made obsolete in db3e50f4dfa8b86b1ff619b578e243a97b41151c
             // doc_glob,
             // newNode,
@@ -261,8 +261,15 @@ JXG.JSXGraph = {
             }
 
         node_jsx = (Type.isString(container)) ? doc.getElementById(container) : container;
-        node_jsx.setAttribute("role", 'region');
-        node_jsx.setAttribute("aria-label", attr.title);              // set by initBoard( {title:})
+        // Keep the role and, if there is no title, the label which the author gave to the container.
+        if (!node_jsx.getAttribute("role")) {
+            node_jsx.setAttribute("role", 'region');
+        }
+        label = node_jsx.getAttribute("aria-label");
+        if (attr.title || !label || (node_jsx._jxgAttr && label === node_jsx._jxgAttr.title)) {
+            node_jsx.setAttribute("aria-label", attr.title);              // set by initBoard( {title:})
+        }
+        node_jsx._jxgAttr = attr; // Contains the title of this board, also if it is changed later
 
         // doc_glob = node_jsx.ownerDocument; // This is the window.document element, needed below.
         // parent = node_jsx.parentNode;
