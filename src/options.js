@@ -6618,8 +6618,7 @@ JXG.Options = {
         anchorY: 'middle',           //  'top', 'middle', or 'bottom': vertical alignment
         //  of the text.
         cssClass: 'JXGinfobox',
-        rotate: 0,                   // works for non-zero values only in combination
-        // with display=='internal'
+        rotate: 0,
         visible: true,
         parse: false,
         transitionDuration: 0,
@@ -10946,7 +10945,6 @@ JXG.Options = {
 
         /**
          * Text rotation in degrees.
-         * Works for non-zero values only in combination with display=='internal'.
          *
          * @name Text#rotate
          * @attribute
