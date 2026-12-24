@@ -37,9 +37,10 @@ import JXG from "../jxg.js";
 
 // Use a grid to find candidates, then the same distance test and first
 // matching vertex as a linear scan. The grid is local to one solid.
-function indexSolid(coords, ends) {
+function indexSolid(coords, starts, extra) {
     var vertices = [], faces = [], cells = new Map(),
-        span = 0, tol, width, i, j, low, high, face;
+        span = 0, tol, width, i, j, low, high, face, end,
+        count = starts ? starts.length : coords.length / 9;
 
     for (j = 0; j < 3; j++) {
         low = Infinity;
@@ -59,17 +60,15 @@ function indexSolid(coords, ends) {
     }
 
     function key(x, y, z) {
-        // Keep large indices distinct when they no longer fit in 32 bits.
-        if (Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > 2147483647) {
-            return x + "," + y + "," + z;
-        }
+        // Collisions only add candidates. The distance still decides.
         return Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791);
     }
 
     // Insert into every cell within reach. A lookup then visits just one
     // bucket, where candidates are already in order of first appearance.
-    function index(x, y, z) {
-        var bucket = cells.get(key(cell(x), cell(y), cell(z))), a, b, c, k, p, id;
+    function index(offset) {
+        var x = coords[offset], y = coords[offset + 1], z = coords[offset + 2],
+            bucket = cells.get(key(cell(x), cell(y), cell(z))), a, b, c, k, p, id;
 
         if (bucket) {
             for (k of bucket) {
@@ -90,7 +89,7 @@ function indexSolid(coords, ends) {
                 }
             }
         }
-        return vertices.push([x, y, z]) - 1;
+        return vertices.push((extra && extra.get(offset)) || [x, y, z]) - 1;
     }
 
     function close(x, y, z) {
@@ -105,13 +104,14 @@ function indexSolid(coords, ends) {
         return a === b ? [a] : [a, b];
     }
 
-    // Text faces end at the supplied offsets. Binary faces always have three corners.
-    for (i = 0; i < coords.length; i += 3) {
-        if (i === 0 || (ends ? i === ends[faces.length - 1] : i % 9 === 0)) {
-            face = [];
-            faces.push(face);
+    // Repeated offsets preserve empty faces. Binary facets always have three vertices.
+    for (i = 0; i < count; i++) {
+        face = [];
+        end = starts ? (i + 1 < count ? starts[i + 1] : coords.length) : (i + 1) * 9;
+        for (j = starts ? starts[i] : i * 9; j < end; j += 3) {
+            face.push(index(j));
         }
-        face.push(index(coords[i], coords[i + 1], coords[i + 2]));
+        faces.push(face);
     }
     return [vertices, faces];
 }
@@ -134,81 +134,82 @@ function binarySTL(view, count) {
 }
 
 function textSTL(text) {
-    var result = [], coords, ends = [], start = -1,
-        words = /\S+/g,
-        // Allow a compact facet after a name or a normal on the same line.
-        name = /.*?(?=$|\s(?:facet\s+(?:normal|outer|vertex)|endsolid)\b)/imy,
-        normal = /.*?(?=$|\s(?:vertex|endfacet|facet|endsolid)\b)/imy,
-        number = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[ed][+-]?\d+)?,?$/i,
-        word, pos, j, value;
-
-    function next() {
-        var token = words.exec(text);
-        pos = token ? token.index : text.length;
-        return token ? token[0] : "";
-    }
+    var result = [], coords = [], starts = [], extra = new Map(),
+        pending = false, inFacet = false,
+        line, fields, values, word, value, i, j, end, lineNo = 0;
 
     function fail(message) {
-        var line = text.slice(0, pos).split(/\r\n?|[\n\u2028\u2029]/).length;
-        throw new Error("STL line " + line + " (offset " + pos + "): " + message);
+        throw new Error("STL line " + lineNo + " (offset " + i + "): " + message);
     }
 
-    function skip(pattern) {
-        pattern.lastIndex = words.lastIndex;
-        pattern.test(text);
-        words.lastIndex = pattern.lastIndex;
+    // In a lower-case file, "Solid of revolution" and "Vertex count" can
+    // be descriptions. Only fold case when there are no lower-case vertices.
+    if (!text.includes("\n")) {
+        text = text.replace(/\r/g, "\n");
+    }
+    if (!/(?:^|\n)[^\S\n]*vertex/.test(text)) {
+        text = text.toLowerCase();
     }
 
-    // An omitted endsolid is allowed only between complete facets.
-    while (true) {
-        word = next().toLowerCase();
-        if (start >= 0 && (!word || word === "solid" || word === "endsolid" || word === "facet")) {
-            fail("expected endfacet");
+    for (i = 0; i < text.length; i = end + 1) {
+        end = text.indexOf("\n", i);
+        if (end < 0) {
+            end = text.length;
         }
-        if (!word || word === "solid" || word === "endsolid") {
-            if (coords || word === "endsolid") {
-                result.push(indexSolid(coords || [], ends));
+        line = text.slice(i, end).trim();
+        lineNo++;
+        if (line.startsWith("solid")) {
+            if (pending) {
+                result.push(indexSolid(coords, starts, extra));
             }
-            if (!word) {
-                return result;
-            }
-            coords = word === "solid" ? [] : null;
-            ends = [];
-            skip(name);
-        } else if (word === "facet") {
-            coords = coords || [];
-            start = coords.length;
-            skip(normal);
-        } else if (word === "vertex") {
-            if (start < 0) {
+            coords = [];
+            starts = [];
+            extra = new Map();
+            pending = inFacet = false;
+        } else if (line.startsWith("endsolid")) {
+            result.push(indexSolid(coords, starts, extra));
+            pending = inFacet = false;
+        } else if (line.startsWith("facet")) {
+            starts.push(coords.length);
+            pending = inFacet = true;
+        } else if (line.startsWith("endfacet")) {
+            inFacet = false;
+        } else if (line.startsWith("vertex")) {
+            if (!starts.length) {
                 fail("vertex outside facet");
             }
-            for (j = 0; j < 3; j++) {
-                value = next();
-                if (!number.test(value)) {
-                    fail("expected number");
-                }
-                value = parseFloat(value.replace(/d/i, "e"));
-                if (!Number.isFinite(value)) {
-                    fail("number outside the finite range");
+            fields = line.split(/\s+/);
+            for (j = 1; j <= 3; j++) {
+                word = fields[j] || "";
+                value = parseFloat(word.replace(/d/i, "e"));
+                // Allow unit suffixes and punctuation, but do not silently
+                // truncate a decimal comma, a non-finite value or a missing E.
+                if (!Number.isFinite(value) || /,\d|\.#(?:inf|ind|[qs]?nan)|[\d.][+-]\d/i.test(word)) {
+                    fail("expected three finite coordinates");
                 }
                 coords.push(value);
             }
-        } else if (word === "endfacet") {
-            if (start < 0 || coords.length - start < 9) {
-                fail("expected at least three vertices in facet");
-            }
-            ends.push(coords.length);
-            start = -1;
-        } else if (word !== "outer" && word !== "loop" && word !== "endloop") {
-            // A name or a normal may continue after a line break.
-            if (!coords || (start >= 0 && coords.length > start) || /^(?:#|\/\/|;|colou?r)/.test(word)) {
-                skip(/.*/y);
-            } else {
-                skip(start < 0 ? name : normal);
+            // Preserve extra numeric fields of the first occurrence as on
+            // older files. Only xyz participates in the distance test.
+            if (fields.length > 4) {
+                values = fields.slice(4).map(parseFloat);
+                if (values.every(Number.isFinite)) {
+                    extra.set(coords.length - 3, coords.slice(-3).concat(values));
+                }
             }
         }
     }
+    if (inFacet) {
+        i = text.length;
+        fail("incomplete facet");
+    }
+    if (pending) {
+        result.push(indexSolid(coords, starts, extra));
+    }
+    if (!result.length && text.includes("\0")) {
+        throw new Error("STL: no solid found. Supply binary data as bytes.");
+    }
+    return result;
 }
 
 /**
@@ -224,7 +225,9 @@ JXG.Parse3D = {
      * A corner shares the first vertex in its solid at Euclidean distance strictly
      * below 1e-6 times the smaller of 1 and the longest bounding box side of the
      * solid. Exact duplicates always share a vertex. Normals are ignored.
-     * Text facets retain all their corners in order, including polygons.
+     * Text records start on separate lines. Solid names and comments may contain
+     * keywords. Each facet keeps its corners in order, including the point
+     * and edge faces written by Polyhedron3D.toSTL.
      *
      * @param {String|ArrayBuffer|Uint8Array} input Text or file bytes.
      * @returns {Array} [[vertices, faces], ...] as list of polyhedra. Each entry is the input for a polyhedron3d.
@@ -419,9 +422,6 @@ JXG.Parse3D = {
         var view, count, bytes, length;
 
         if (typeof input === "string") {
-            if (input.includes("\0")) {
-                throw new Error("STL: NUL at offset " + input.indexOf("\0") + ". Supply binary data as bytes.");
-            }
             return textSTL(input);
         }
         if (Object.prototype.toString.call(input) === "[object ArrayBuffer]") {
@@ -437,6 +437,9 @@ JXG.Parse3D = {
             // A binary header can start with "solid". For padded records
             // distinguish binary data from ASCII by the presence of a NUL.
             length = 84 + 50 * count;
+            if (count === 0 && bytes.length >= 134) {
+                throw new Error("STL byte 80: zero count followed by triangle data");
+            }
             if (length === bytes.length || (length < bytes.length && bytes.includes(0))) {
                 return binarySTL(view, count);
             }

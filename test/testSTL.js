@@ -69,6 +69,53 @@ describe("Parse3D.STL", function () {
                 .replace("endloop", "vertex 5e-7 0 0\nvertex -8e-7 8e-7 0\nendloop") + "endsolid";
             expect(parse(text)[0][1]).toEqual([[0, 1, 2, 0, 3]]);
         });
+
+        it("treats facet normal and endsolid in solid names as text", function () {
+            ["no facet normal", "part endsolid 1"].forEach(function (name) {
+                expect(parse(solid.replace(/STL Solid 1/g, name))).toEqual([expected]);
+            });
+        });
+
+        it("ignores comments after normals and capitalized descriptions in a lowercase file", function () {
+            var header = "Solid of revolution\nVertex count 3\n";
+            expect(parse(header + solid.replace("0 0 1\n", "0 0 1 # facet 1\n"))).toEqual([expected]);
+            expect(parse(solid.replace("outer loop", "! facet normal up\nouter loop"))).toEqual([expected]);
+        });
+
+        it("recognizes repeated headers, numbered solids and missing endfacet lines", function () {
+            var two = "solid_1\n" + facet + facet + "endsolid_1\nsolid_2\n" + facet + "endsolid_2";
+            expect(parse("solid header\n" + two.replace(/endfacet\n/g, "")))
+                .toEqual([[expected[0], [[0, 1, 2], [0, 1, 2]]], expected]);
+            expect(parse(solid.replace("endfacet", "end facet"))).toEqual([expected]);
+        });
+
+        it("accepts a NUL in a name or after a model", function () {
+            expect(parse(solid.replace("STL", "STL\0") + "\0")).toEqual([expected]);
+        });
+
+        it("keeps numeric suffixes and additional fields compatible with text exports", function () {
+            expect(parse(solid.replace("1 0 0", "1.0f 0; 0,"))).toEqual([expected]);
+            expect(parse(solid.replace("1 0 0", "1 0 0 255 0 0"))[0][0][1]).toEqual([1, 0, 0, 255, 0, 0]);
+        });
+
+        it("round trips a polygon, edge and point through Polyhedron3D.toSTL", function () {
+            var div = document.createElement("div"),
+                box = [-2, 2],
+                data = [expected[0], [[0, 1, 2], [0, 2], [1]]],
+                board, view, poly;
+            div.id = "stl-roundtrip";
+            div.style.cssText = "width:400px;height:400px";
+            document.body.appendChild(div);
+            board = JXG.JSXGraph.initBoard(div.id, {boundingbox: [-8, 8, 8, -8]});
+            try {
+                view = board.create("view3d", [[-5, -3], [8, 8], [box, box, box]], {});
+                poly = view.create("polyhedron3d", data, {});
+                expect(parse(poly.toSTL("part"))).toEqual([data]);
+            } finally {
+                JXG.JSXGraph.freeBoard(board);
+                div.remove();
+            }
+        });
     });
 
     it("preserves first appearances, winding and solid boundaries", function () {
@@ -81,22 +128,18 @@ describe("Parse3D.STL", function () {
         var text = ("solid\r\n" + facet.replace("1 0 0", "+1.0E+00 .0 -0.0"))
             .toUpperCase().replace(/ /g, "  \t");
         expect(parse(text)[0][0][1][0]).toBe(1);
-        expect(parse("solid\npart facet normal\n0 0 1 outer loop " + facet.slice(facet.indexOf("vertex"))))
-            .toEqual([expected]);
+        expect(parse(solid.replace(/\n/g, "\r"))).toEqual([expected]);
         expect(parse(new TextEncoder().encode(solid).buffer)).toEqual([expected]);
     });
 
-    it("reads facets on the header line without losing the first one", function () {
-        var text = ("solid one " + facet + facet + "endsolid one").replace(/\n/g, "\f");
-        expect(parse(text)[0][1]).toEqual([[0, 1, 2], [0, 1, 2]]);
+    it("gives a byte input hint for a NUL string without a model", function () {
+        expect(function () { parse("unrecognized\0data"); }).toThrowError(/bytes/);
     });
 
-    it("keeps inline solids and ignores their normals", function () {
-        var line = solid.replace(/\n/g, " ");
-        expect(parse(line + line)).toEqual([expected, expected]);
-        expect(parse(line + solid)).toEqual([expected, expected]);
-        expect(parse("solid one " + facet.replace("normal 0", "normal NaN") + facet))
-            .toEqual([[expected[0], [[0, 1, 2], [0, 1, 2]]]]);
+    it("rejects numbers that would silently lose an exponent or a non-finite marker", function () {
+        ["1.0-101", "1.#INF", "-1.#QNAN"].forEach(function (word) {
+            expect(function () { parse(solid.replace("1 0 0", word + " 0 0")); }).toThrowError(/line 5/);
+        });
     });
 
     it("reads nonzero D exponents and rejects decimal commas", function () {
@@ -141,6 +184,13 @@ describe("Parse3D.STL", function () {
         expect(parse(new ArrayBuffer(84))).toEqual([[[], []]]);
     });
 
+    it("rejects a zero count when a complete binary record follows it", function () {
+        var data = binary();
+        data.setUint32(80, 0, true);
+        expect(function () { parse(data.buffer); }).toThrowError(/byte 80/);
+        expect(parse(data.buffer.slice(0, 133))).toEqual([[[], []]]);
+    });
+
     it("reports corrupt binary counts and non-finite fields by offset", function () {
         var data = binary();
         expect(function () { parse(data.buffer.slice(0, 133)); }).toThrowError(/byte 80/);
@@ -154,9 +204,9 @@ describe("Parse3D.STL", function () {
     });
 
     it("never returns just the valid prefix", function () {
-        [solid + "solid\n" + facet.slice(0, -3), solid.replace("vertex 1 0 0\n", ""),
+        [solid + "solid\n" + facet.slice(0, -3), solid + "solid x\nfacet\nvertex 0 0 0",
             solid.replace("1 0 0", "1 0"), solid.replace("1 0 0", "Infinity 0 0"),
-            solid.replace("1 0 0", "1x 0 0"), solid.replace("1 0 0", "NaN 0 0"),
+            solid.replace("1 0 0", "NaN 0 0"),
             solid.replace("1 0 0", "1e500 0 0"),
             solid.replace("1 0 0", "9".repeat(16000) + "x 0 0")].forEach(function (text) {
             expect(function () { parse(text); }).toThrowError(/line [0-9]+/);
