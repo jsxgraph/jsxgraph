@@ -1493,12 +1493,12 @@ JXG.extend(
      * @returns Boolean
      */
     isInCube: function (p, polyhedron) {
-        var q;
+        var q = p;
         if (p.length === 4) {
             if (p[0] === 0) {
                 return false;
             }
-            q = p.slice(1);
+            q = [p[1] / p[0], p[2] / p[0], p[3] / p[0]];
         }
         return (
             q[0] > this.bbox3D[0][0] - Mat.eps &&

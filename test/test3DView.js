@@ -95,4 +95,15 @@ describe("View3D methods", function () {
         expect(board.infobox.plaintext).toContain("\u21C5");
         board.mode = board.BOARD_MODE_NONE;
     });
+
+    it("tests Cartesian and homogeneous coordinates with isInCube", function () {
+        var view = createView();
+
+        expect(view.isInCube([0, 0, 0])).toBe(true);
+        expect(view.isInCube([5, 0, 0])).toBe(false);
+        expect(view.isInCube([1, 0, 0, 0])).toBe(true);
+        expect(view.isInCube([1, 5, 0, 0])).toBe(false);
+        expect(view.isInCube([2, 4, 0, 0])).toBe(true);
+        expect(view.isInCube([0, 1, 0, 0])).toBe(false);
+    });
 });
