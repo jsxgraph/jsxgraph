@@ -320,6 +320,9 @@ JXG.Dump = {
 
             if (!obj.dumped && obj.dump) {
                 element.type = obj.getType();
+                if (element.type === "view3d" && json !== true) {
+                    JXG.warn("JXG.Dump: 3D views can not be restored from the exported code (view '" + obj.id + "').");
+                }
                 element.parents = obj.getParents().slice();
                 element.children = [];
 
@@ -424,24 +427,25 @@ JXG.Dump = {
 
     /**
      * Transformations have no board ID. Recreate static 2D transformations
-     * inline so the exported point still follows its base point.
+     * inline so the exported point or curve still follows its base element.
      * @private
      */
     _scriptParents: function (board, element, jessie) {
-        var point, i, t, values, transforms, numeric,
+        var el, base, i, t, values, transforms, numeric,
             parents = element.parents.join(", ");
 
-        if (element.type !== "point" || element.parents.length !== 1) {
+        if ((element.type !== "point" && element.type !== "curve") || element.parents.length !== 1) {
             return parents;
         }
-        point = board.objects[element.attributes.id];
-        if (!point.baseElement || point.baseElement === point || !point.transformations.length) {
+        el = board.objects[element.attributes.id];
+        base = element.type === "point" ? el.baseElement : el._transformationSource;
+        if (!base || base === el || !el.transformations.length) {
             return parents;
         }
 
         transforms = [];
-        for (i = 0; i < point.transformations.length; i++) {
-            t = point.transformations[i];
+        for (i = 0; i < el.transformations.length; i++) {
+            t = el.transformations[i];
             // Matrix and affinematrix take nested arrays, so isNumericMatrix
             // is false even when every entry is a constant.
             numeric = t.isNumericMatrix ||
@@ -466,6 +470,8 @@ JXG.Dump = {
 
     /**
      * Exports the construction in `board` to JessieCode.
+     * 3D views are not supported: a board that contains a {@link View3D} can not be restored
+     * from the exported code. In this case, a warning is written to the console.
      * @param {JXG.Board} board
      * @param {Boolean} [noAttributes=false] If true, output contains no attributes beside 'id' and 'name'
      * @returns {String} The construction as JessieCode code
@@ -594,6 +600,8 @@ JXG.Dump = {
 
     /**
      * Exports the construction in `board` to JavaScript.
+     * 3D views are not supported: a board that contains a {@link View3D} can not be restored
+     * from the exported code. In this case, a warning is written to the console.
      * @param {JXG.Board} board
      * @returns {String} The construction as JavaScript code
      * @see JXG.Dump#dump
