@@ -1764,6 +1764,7 @@ JXG.extend(
             copy.visProp.highlight = false;
             copy.board = el.board;
             copy.elementClass = el.elementClass;
+            copy.isTrace = true;
 
             this.clearVisPropOld(copy);
             copy.visPropCalc = {

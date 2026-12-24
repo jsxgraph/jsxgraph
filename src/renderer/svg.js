@@ -989,8 +989,12 @@ JXG.extend(
         },
 
         // A point face change replaces the shape, but its gradient remains in defs.
+        // The copy of a traced element needs a gradient of its own, since the element may change or be removed.
         appendNodesToElement: function (el) {
-            if (el.gradNode) {
+            if (el.isTrace) {
+                this.setGradient(el);
+                el.rendNode._jxgTraceGradient = el.gradNode;
+            } else if (el.gradNode) {
                 el.rendNode.style.fill = this.toURL(el.gradNode.id);
             }
         },
@@ -1023,6 +1027,11 @@ JXG.extend(
 
         // Already documented in JXG.AbstractRenderer
         remove: function (shape) {
+            // Only the shape of a trace copy is stored, see appendNodesToElement.
+            if (shape && shape._jxgTraceGradient) {
+                this.remove(shape._jxgTraceGradient);
+                shape._jxgTraceGradient = null;
+            }
             this._removeShadowFilter(shape);
             if (Type.exists(shape) && Type.exists(shape.parentNode)) {
                 shape.parentNode.removeChild(shape);
