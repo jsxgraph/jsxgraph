@@ -1846,9 +1846,10 @@ JXG.extend(
                     // this is required in any case because otherwise the box won't be shown until the point is dragged
                     this.updateInfobox(pEl);
 
+                    // Also elements which are already highlighted, e.g. because of the keyboard focus, are below the pointer.
+                    overObjects[pId] = pEl;
                     if (!Type.exists(this.highlightedObjects[pId])) {
                         // highlight only if not highlighted
-                        overObjects[pId] = pEl;
                         pEl.highlight();
                         // triggers board event.
                         this.triggerEventHandlers(['mousehit', 'hit'], [evt, pEl, target]);
@@ -5850,15 +5851,23 @@ JXG.extend(
          * @returns {JXG.Board} Reference to the board
          */
         removeObject: function (object, saveMethod) {
-            var i;
+            var i,
+                suspended = this.isSuspendedUpdate;
 
             this.renderer.suspendRedraw(this);
-            if (Type.isArray(object)) {
-                for (i = 0; i < object.length; i++) {
-                    this._removeObj(object[i], saveMethod);
+            // An element removes its parts, e.g. tick labels, with this method, too.
+            // One update after the last part is enough.
+            this.isSuspendedUpdate = true;
+            try {
+                if (Type.isArray(object)) {
+                    for (i = 0; i < object.length; i++) {
+                        this._removeObj(object[i], saveMethod);
+                    }
+                } else {
+                    this._removeObj(object, saveMethod);
                 }
-            } else {
-                this._removeObj(object, saveMethod);
+            } finally {
+                this.isSuspendedUpdate = suspended;
             }
             this.renderer.unsuspendRedraw();
 
