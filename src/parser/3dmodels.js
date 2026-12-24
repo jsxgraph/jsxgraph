@@ -34,187 +34,181 @@
  * @fileoverview In this file the namespace JXG.Parse3D is defined.
  */
 import JXG from "../jxg.js";
-// Preserve the first occurrence, even when two neighbouring cells contain a
-// match. Compute the tolerance per solid in its own units. A bucket chain
-// stores vertex indices (one-based so that zero denotes an empty bucket).
-function indexSolid(coords) {
-    var vertices = [], faces = [],
-        low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity],
-        count = coords.length / 3, size = 1, span = 0,
-        // A quarter-cell plus rounding at up to 2.5 billion cells.
-        // The coordinate comparison below still uses the exact tolerance.
-        radius = 0.25001,
-        i, j, k, x, y, z, ix, iy, iz, h, next, heads, tol, cell, best, p, face;
 
-    for (i = 0; i < coords.length; i++) {
-        j = i % 3;
-        low[j] = Math.min(low[j], coords[i]);
-        high[j] = Math.max(high[j], coords[i]);
-    }
+// Use a grid to find candidates, then the same distance test and first
+// matching vertex as a linear scan. The grid is local to one solid.
+function indexSolid(coords, ends) {
+    var vertices = [], faces = [], cells = new Map(),
+        span = 0, tol, width, i, j, low, high, face;
+
     for (j = 0; j < 3; j++) {
-        span = Math.max(span, high[j] - low[j]);
+        low = Infinity;
+        high = -Infinity;
+        for (i = j; i < coords.length; i += 3) {
+            low = Math.min(low, coords[i]);
+            high = Math.max(high, coords[i]);
+        }
+        span = Math.max(span, high - low);
     }
-    if (!Number.isFinite(span)) {
-        throw new Error("STL: coordinate range overflows at vertex " + count);
+    tol = 1e-6 * Math.min(1, span);
+    width = 4 * tol || Number.MIN_VALUE;
+
+    function cell(value) {
+        var index = Math.floor(value / width);
+        return Number.isFinite(index) ? index : value;
     }
-    tol = span * 1e-10;
-    cell = tol * 4 || Number.MIN_VALUE;
-    while (size < count) {
-        size *= 2;
+
+    function key(x, y, z) {
+        // Keep large indices distinct when they no longer fit in 32 bits.
+        if (Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > 2147483647) {
+            return x + "," + y + "," + z;
+        }
+        return Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791);
     }
-    heads = new Uint32Array(size);
-    next = new Uint32Array(count);
-    for (i = 0; i < coords.length; i += 3) {
-        x = (coords[i] - low[0]) / cell;
-        y = (coords[i + 1] - low[1]) / cell;
-        z = (coords[i + 2] - low[2]) / cell;
-        best = vertices.length;
-        for (ix = Math.floor(x - radius); ix <= Math.floor(x + radius); ix++) {
-            for (iy = Math.floor(y - radius); iy <= Math.floor(y + radius); iy++) {
-                for (iz = Math.floor(z - radius); iz <= Math.floor(z + radius); iz++) {
-                    h = hash(ix, iy, iz);
-                    for (k = heads[h] - 1; k >= 0; k = next[k] - 1) {
-                        p = vertices[k];
-                        if (k < best && Math.abs(p[0] - coords[i]) <= tol &&
-                            Math.abs(p[1] - coords[i + 1]) <= tol &&
-                            Math.abs(p[2] - coords[i + 2]) <= tol) {
-                            best = k;
-                        }
-                    }
+
+    // Insert into every cell within reach. A lookup then visits just one
+    // bucket, where candidates are already in order of first appearance.
+    function index(x, y, z) {
+        var bucket = cells.get(key(cell(x), cell(y), cell(z))), a, b, c, k, p, id;
+
+        if (bucket) {
+            for (k of bucket) {
+                p = vertices[k];
+                if (close(p[0] - x, p[1] - y, p[2] - z)) {
+                    return k;
                 }
             }
         }
-        if (best === vertices.length) {
-            h = hash(Math.floor(x), Math.floor(y), Math.floor(z));
-            next[best] = heads[h];
-            heads[h] = best + 1;
-            vertices.push([coords[i], coords[i + 1], coords[i + 2]]);
+        for (a of neighbours(x)) {
+            for (b of neighbours(y)) {
+                for (c of neighbours(z)) {
+                    id = key(a, b, c);
+                    if (!cells.has(id)) {
+                        cells.set(id, []);
+                    }
+                    cells.get(id).push(vertices.length);
+                }
+            }
         }
-        if (i % 9 === 0) {
+        return vertices.push([x, y, z]) - 1;
+    }
+
+    function close(x, y, z) {
+        // Avoid underflow when squaring distances on microscopic models.
+        var distance = tol < 1e-150 ? Math.hypot(x, y, z) : Math.sqrt(x * x + y * y + z * z);
+        return distance === 0 || distance < tol;
+    }
+
+    // With a cell four tolerances wide the interval spans at most two cells.
+    function neighbours(value) {
+        var a = cell(value - tol), b = cell(value + tol);
+        return a === b ? [a] : [a, b];
+    }
+
+    // Text faces end at the supplied offsets. Binary faces always have three corners.
+    for (i = 0; i < coords.length; i += 3) {
+        if (i === 0 || (ends ? i === ends[faces.length - 1] : i % 9 === 0)) {
             face = [];
             faces.push(face);
         }
-        face.push(best);
+        face.push(index(coords[i], coords[i + 1], coords[i + 2]));
     }
     return [vertices, faces];
-
-    function hash(a, b, c) {
-        var value = Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791);
-        return (value ^ (value >>> 16)) & (size - 1);
-    }
 }
 
 function binarySTL(view, count) {
     var coords = new Float64Array(count * 9), i, j, offset, value, n = 0;
 
-    if (!count) {
-        throw new Error("STL byte 80: empty solid");
-    }
     for (i = 0; i < count; i++) {
-        offset = 84 + 50 * i;
-        for (j = 0; j < 12; j++, offset += 4) {
+        // Skip the twelve normal bytes, including for degenerate triangles.
+        offset = 84 + 50 * i + 12;
+        for (j = 0; j < 9; j++, offset += 4) {
             value = view.getFloat32(offset, true);
             if (!Number.isFinite(value)) {
                 throw new Error("STL byte " + offset + ": non-finite number");
             }
-            // Check but discard the supplied normal. Keep the original winding.
-            if (j >= 3) {
-                coords[n++] = value;
-            }
+            coords[n++] = value;
         }
     }
     return [indexSolid(coords)];
 }
 
 function textSTL(text) {
-    var result = [], coords, i, pos = 0, start, trailer, boundary,
-        space = /\s*/y,
-        number = /[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?(?=\s|$)/iy,
-        // Solid names are normally line-delimited. Also recognise a facet or
-        // its normal on the same line, without swallowing a complete facet.
-        name = /[^\r\n\u2028\u2029]*?(?=\r|\n|\u2028|\u2029|$|\sfacet\s+normal(?=\s|$))/iy;
+    var result = [], coords, ends = [], start = -1,
+        words = /\S+/g,
+        // Allow a compact facet after a name or a normal on the same line.
+        name = /.*?(?=$|\s(?:facet\s+(?:normal|outer|vertex)|endsolid)\b)/imy,
+        normal = /.*?(?=$|\s(?:vertex|endfacet|facet|endsolid)\b)/imy,
+        number = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[ed][+-]?\d+)?,?$/i,
+        word, pos, j, value;
+
+    function next() {
+        var token = words.exec(text);
+        pos = token ? token.index : text.length;
+        return token ? token[0] : "";
+    }
 
     function fail(message) {
         var line = text.slice(0, pos).split(/\r\n?|[\n\u2028\u2029]/).length;
         throw new Error("STL line " + line + " (offset " + pos + "): " + message);
     }
 
-    function take(pattern) {
-        pattern.lastIndex = pos;
-        if (!pattern.test(text)) {
-            return false;
-        }
-        pos = pattern.lastIndex;
-        return true;
+    function skip(pattern) {
+        pattern.lastIndex = words.lastIndex;
+        pattern.test(text);
+        words.lastIndex = pattern.lastIndex;
     }
 
-    function expectWord(pattern, word) {
-        take(space);
-        if (!take(pattern)) {
-            fail("expected " + word);
+    // An omitted endsolid is allowed only between complete facets.
+    while (true) {
+        word = next().toLowerCase();
+        if (start >= 0 && (!word || word === "solid" || word === "endsolid" || word === "facet")) {
+            fail("expected endfacet");
         }
-    }
-
-    function vector(store) {
-        var j, start, value;
-        for (j = 0; j < 3; j++) {
-            take(space);
-            start = pos;
-            if (!take(number)) {
-                fail("expected number");
+        if (!word || word === "solid" || word === "endsolid") {
+            if (coords || word === "endsolid") {
+                result.push(indexSolid(coords || [], ends));
             }
-            value = Number(text.slice(start, pos));
-            if (!Number.isFinite(value) ||
-                (value === 0 && /[1-9]/.test(text.slice(start, pos).split(/e/i)[0]))) {
-                fail("number outside the finite range");
+            if (!word) {
+                return result;
             }
-            if (store) {
+            coords = word === "solid" ? [] : null;
+            ends = [];
+            skip(name);
+        } else if (word === "facet") {
+            coords = coords || [];
+            start = coords.length;
+            skip(normal);
+        } else if (word === "vertex") {
+            if (start < 0) {
+                fail("vertex outside facet");
+            }
+            for (j = 0; j < 3; j++) {
+                value = next();
+                if (!number.test(value)) {
+                    fail("expected number");
+                }
+                value = parseFloat(value.replace(/d/i, "e"));
+                if (!Number.isFinite(value)) {
+                    fail("number outside the finite range");
+                }
                 coords.push(value);
             }
+        } else if (word === "endfacet") {
+            if (start < 0 || coords.length - start < 9) {
+                fail("expected at least three vertices in facet");
+            }
+            ends.push(coords.length);
+            start = -1;
+        } else if (word !== "outer" && word !== "loop" && word !== "endloop") {
+            // A name or a normal may continue after a line break.
+            if (!coords || (start >= 0 && coords.length > start) || /^(?:#|\/\/|;|colou?r)/.test(word)) {
+                skip(/.*/y);
+            } else {
+                skip(start < 0 ? name : normal);
+            }
         }
     }
-
-    do {
-        expectWord(/solid(?=\s|$)/iy, "solid");
-        take(name);
-        coords = [];
-        take(space);
-        while (take(/facet(?=\s)/iy)) {
-            expectWord(/normal(?=\s)/iy, "normal");
-            vector(false);
-            expectWord(/outer\s+loop(?=\s)/iy, "outer loop");
-            for (i = 0; i < 3; i++) {
-                expectWord(/vertex(?=\s)/iy, "vertex");
-                vector(true);
-            }
-            expectWord(/endloop(?=\s)/iy, "endloop");
-            expectWord(/endfacet(?=\s|$)/iy, "endfacet");
-            take(space);
-        }
-        if (coords.length === 0) {
-            fail("expected a facet");
-        }
-        if (take(/endsolid(?=\s|$)/iy)) {
-            start = pos;
-            take(name);
-            // When two solids share a line, the next facet marks the end
-            // of the names. "solid" can itself be part of a name.
-            take(space);
-            if (take(/(?=facet\s)/iy)) {
-                trailer = text.slice(start, pos);
-                boundary = trailer.search(/\ssolid(?=\s|$)/i);
-                if (boundary < 0) {
-                    fail("facet after endsolid");
-                }
-                pos = start + boundary;
-            }
-            take(space);
-        } else if (pos < text.length && !take(/(?=solid\s)/iy)) {
-            fail("expected facet or endsolid");
-        }
-        result.push(indexSolid(coords));
-    } while (pos < text.length);
-    return result;
 }
 
 /**
@@ -227,8 +221,12 @@ JXG.Parse3D = {
      * Parser for ASCII and binary STL, see https://en.wikipedia.org/wiki/STL_(file_format).
      * STL stands for stereo-lithography.
      *
-     * @param {String|ArrayBuffer|Uint8Array} input Text or file bytes. Equal corners within
-     * 1e-10 of the longest bounding box side on each axis share the first vertex.
+     * A corner shares the first vertex in its solid at Euclidean distance strictly
+     * below 1e-6 times the smaller of 1 and the longest bounding box side of the
+     * solid. Exact duplicates always share a vertex. Normals are ignored.
+     * Text facets retain all their corners in order, including polygons.
+     *
+     * @param {String|ArrayBuffer|Uint8Array} input Text or file bytes.
      * @returns {Array} [[vertices, faces], ...] as list of polyhedra. Each entry is the input for a polyhedron3d.
      * @example
      *         const board = JXG.JSXGraph.initBoard(
@@ -418,7 +416,7 @@ JXG.Parse3D = {
      *
      */
     STL: function (input) {
-        var view, count, bytes;
+        var view, count, bytes, length;
 
         if (typeof input === "string") {
             if (input.includes("\0")) {
@@ -436,7 +434,10 @@ JXG.Parse3D = {
         if (bytes.length >= 84) {
             view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
             count = view.getUint32(80, true);
-            if (84 + 50 * count === bytes.length) {
+            // A binary header can start with "solid". For padded records
+            // distinguish binary data from ASCII by the presence of a NUL.
+            length = 84 + 50 * count;
+            if (length === bytes.length || (length < bytes.length && bytes.includes(0))) {
                 return binarySTL(view, count);
             }
         }

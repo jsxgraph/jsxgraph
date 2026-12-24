@@ -14,6 +14,63 @@ describe("Parse3D.STL", function () {
         return data;
     }
 
+    // These text examples must also pass with the original reader.
+    describe("existing text files", function () {
+        it("ignores absent or non-finite normals, including on a zero-area face", function () {
+            ["", " normal -nan(ind) -nan(ind) -nan(ind)", " normal 1.#QNAN 1.#QNAN 1.#QNAN",
+                " normal inf 0 0"].forEach(function (normal) {
+                expect(parse(solid.replace(" normal 0 0 1", normal))).toEqual([expected]);
+            });
+            var flat = facet.replace("0 0 1", "nan nan nan").replace("0 1 0", "1 0 0");
+            expect(parse("solid a\n" + facet + flat + "endsolid a"))
+                .toEqual([[expected[0], [[0, 1, 2], [0, 1, 1]]]]);
+        });
+
+        it("keeps polygon corners in one face", function () {
+            var quad = facet.replace("endloop", "vertex 0 0 1\nendloop");
+            expect(parse("solid a\n" + quad + facet + "endsolid a"))
+                .toEqual([[expected[0].concat([[0, 0, 1]]), [[0, 1, 2, 3], [0, 1, 2]]]]);
+        });
+
+        it("skips comments, colours and unrelated lines before and after solids", function () {
+            var text = "STL file\n# made by hand\n" +
+                solid.replace("facet normal", "color 1 0 0\nfacet normal") + "end of file\n";
+            expect(parse(text)).toEqual([expected]);
+            expect(parse(solid.replace("vertex 1", "note about vertex colours\nvertex 1"))).toEqual([expected]);
+            expect(parse(text.replace(/\n/g, "\r\n"))).toEqual([expected]);
+            expect(parse(solid.replace("STL Solid 1", "part solid 7"))).toEqual([expected]);
+        });
+
+        it("preserves empty solids and empty input", function () {
+            var empty = "solid x\nendsolid x\n";
+            expect(parse("")).toEqual([]);
+            expect(parse(" \n")).toEqual([]);
+            expect(parse(empty)).toEqual([[[], []]]);
+            expect(parse(empty + solid)).toEqual([[[], []], expected]);
+        });
+
+        it("accepts trailing commas, a zero D exponent and underflow to zero", function () {
+            expect(parse(solid.replace("vertex 1 0 0", "vertex 1.0d0, 0, 1e-400,"))).toEqual([expected]);
+        });
+
+        it("joins close corners at unit and larger scales", function () {
+            var a = facet.replace("1 0 0", "1.0000001 0 0").replace("0 1 0", "0 1.0000001 0")
+                    .replace("vertex 0 0 0", "vertex 1 1 0"),
+                b = facet.replace("1 0 0", "100 0 0").replace("0 1 0", "0 100 0"),
+                c = b.replace("100 0 0", "100.0000005 0 0").replace("vertex 0 0 0", "vertex 100 100 0");
+            expect(parse("solid\n" + facet + a + "endsolid"))
+                .toEqual([[expected[0].concat([[1, 1, 0]]), [[0, 1, 2], [3, 1, 2]]]]);
+            expect(parse("solid\n" + b + c + "endsolid"))
+                .toEqual([[[[0, 0, 0], [100, 0, 0], [0, 100, 0], [100, 100, 0]], [[0, 1, 2], [3, 1, 2]]]]);
+        });
+
+        it("uses strict Euclidean distance and the first match in input order", function () {
+            var text = "solid\n" + facet.replace("vertex 1 0 0", "vertex 0.000001 0 0")
+                .replace("endloop", "vertex 5e-7 0 0\nvertex -8e-7 8e-7 0\nendloop") + "endsolid";
+            expect(parse(text)[0][1]).toEqual([[0, 1, 2, 0, 3]]);
+        });
+    });
+
     it("preserves first appearances, winding and solid boundaries", function () {
         expect(parse(solid + solid)).toEqual([expected, expected]);
         expect(parse("solid\n" + facet + facet.replace("0 1 0", "1 1 0") + "endsolid")[0][1])
@@ -24,6 +81,8 @@ describe("Parse3D.STL", function () {
         var text = ("solid\r\n" + facet.replace("1 0 0", "+1.0E+00 .0 -0.0"))
             .toUpperCase().replace(/ /g, "  \t");
         expect(parse(text)[0][0][1][0]).toBe(1);
+        expect(parse("solid\npart facet normal\n0 0 1 outer loop " + facet.slice(facet.indexOf("vertex"))))
+            .toEqual([expected]);
         expect(parse(new TextEncoder().encode(solid).buffer)).toEqual([expected]);
     });
 
@@ -32,13 +91,17 @@ describe("Parse3D.STL", function () {
         expect(parse(text)[0][1]).toEqual([[0, 1, 2], [0, 1, 2]]);
     });
 
-    it("does not swallow another inline solid or a malformed first facet", function () {
+    it("keeps inline solids and ignores their normals", function () {
         var line = solid.replace(/\n/g, " ");
         expect(parse(line + line)).toEqual([expected, expected]);
         expect(parse(line + solid)).toEqual([expected, expected]);
-        expect(function () {
-            parse("solid one " + facet.replace("normal 0", "normal NaN") + facet);
-        }).toThrowError(/line 1/);
+        expect(parse("solid one " + facet.replace("normal 0", "normal NaN") + facet))
+            .toEqual([[expected[0], [[0, 1, 2], [0, 1, 2]]]]);
+    });
+
+    it("reads nonzero D exponents and rejects decimal commas", function () {
+        expect(parse(solid.replace("1 0 0", "1.0d2 -2D-1 0"))[0][0][1]).toEqual([100, -0.2, 0]);
+        expect(function () { parse(solid.replace("1 0 0", "0,5 0 0")); }).toThrowError(/line 5/);
     });
 
     it("keeps small solids separate and welds nearby corners at their own scale", function () {
@@ -47,11 +110,17 @@ describe("Parse3D.STL", function () {
             .toEqual([[0, 1, 2], [0, 1, 2]]);
     });
 
-    it("checks both cells at a rounded tolerance boundary", function () {
-        var a = facet.replace("vertex 0", "vertex 3.9999990207384595e-10")
-                .replace("vertex 1", "vertex -0.55").replace("0 1 0", "0.44999999999999996 1 0"),
-            b = facet.replace("vertex 0", "vertex 4.999999020738459e-10").replace("1 0 0", "0 0 1");
-        expect(parse("solid\n" + a + b)[0][1][1][0]).toBe(0);
+    it("joins across a grid boundary without losing the first matching vertex", function () {
+        var text = "solid\n" + facet.replace("vertex 0", "vertex 3.9e-6") +
+            facet.replace("vertex 0", "vertex 4.1e-6") + "endsolid";
+        expect(parse(text)[0][1]).toEqual([[0, 1, 2], [0, 1, 2]]);
+    });
+
+    it("handles extreme finite coordinates and zero extent", function () {
+        var text = solid.replace("1 0 0", "1e308 0 0").replace("0 1 0", "-1e308 0 0");
+        expect(parse(text)[0][1]).toEqual([[0, 1, 2]]);
+        expect(parse(solid.replace(/1/g, "0"))[0][1]).toEqual([[0, 0, 0]]);
+        expect(parse(solid.replace(/1/g, "1e-250"))[0][1]).toEqual([[0, 1, 2]]);
     });
 
     it("reads little-endian facets with a solid header and respects byte offsets", function () {
@@ -61,20 +130,34 @@ describe("Parse3D.STL", function () {
         expect(parse(bytes.subarray(5, 139))).toEqual([expected]);
     });
 
+    it("ignores binary normals and padding and accepts a zero count", function () {
+        var data = binary(), padded = new Uint8Array(136);
+        data.setFloat32(84, NaN, true);
+        data.setFloat32(88, Infinity, true);
+        expect(parse(data.buffer)).toEqual([expected]);
+        padded.set(new Uint8Array(data.buffer));
+        padded.set([42, 43], 134);
+        expect(parse(padded)).toEqual([expected]);
+        expect(parse(new ArrayBuffer(84))).toEqual([[[], []]]);
+    });
+
     it("reports corrupt binary counts and non-finite fields by offset", function () {
         var data = binary();
+        expect(function () { parse(data.buffer.slice(0, 133)); }).toThrowError(/byte 80/);
         data.setUint32(80, 0xffffffff, true);
         expect(function () { parse(data.buffer); }).toThrowError(/byte 80/);
         data.setUint32(80, 1, true);
+        data.setFloat32(96, NaN, true);
+        expect(function () { parse(data.buffer); }).toThrowError(/byte 96/);
         data.setFloat32(96, Infinity, true);
         expect(function () { parse(data.buffer); }).toThrowError(/byte 96/);
     });
 
     it("never returns just the valid prefix", function () {
-        ["", "solid\nendsolid", solid + "bad", solid + "solid\n" + facet.slice(0, -3),
+        [solid + "solid\n" + facet.slice(0, -3), solid.replace("vertex 1 0 0\n", ""),
+            solid.replace("1 0 0", "1 0"), solid.replace("1 0 0", "Infinity 0 0"),
             solid.replace("1 0 0", "1x 0 0"), solid.replace("1 0 0", "NaN 0 0"),
             solid.replace("1 0 0", "1e500 0 0"),
-            solid.replace("1 0 0", "1e-500 0 0"),
             solid.replace("1 0 0", "9".repeat(16000) + "x 0 0")].forEach(function (text) {
             expect(function () { parse(text); }).toThrowError(/line [0-9]+/);
         });
