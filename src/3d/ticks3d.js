@@ -131,7 +131,8 @@ JXG.createTicks3D = function (board, parents, attributes) {
         if (Math.abs(step) < Mat.eps) {
             return;
         }
-        for (u = s1; u <= e1; u += step) {
+        // The last tick must not get lost by rounding errors
+        for (u = s1; u - step * Mat.eps <= e1; u += step) {
             // Label
             p = [
                 q[0] + u * v1[0] + e2 * v2[0],
@@ -189,7 +190,8 @@ JXG.createTicks3D = function (board, parents, attributes) {
         if (Math.abs(step) < Mat.eps) {
             return;
         }
-        for (u = s1; u <= e1; u += step) {
+        // The last tick must not get lost by rounding errors
+        for (u = s1; u - step * Mat.eps <= e1; u += step) {
             p = [
                 q[0] + u * v1[0] + s2 * v2[0],
                 q[1] + u * v1[1] + s2 * v2[1],

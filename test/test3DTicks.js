@@ -65,4 +65,24 @@ describe("Ticks3D", function () {
         expectTicks(ticks, [[2, 1, -1], [2, 1, 0]]);
         expect(p.coords).toEqual([1, 2, 1, -1]);
     });
+
+    it("draws the last tick for decimal distances", function () {
+        [[0.3, 0.1, 4], [2, 0.1, 21], [100.1 - 100, 0.1, 2], [0.95, 0.1, 10], ["3", 1, 4]].forEach(function (c) {
+            var ticks = view.create("ticks3d", [[0, 0, 0], [1, 0, 0], c[0], [0, 1, 0]], { ticksDistance: c[1] });
+
+            expect(ticks.dataX.length).toBe(3 * c[2]);
+            expect(ticks.labels.length).toBe(c[2]);
+        });
+    });
+
+    it("draws the last tick of the axes of a view", function () {
+        var v = board.create("view3d", [[-4, -4], [8, 8], [[-1, 1], [-1, 1], [-1, 1]]], {
+                axesPosition: "border",
+                xAxisBorder: { ticks3d: { ticksDistance: 0.1 } }
+            }),
+            ticks = v.defaultAxes.xAxisBorderTicks;
+
+        expect(ticks.dataX.length).toBe(3 * 21);
+        expect(ticks.labels[20].coords[1]).toBeCloseTo(1, 10);
+    });
 });
