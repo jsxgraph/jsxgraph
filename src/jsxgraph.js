@@ -277,33 +277,6 @@ JXG.JSXGraph = {
     },
 
     /**
-     * Remove the two corresponding ARIA divs when freeing a board
-     *
-     * @param {JXG.Board} board
-     *
-     * @private
-     */
-    _removeARIANodes: function (board) {
-        var node, id, doc;
-
-        doc = board.document || document;
-        if (typeof doc !== 'object') {
-            return;
-        }
-
-        id = board.containerObj.getAttribute("aria-labelledby");
-        node = doc.getElementById(id);
-        if (node && node.parentNode) {
-            node.parentNode.removeChild(node);
-        }
-        id = board.containerObj.getAttribute("aria-describedby");
-        node = doc.getElementById(id);
-        if (node && node.parentNode) {
-            node.parentNode.removeChild(node);
-        }
-    },
-
-    /**
      * @class
      *
      * @pseudo
@@ -783,7 +756,6 @@ JXG.JSXGraph = {
             board = JXG.boards[board];
         }
 
-        this._removeARIANodes(board);
         board.removeEventHandlers();
         if (Type.exists(board.animationIntervalCode)) {
             board.stopAllAnimation();

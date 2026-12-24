@@ -87,4 +87,12 @@ describe("ARIA attributes of the board container", function () {
         JXG.JSXGraph.freeBoard(init());
         expect(state()).toEqual(["region", ""]);
     });
+
+    it("may name elements of the page, which stay when the board is freed", function () {
+        div.setAttribute("aria-labelledby", "aria-heading");
+        div.setAttribute("aria-describedby", "aria-text");
+        JXG.JSXGraph.freeBoard(init());
+        expect(document.getElementById("aria-heading")).not.toBeNull();
+        expect(document.getElementById("aria-text")).not.toBeNull();
+    });
 });
