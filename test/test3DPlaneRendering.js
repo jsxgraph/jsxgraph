@@ -144,4 +144,32 @@ describe("Test 3D plane rendering", function () {
             ).toBeTrue();
         });
     });
+
+    it("clips an infinite plane against a box that ends at zero", function () {
+        // Corners of the plane x + y + z = -1.5 in the box [-1, 0]^3
+        var view = board.create("view3d", [[-2, -2], [4, 4], [[-1, 0], [-1, 0], [-1, 0]]], { axesPosition: "none" }),
+            plane = view.create("plane3d", [[-0.5, -0.5, -0.5], [1, -1, 0], [1, 0, -1]], { type: "none" }),
+            corners = [
+                [1, 0, -1, -0.5],
+                [1, 0, -0.5, -1],
+                [1, -0.5, 0, -1],
+                [1, -1, 0, -0.5],
+                [1, -1, -0.5, 0],
+                [1, -0.5, -1, 0]
+            ],
+            path = plane.updateDataArray();
+
+        expect(path.X.length).toBe(corners.length + 1);
+        corners.forEach(function (corner) {
+            var projected = view.project3DTo2D(corner);
+            expect(
+                path.X.some(function (x, i) {
+                    return (
+                        Math.abs(x - projected[1]) < 1e-8 &&
+                        Math.abs(path.Y[i] - projected[2]) < 1e-8
+                    );
+                })
+            ).toBeTrue();
+        });
+    });
 });
