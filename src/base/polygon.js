@@ -1120,7 +1120,8 @@ JXG.extend(
  *
  * - a list of points or
  * - a list of coordinate arrays or
- * - a function returning a list of coordinate arrays.
+ * - a function returning a list of coordinate arrays. The number of points is fixed
+ *   when the element is created.
  *
  * Each two consecutive points of the list define a line.
  * @pseudo
@@ -1415,7 +1416,8 @@ JXG.createRegularPolygon = function (board, parents, attributes) {
  *
  * - a list of points or
  * - a list of coordinate arrays or
- * - a function returning a list of coordinate arrays.
+ * - a function returning a list of coordinate arrays. The number of points is fixed
+ *   when the element is created.
  *
  * Each two consecutive points of the list define a line.
  * In JSXGraph, a polygonal chain is simply realized as polygon without the last - closing - point.
