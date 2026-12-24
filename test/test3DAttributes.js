@@ -126,4 +126,116 @@ describe("Test 3D attributes", function () {
         expect(surface.points.length).toBe(5);
         expect(surface.points[0].length).toBe(9);
     });
+
+    it("changes only the supplied values of a shader", function () {
+        var cube = view.create(
+            "polyhedron3d",
+            [
+                [
+                    [0, 0, 0],
+                    [1, 0, 0],
+                    [0, 1, 0]
+                ],
+                [[0, 1, 2]]
+            ],
+            { fillColorArray: [], shader: { enabled: false, hue: 60, light: { dir: 0 } } }
+        );
+
+        cube.setAttribute({ shader: { enabled: true } });
+        cube.setAttribute({ shader: { hue: 200, light: { type: 2 } } });
+
+        expect(board.inUpdate).toBe(false);
+        expect(cube.faces[0].evalVisProp("shader.enabled")).toBe(true);
+        expect(cube.faces[0].evalVisProp("shader.light")).toEqual(
+            jasmine.objectContaining({ type: 2, dir: 0 })
+        );
+        expect(cube.faces[0].element2D.evalVisProp("fillcolor")).toMatch(/^hsl\(200,/);
+    });
+
+    it("forwards attributes to the subelements of surfaces, planes and lines", function () {
+        var f = function (x, y) {
+                return x * y;
+            },
+            surface = view.create("functiongraph3d", [f, [0, 1], [0, 1]], {
+                type: "shader",
+                stepsU: 2,
+                stepsV: 2
+            }),
+            plane = view.create(
+                "plane3d",
+                [
+                    [0, 0, 0],
+                    [1, 0, 0],
+                    [0, 1, 0],
+                    [-1, 1],
+                    [-1, 1]
+                ],
+                { type: "wireframe" }
+            ),
+            line = view.create(
+                "line3d",
+                [
+                    [0, 0, 0],
+                    [1, 1, 1]
+                ],
+                { straightFirst: true }
+            ),
+            update = jasmine.createSpy("update");
+
+        board.on("update", update);
+        surface.setAttribute({ polyhedron: { fillOpacity: 0.3, shader: { hue: 200 } } });
+        // One update for all faces
+        expect(update).toHaveBeenCalledTimes(1);
+        surface.polyhedron.faces.forEach(function (face) {
+            expect(face.element2D.evalVisProp("fillopacity")).toBe(0.3);
+            expect(face.element2D.evalVisProp("fillcolor")).toMatch(/^hsl\(200,/);
+        });
+        expect(surface.getAttribute("polyhedron").fillopacity).toBe(0.3);
+
+        plane.setAttribute({ mesh3d: { strokeWidth: 4 } });
+        expect(plane.mesh3d.evalVisProp("strokewidth")).toBe(4);
+
+        // The defining point, not the end of the drawn ray
+        line.setAttribute({ point1: { visible: true, size: 9 } });
+        expect(line.point1.element2D.visPropCalc.visible).toBe(true);
+        expect(line.point1.element2D.evalVisProp("size")).toBe(9);
+        expect(line.endpoints[0].element2D.visPropCalc.visible).toBe(false);
+        expect(line.getAttribute("point1").size).toBe(9);
+    });
+
+    it("leaves the center of a sphere to its 2D ellipse", function () {
+        var p = view.create("point3d", [0, 0, 0], { size: 7 }),
+            sphere = view.create("sphere3d", [p, 1], { center: { visible: true } });
+
+        sphere.setAttribute({ center: { visible: false, size: 2 } });
+
+        expect(sphere.element2D.center.visPropCalc.visible).toBe(false);
+        expect(p.element2D.visPropCalc.visible).toBe(true);
+        expect(p.element2D.evalVisProp("size")).toBe(7);
+    });
+
+    it("applies a new colormap to surfaces and planes", function () {
+        var f = function (x, y) {
+                return x;
+            },
+            range = [-1, 1],
+            map = { min: [-1, 0], max: [1, 200] },
+            parents = {
+                functiongraph3d: [f, range, range],
+                plane3d: [[0, 0, 0], [1, 0, 1], [0, 1, 0], range, range]
+            };
+
+        Object.keys(parents).forEach(function (type) {
+            var attr = { type: "colormap", stepsU: 2, stepsV: 2 },
+                changed = view.create(type, parents[type], attr),
+                created = view.create(type, parents[type], Object.assign({ colormap: map }, attr)),
+                color = function (el) {
+                    return el.polyhedron.faces[0].element2D.evalVisProp("fillcolor");
+                };
+
+            expect(color(changed)).not.toBe(color(created));
+            changed.setAttribute({ colormap: map });
+            expect(color(changed)).toBe(color(created));
+        });
+    });
 });

@@ -140,7 +140,26 @@ JXG.extend(JXG.GeometryElement3D.prototype, {
                         }
                         break;
                     default:
-                        this._set(key, value);
+                        if (value !== null && Type.isObject(value) && !Type.exists(value.board)) {
+                            // Subobjects like shader: {...}: overwrite only the supplied values, see element.js
+                            if (!Type.exists(this.visProp[key]) || !Type.isObject(this.visProp[key])) {
+                                this.visProp[key] = {};
+                            }
+                            Type.mergeAttr(this.visProp[key], value);
+
+                            if (key !== 'center' && Type.exists(this[key]) && Type.isFunction(this[key].setAttribute)) {
+                                // Attributes of a subelement like polyhedron: {...} or point1: {...}.
+                                // The option center of a sphere belongs to the 2D ellipse.
+                                this[key].setAttribute(value);
+                                if (Type.exists(this.element2D) && Type.isObject(this.element2D.visProp[key])) {
+                                    // These are the values returned by getAttribute()
+                                    Type.mergeAttr(this.element2D.visProp[key], value);
+                                }
+                                break;
+                            }
+                        } else {
+                            this._set(key, value);
+                        }
                         // Keep the original spelling for 2D shortcuts such as strokeWidth.
                         attr2D[i] = value;
                 }

@@ -102,7 +102,6 @@ JXG.Polyhedron3D = function (view, polyhedron, faces, attributes) {
 
     // Simultaneous methods for all faces
     genericMethods = [
-        "setAttribute",
         "setParents",
         "prepareUpdate",
         "updateRenderer",
@@ -113,7 +112,7 @@ JXG.Polyhedron3D = function (view, polyhedron, faces, attributes) {
     ];
 
     /**
-     * Generate methods like `updateRenderer` or `setAttribute` which call simultaneously
+     * Generate methods like `updateRenderer` or `highlight` which call simultaneously
      * the method with the same name for each face3d element of the polyhedron.
      * @param {String} what Method name
      * @returns {Function} Function consisting of a loop that calls the method for each face.
@@ -155,6 +154,31 @@ Type.copyMethodMap(JXG.Polyhedron3D, {
 JXG.extend(
     JXG.Polyhedron3D.prototype,
     /** @lends JXG.Polyhedron3D.prototype */ {
+
+        // Already documented in element.js
+        setAttribute: function () {
+            var i,
+                fullUpdate = false,
+                wasSuspended = this.board.isSuspendedUpdate;
+
+            // Every face updates the board. Do this only once, after the last face.
+            this.board.suspendUpdate();
+            try {
+                for (i = 0; i < this.faces.length; i++) {
+                    this.faces[i].setAttribute.apply(this.faces[i], arguments);
+                    fullUpdate = fullUpdate || !this.faces[i].element2D.evalVisProp('needsregularupdate');
+                }
+            } finally {
+                this.board.isSuspendedUpdate = wasSuspended;
+            }
+
+            if (fullUpdate) {
+                this.board.fullUpdate();
+            } else {
+                this.board.update();
+            }
+            return this;
+        },
 
         // Already documented in element3d.js
         addTransform: function (el, transform) {
