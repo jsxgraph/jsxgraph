@@ -3080,16 +3080,8 @@ JXG.createView3D = function (board, parents, attributes) {
             pre = '',
             brd = el.board,
             arr, infobox,
+            view,
             p = null;
-
-        if (this.mode === this.BOARD_MODE_DRAG) {
-            // Drag direction is only shown during dragging
-            if (view.isVerticalDrag()) {
-                pre = '<span style="color:black; font-size:200%">\u21C5 &nbsp;</span>';
-            } else {
-                pre = '<span style="color:black; font-size:200%">\u21C4 &nbsp;</span>';
-            }
-        }
 
         // Search 3D parent
         for (i = 0; i < el.parents.length; i++) {
@@ -3100,6 +3092,18 @@ JXG.createView3D = function (board, parents, attributes) {
         }
 
         if (p && Type.exists(p.element2D)) {
+            // There may be several views on the board
+            view = p.view;
+
+            if (this.mode === this.BOARD_MODE_DRAG) {
+                // Drag direction is only shown during dragging
+                if (view.isVerticalDrag()) {
+                    pre = '<span style="color:black; font-size:200%">\u21C5 &nbsp;</span>';
+                } else {
+                    pre = '<span style="color:black; font-size:200%">\u21C4 &nbsp;</span>';
+                }
+            }
+
             foot = [1, 0, 0, p.coords[3]];
             view._w0 = Mat.innerProduct(view.matrix3D[0], foot, 4);
 
@@ -3126,7 +3130,7 @@ JXG.createView3D = function (board, parents, attributes) {
             }
             view.board.highlightCustomInfobox(arr.join(''), p);
         } else {
-            view.board.highlightCustomInfobox('(' + x + ', ' + y + ')', el);
+            brd.highlightCustomInfobox('(' + x + ', ' + y + ')', el);
         }
     };
 

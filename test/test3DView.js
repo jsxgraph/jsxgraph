@@ -68,4 +68,31 @@ describe("View3D methods", function () {
             });
         });
     });
+
+    it("shows the infobox for points of each view", function () {
+        var view1 = createView(),
+            view2 = board.create("view3d", [[2, -3], [5, 5], [[10, 20], [10, 20], [10, 20]]]),
+            p1 = view1.create("point3d", [1, 2, 0]),
+            p2 = view2.create("point3d", [12, 13, 14]);
+
+        board.updateInfobox(p1.element2D);
+        expect(board.infobox.plaintext).toBe("(1.00 | 2.00 | 0.00)");
+        board.updateInfobox(p2.element2D);
+        expect(board.infobox.plaintext).toBe("(12.00 | 13.00 | 14.00)");
+    });
+
+    it("shows the drag direction of the view which contains the point", function () {
+        var view1 = createView({ verticalDrag: { enabled: false } }),
+            view2 = board.create("view3d", [[2, -3], [5, 5], [[-3, 3], [-3, 3], [-3, 3]]], { verticalDrag: { enabled: true } }),
+            p1 = view1.create("point3d", [1, 2, 0]),
+            p2 = view2.create("point3d", [1, 2, 0]);
+
+        board._shiftKey = true;
+        board.mode = board.BOARD_MODE_DRAG;
+        board.updateInfobox(p1.element2D);
+        expect(board.infobox.plaintext).toContain("\u21C4");
+        board.updateInfobox(p2.element2D);
+        expect(board.infobox.plaintext).toContain("\u21C5");
+        board.mode = board.BOARD_MODE_NONE;
+    });
 });
