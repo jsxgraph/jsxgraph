@@ -5850,15 +5850,23 @@ JXG.extend(
          * @returns {JXG.Board} Reference to the board
          */
         removeObject: function (object, saveMethod) {
-            var i;
+            var i,
+                suspended = this.isSuspendedUpdate;
 
             this.renderer.suspendRedraw(this);
-            if (Type.isArray(object)) {
-                for (i = 0; i < object.length; i++) {
-                    this._removeObj(object[i], saveMethod);
+            // An element removes its parts, e.g. tick labels, with this method, too.
+            // One update after the last part is enough.
+            this.isSuspendedUpdate = true;
+            try {
+                if (Type.isArray(object)) {
+                    for (i = 0; i < object.length; i++) {
+                        this._removeObj(object[i], saveMethod);
+                    }
+                } else {
+                    this._removeObj(object, saveMethod);
                 }
-            } else {
-                this._removeObj(object, saveMethod);
+            } finally {
+                this.isSuspendedUpdate = suspended;
             }
             this.renderer.unsuspendRedraw();
 
