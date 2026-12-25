@@ -173,6 +173,75 @@ describe("Test element removal", function () {
         expect(box.firstChild).toBeNull();
     });
 
+    describe("while the SVG is taken out for an update", function () {
+        var box, root;
+
+        beforeEach(function () {
+            box = board.containerObj;
+            root = board.renderer.svgRoot;
+            board.attr.minimizereflow = "svg";
+        });
+
+        it("returns to its place if its next sibling disappears", function () {
+            var next = document.createElement("span"),
+                last = document.createElement("span");
+
+            box.insertBefore(next, root.nextSibling);
+            box.insertBefore(last, next.nextSibling);
+            board.on("update", function () { next.remove(); });
+            board.update();
+            expect(root.nextSibling).toBe(last);
+        });
+
+        it("returns to the end if everything behind it disappears", function () {
+            var first = document.createElement("span");
+
+            box.insertBefore(first, box.firstChild);
+            board.on("update", function () {
+                while (first.nextSibling) {
+                    first.nextSibling.remove();
+                }
+            });
+            board.update();
+            expect(first.nextSibling).toBe(root);
+        });
+
+        it("adds no other nodes to the container", function () {
+            var expected = Array.prototype.slice.call(box.childNodes).filter(function (node) {
+                    return node !== root;
+                }),
+                nodes;
+
+            board.on("update", function () { nodes = Array.prototype.slice.call(box.childNodes); });
+            board.update();
+            expect(nodes).toEqual(expected);
+        });
+
+        it("stays away from a container which has been cleared", function () {
+            board.on("update", function () { box.replaceChildren(); });
+            board.update();
+            expect(box.firstChild).toBeNull();
+        });
+
+        it("stays away if the board is freed", function () {
+            board.on("update", function () { JXG.JSXGraph.freeBoard(board); });
+            board.update();
+            board = null;
+            expect(box.firstChild).toBeNull();
+        });
+
+        it("stays away from a new board", function () {
+            var old = board;
+
+            board.on("update", function () { board = JXG.JSXGraph.initBoard("jxgbox", {renderer: "svg"}); });
+            old.update();
+            expect(box.querySelectorAll("svg").length).toBe(1);
+            expect(board.renderer.svgRoot.parentNode).toBe(box);
+            JXG.JSXGraph.freeBoard(old);
+            expect(board.renderer.svgRoot.parentNode).toBe(box);
+        });
+    });
+
     function expectEachObjectRemovedOnce() {
         var parts = board.objectsList.slice();
 
