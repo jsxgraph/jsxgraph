@@ -5626,8 +5626,13 @@ JXG.extend(
             for (i = 0; i < elements.length; i++) {
                 e = this.select(elements[i]);
 
+                if (!e || e.elementClass === Const.OBJECT_CLASS_3D || !Type.isFunction(e.bounds)) {
+                    continue;
+                }
                 box = e.bounds();
-                if (Type.isArray(box)) {
+                // For texts, sliders, etc. [0, 0, 0, 0] means "no size of its own".
+                if (Type.isArray(box) && box.length === 4 && box.every(Number.isFinite) && (box.some(Boolean) ||
+                    (e.elementClass !== Const.OBJECT_CLASS_TEXT && e.elementClass !== Const.OBJECT_CLASS_OTHER))) {
                     if (box[0] < newBBox[0]) {
                         newBBox[0] = box[0];
                     }
@@ -5643,12 +5648,16 @@ JXG.extend(
                 }
             }
 
-            if (Type.isArray(newBBox)) {
+            if (isFinite(newBBox[0])) {
                 cx = 0.5 * (newBBox[0] + newBBox[2]);
                 cy = 0.5 * (newBBox[1] + newBBox[3]);
                 dx = 1.5 * (newBBox[2] - newBBox[0]) * 0.5;
                 dy = 1.5 * (newBBox[1] - newBBox[3]) * 0.5;
                 d = Math.max(dx, dy);
+                if (d <= 1e-12 * Math.max(Math.abs(cx), Math.abs(cy))) {
+                    return this.moveOrigin(this.canvasWidth * 0.5 - cx * this.unitX,
+                        this.canvasHeight * 0.5 + cy * this.unitY);
+                }
                 this.setBoundingBox(
                     [cx - d, cy + d, cx + d, cy - d],
                     this.keepaspectratio,
@@ -6979,8 +6988,7 @@ JXG.extend(
                         }
                         break;
                     case 'title':
-                        this.document.getElementById(this.container + '_ARIAlabel')
-                            .innerText = value;
+                        this.containerObj.setAttribute('aria-label', value);
                         this._set(key, value);
                         break;
                     case 'keepaspectratio':
@@ -7302,7 +7310,8 @@ JXG.extend(
          * @returns {JXG.Board} Reference to the board
          */
         emulateColorblindness: function (deficiency) {
-            var e, o;
+            var i, o, attr, original, objects = this.objectsList.slice(),
+                suspended = this.isSuspendedUpdate;
 
             if (!Type.exists(deficiency)) {
                 deficiency = 'none';
@@ -7312,48 +7321,47 @@ JXG.extend(
                 return this;
             }
 
-            for (e in this.objects) {
-                if (this.objects.hasOwnProperty(e)) {
-                    o = this.objects[e];
-
-                    if (deficiency !== 'none') {
-                        if (this.currentCBDef === 'none') {
-                            // this could be accomplished by JXG.extend, too. But do not use
-                            // JXG.deepCopy as this could result in an infinite loop because in
-                            // visProp there could be geometry elements which contain the board which
-                            // contains all objects which contain board etc.
-                            o.visPropOriginal = {
-                                strokecolor: o.visProp.strokecolor,
-                                fillcolor: o.visProp.fillcolor,
-                                highlightstrokecolor: o.visProp.highlightstrokecolor,
-                                highlightfillcolor: o.visProp.highlightfillcolor
-                            };
-                        }
-                        o.setAttribute({
-                            strokecolor: Color.rgb2cb(
-                                o.eval(o.visPropOriginal.strokecolor),
-                                deficiency
-                            ),
-                            fillcolor: Color.rgb2cb(
-                                o.eval(o.visPropOriginal.fillcolor),
-                                deficiency
-                            ),
-                            highlightstrokecolor: Color.rgb2cb(
-                                o.eval(o.visPropOriginal.highlightstrokecolor),
-                                deficiency
-                            ),
-                            highlightfillcolor: Color.rgb2cb(
-                                o.eval(o.visPropOriginal.highlightfillcolor),
-                                deficiency
-                            )
-                        });
-                    } else if (Type.exists(o.visPropOriginal)) {
-                        JXG.extend(o.visProp, o.visPropOriginal);
-                    }
+            // Updating a composite changes its children. Snapshot every colour
+            // before changing any of them, including the projected 3D faces.
+            if (this.currentCBDef === 'none') {
+                for (i = 0; i < objects.length; i++) {
+                    o = objects[i];
+                    o.visPropOriginal = {
+                        strokecolor: o.visProp.strokecolor,
+                        fillcolor: o.visProp.fillcolor,
+                        highlightstrokecolor: o.visProp.highlightstrokecolor,
+                        highlightfillcolor: o.visProp.highlightfillcolor
+                    };
                 }
             }
-            this.currentCBDef = deficiency;
-            this.update();
+
+            this.suspendUpdate();
+            try {
+                for (i = 0; i < objects.length; i++) {
+                    o = objects[i];
+                    original = o.visPropOriginal;
+                    if (!original) {
+                        continue;
+                    }
+                    if (deficiency === 'none') {
+                        JXG.extend(o.visProp, original);
+                    } else {
+                        // A polyhedron has no colour of its own and would pass 'undefined' on to its faces.
+                        attr = {};
+                        Object.keys(original).forEach(function (key) {
+                            if (Type.exists(original[key])) {
+                                attr[key] = Color.rgb2cb(o.eval(original[key]), deficiency);
+                            }
+                        });
+                        o.setAttribute(attr);
+                    }
+                }
+                this.currentCBDef = deficiency;
+            } finally {
+                if (!suspended) {
+                    this.unsuspendUpdate();
+                }
+            }
 
             return this;
         },

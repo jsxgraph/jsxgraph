@@ -1913,7 +1913,7 @@ JXG.createSpline = function (board, parents, attributes) {
         return [
             function (t, suspended) {
                 // Function term
-                var i, j, c;
+                var i, c;
 
                 if (!suspended) {
                     x = [];
@@ -1946,19 +1946,8 @@ JXG.createSpline = function (board, parents, attributes) {
                                 y.push(parents[i].Y());
                                 // given as [[x1,y1], [x2, y2], ...]
                             } else if (Type.isArray(parents[i]) && parents[i].length === 2) {
-                                for (j = 0; j < parents.length; j++) {
-                                    if (Type.isFunction(parents[j][0])) {
-                                        x.push(parents[j][0]());
-                                    } else {
-                                        x.push(parents[j][0]);
-                                    }
-
-                                    if (Type.isFunction(parents[j][1])) {
-                                        y.push(parents[j][1]());
-                                    } else {
-                                        y.push(parents[j][1]);
-                                    }
-                                }
+                                x.push(Type.evaluate(parents[i][0]));
+                                y.push(Type.evaluate(parents[i][1]));
                             } else if (
                                 Type.isFunction(parents[i]) &&
                                 parents[i]().length === 2
