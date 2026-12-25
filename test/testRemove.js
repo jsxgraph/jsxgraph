@@ -120,6 +120,59 @@ describe("Test element removal", function () {
         expect(last.updateRenderer).not.toHaveBeenCalled();
     });
 
+    ["svg", "canvas"].forEach(function (renderer) {
+        it("leaves a replacement " + renderer + " board intact when freeing its predecessor", function () {
+            var old = board, root;
+            board = JXG.JSXGraph.initBoard("jxgbox", {renderer: renderer});
+            board.create("point", [1, 1]);
+            root = board.renderer.svgRoot || board.renderer.canvasRoot;
+            JXG.JSXGraph.freeBoard(old);
+
+            expect(root.parentNode).toBe(board.containerObj);
+            expect(JXG.boards[old.id]).toBeUndefined();
+            board.update();
+            JXG.JSXGraph.freeBoard(board);
+            board = null;
+            expect(root.parentNode).toBeNull();
+        });
+    });
+
+    it("clears the container if the nodes of the freed board have been put back", function () {
+        var old = board, box = board.containerObj, nodes = document.createDocumentFragment();
+
+        while (box.firstChild) {
+            nodes.appendChild(box.firstChild);
+        }
+        board = JXG.JSXGraph.initBoard("jxgbox", {renderer: "svg"});
+        JXG.JSXGraph.freeBoard(board);
+        board = null;
+        box.appendChild(nodes);
+        JXG.JSXGraph.freeBoard(old);
+        expect(box.firstChild).toBeNull();
+    });
+
+    it("is not misled by a board which has not been freed", function () {
+        var forgotten = board, box = board.containerObj;
+
+        board = JXG.JSXGraph.initBoard("jxgbox", {renderer: "svg"});
+        board.renderer.svgRoot.remove();
+        JXG.JSXGraph.freeBoard(board);
+        board = null;
+        expect(box.firstChild).toBeNull();
+        JXG.JSXGraph.freeBoard(forgotten);
+    });
+
+    it("clears the container if a second board could not be created there", function () {
+        var old = board, box = board.containerObj;
+
+        spyOn(JXG.Board.prototype, "initInfobox").and.throwError("not created");
+        expect(function () { JXG.JSXGraph.initBoard("jxgbox", {renderer: "svg"}); }).toThrowError("not created");
+        expect(box.firstChild).not.toBeNull();
+        board = null;
+        JXG.JSXGraph.freeBoard(old);
+        expect(box.firstChild).toBeNull();
+    });
+
     function expectEachObjectRemovedOnce() {
         var parts = board.objectsList.slice();
 
