@@ -2254,11 +2254,15 @@ JXG.extend(
                         continue;
                     }
 
-                    images[i].setAttribute("crossorigin", 'anonymous');
                     ctx = canvas.getContext('2d');
                     canvas.width = images[i].getAttribute('width');
                     canvas.height = images[i].getAttribute('height');
                     try {
+                        // This attribute loads the image again, and an image that is still
+                        // loading is drawn empty. Set it only for images of other sites.
+                        if (new URL(str, document.baseURI).origin !== window.location.origin) {
+                            images[i].setAttribute("crossorigin", 'anonymous');
+                        }
                         ctx.drawImage(images[i], 0, 0, canvas.width, canvas.height);
 
                         // If the image is not png, the format must be specified here

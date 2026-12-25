@@ -193,4 +193,29 @@ describe("SVG export of form elements", function () {
         expect(live[1].options[0].defaultSelected).toBe(true);
         expect(live[1].value).toBe("b");
     });
+
+    it("exports a loaded image of the same site with its pixels", async function () {
+        var canvas = document.createElement("canvas"), ctx = canvas.getContext("2d"), img, url, el;
+
+        canvas.width = canvas.height = 8;
+        ctx.fillStyle = "#ff0000";
+        ctx.fillRect(0, 0, 8, 8);
+        url = URL.createObjectURL(await new Promise(function (resolve) { canvas.toBlob(resolve); }));
+        el = board.create("image", [url, [-1, -1], [2, 2]]).rendNode;
+        // The board may have started loading before this listener is added.
+        img = new Image();
+        img.src = url;
+        await img.decode();
+        await new Promise(function (resolve) { setTimeout(resolve, 100); });
+
+        board.renderer.dumpToDataURI();
+        expect(el.getAttribute("href").indexOf("data:image/png")).toBe(0);
+        img = new Image();
+        img.src = el.getAttribute("href");
+        await img.decode();
+        ctx.clearRect(0, 0, 8, 8);
+        ctx.drawImage(img, 0, 0, 8, 8);
+        expect([].slice.call(ctx.getImageData(4, 4, 1, 1).data)).toEqual([255, 0, 0, 255]);
+        URL.revokeObjectURL(url);
+    });
 });
