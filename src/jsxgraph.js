@@ -227,11 +227,17 @@ JXG.JSXGraph = {
      * @private
      */
     _fillBoard: function (board, attr, dimensions) {
-        board.initInfobox(attr.infobox);
-        board.maxboundingbox = attr.maxboundingbox;
-        board.resizeContainer(dimensions.width, dimensions.height, true, true);
-        board._createSelectionPolygon(attr);
-        board.renderer.drawNavigationBar(board, attr.navbar);
+        try {
+            board.initInfobox(attr.infobox);
+            board.maxboundingbox = attr.maxboundingbox;
+            board.resizeContainer(dimensions.width, dimensions.height, true, true);
+            board._createSelectionPolygon(attr);
+            board.renderer.drawNavigationBar(board, attr.navbar);
+        } catch (error) {
+            // The caller has no board to free when setup fails here.
+            board.removeEventHandlers();
+            throw error;
+        }
 
         JXG.boards[board.id] = board;
     },
@@ -609,44 +615,51 @@ JXG.JSXGraph = {
 
         this._fillBoard(board, attr, dimensions);
 
-        // Create elements like axes, grid, navigation, ...
-        board.suspendUpdate();
-        attr = board.attr;
-        if (attr.axis) {
-            axattr = typeof attr.axis === "object" ? attr.axis : {};
+        try {
+            // Create elements like axes, grid, navigation, ...
+            board.suspendUpdate();
+            attr = board.attr;
+            if (attr.axis) {
+                axattr = typeof attr.axis === "object" ? attr.axis : {};
 
-            // The defaultAxes attributes are overwritten by user supplied axis object.
-            axattr_x = Type.deepCopy(options.board.defaultaxes.x, axattr);
-            axattr_y = Type.deepCopy(options.board.defaultaxes.y, axattr);
+                // The defaultAxes attributes are overwritten by user supplied axis object.
+                axattr_x = Type.deepCopy(options.board.defaultaxes.x, axattr);
+                axattr_y = Type.deepCopy(options.board.defaultaxes.y, axattr);
 
-            // The user supplied defaultAxes attributes are merged in.
-            if (attr.defaultaxes.x) {
-                axattr_x = Type.deepCopy(axattr_x, attr.defaultaxes.x);
+                // The user supplied defaultAxes attributes are merged in.
+                if (attr.defaultaxes.x) {
+                    axattr_x = Type.deepCopy(axattr_x, attr.defaultaxes.x);
+                }
+                if (attr.defaultaxes.y) {
+                    axattr_y = Type.deepCopy(axattr_y, attr.defaultaxes.y);
+                }
+
+                board.defaultAxes = {};
+                board.defaultAxes.x = board.create("axis", [[0, 0], [1, 0]], axattr_x);
+                board.defaultAxes.y = board.create("axis", [[0, 0], [0, 1]], axattr_y);
             }
-            if (attr.defaultaxes.y) {
-                axattr_y = Type.deepCopy(axattr_y, attr.defaultaxes.y);
+            if (attr.grid) {
+                board.create("grid", [], typeof attr.grid === "object" ? attr.grid : {});
             }
 
-            board.defaultAxes = {};
-            board.defaultAxes.x = board.create("axis", [[0, 0], [1, 0]], axattr_x);
-            board.defaultAxes.y = board.create("axis", [[0, 0], [0, 1]], axattr_y);
+            board.sketches = [
+                board.create('sketchcurve', [], board.attr.sketches[0]),
+                board.create('sketchcurve', [], board.attr.sketches[1])
+            ];
+            board.sketches[0].dump = false;
+            board.sketches[1].dump = false;
+            board.sketch = board.sketches[0];
+
+            board.unsuspendUpdate();
+
+            // Set CSS styles of JSXGraph div
+            board.setAttribute({cssStyle: attr.cssstyle}, true);
+        } catch (error) {
+            // The caller gets no board to free, so remove what still acts on the page.
+            board.removeEventHandlers();
+            delete JXG.boards[board.id];
+            throw error;
         }
-        if (attr.grid) {
-            board.create("grid", [], typeof attr.grid === "object" ? attr.grid : {});
-        }
-
-        board.sketches = [
-            board.create('sketchcurve', [], board.attr.sketches[0]),
-            board.create('sketchcurve', [], board.attr.sketches[1])
-        ];
-        board.sketches[0].dump = false;
-        board.sketches[1].dump = false;
-        board.sketch = board.sketches[0];
-
-        board.unsuspendUpdate();
-
-        // Set CSS styles of JSXGraph div
-        board.setAttribute({cssStyle: attr.cssstyle}, true);
 
         return board;
     },
