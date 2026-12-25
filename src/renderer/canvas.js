@@ -295,14 +295,34 @@ JXG.extend(
 
         // documented in JXG.AbstractRenderer
         updateGradient: function (el) {
-            var col,
-                // op,
+            var col = el.evalVisProp('fillcolor'),
                 ev_g = el.evalVisProp('gradient'),
+                context = this.context,
                 gradient;
 
-            // op = el.evalVisProp('fillopacity');
-            // op = op > 0 ? op : 0;
-            col = el.evalVisProp('fillcolor');
+            function stopColor(color, opacity) {
+                var css, parts;
+
+                opacity = parseFloat(opacity);
+                if (opacity === 1 || isNaN(opacity)) {
+                    return color;
+                }
+                opacity = Math.min(1, Math.max(0, opacity));
+
+                // The canvas reads every CSS color, e.g. hsl(), and returns
+                // most of them as #rrggbb or rgba(r, g, b, a).
+                context.save();
+                context.fillStyle = 'transparent';
+                context.fillStyle = color;
+                css = context.fillStyle;
+                context.restore();
+
+                if (css.charAt(0) === '#') {
+                    return Color.rgbo2rgba(css, opacity);
+                }
+                parts = /^rgba\((.*), *([^,]*)\)$/.exec(css);
+                return parts ? 'rgba(' + parts[1] + ', ' + parts[2] * opacity + ')' : color;
+            }
 
             if (ev_g === 'linear') {
                 gradient = this.updateGradientAngle(
@@ -322,10 +342,13 @@ JXG.extend(
             }
 
             if (col !== "none" && col !== "" && col !== false) {
-                gradient.addColorStop(el.evalVisProp('gradientstartoffset'), col);
+                gradient.addColorStop(
+                    el.evalVisProp('gradientstartoffset'),
+                    col
+                );
                 gradient.addColorStop(
                     el.evalVisProp('gradientendoffset'),
-                    el.evalVisProp('gradientsecondcolor')
+                    stopColor(el.evalVisProp('gradientsecondcolor'), el.evalVisProp('gradientsecondopacity'))
                 );
             }
             return gradient;
@@ -380,7 +403,10 @@ JXG.extend(
             if (type !== 'stroke') {
                 // For the time being, gradients are only supported for fills
                 grad = el.evalVisProp('gradient');
-                if (grad === "linear" || grad === 'radial') {
+                // Trace snapshots lack geometry methods. Keep the solid
+                // fill above if the gradient has no bounding box.
+                if ((grad === "linear" || grad === 'radial') && Type.isFunction(el.getBoundingBox)) {
+                    // As in SVG, fillOpacity applies to the whole gradient.
                     this.context.globalAlpha = oo;
                     this.context[targetType + "Style"] = this.updateGradient(el);
                     return hasColor;
@@ -504,23 +530,12 @@ JXG.extend(
                     }
 
                     context.save();
-                    if (this._setColor(el, "stroke", 'fill')) {
-                        context.fillRect(
-                            scr[1] - size - stroke05,
-                            scr[2] - size - stroke05,
-                            size * 2 + 3 * stroke05,
-                            size * 2 + 3 * stroke05
-                        );
-                    }
-                    context.restore();
-                    context.save();
-                    this._setColor(el, 'fill');
-                    context.fillRect(
-                        scr[1] - size + stroke05,
-                        scr[2] - size + stroke05,
-                        size * 2 - stroke05,
-                        size * 2 - stroke05
-                    );
+                    // A curve drawn before leaves round joins behind.
+                    context.lineJoin = 'miter';
+                    context.beginPath();
+                    context.rect(scr[1] - size, scr[2] - size, 2 * size, 2 * size);
+                    this._fill(el);
+                    this._stroke(el);
                     context.restore();
                     break;
                 case "plus": // +

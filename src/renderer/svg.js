@@ -2219,29 +2219,6 @@ JXG.extend(
 
         /* ********* Dump related stuff *********** */
 
-        /**
-         * Walk recursively through the DOM subtree of a node and collect all
-         * value attributes together with the id of that node.
-         * <b>Attention:</b> Only values of nodes having a valid id are taken.
-         * @param  {Node} node   root node of DOM subtree that will be searched recursively.
-         * @return {Array}      Array with entries of the form [id, value]
-         * @private
-         */
-        _getValuesOfDOMElements: function (node) {
-            var values = [];
-            if (node.nodeType === 1) {
-                node = node.firstChild;
-                while (node) {
-                    if (node.id !== undefined && node.value !== undefined) {
-                        values.push([node.id, node.value]);
-                    }
-                    Type.concat(values, this._getValuesOfDOMElements(node));
-                    node = node.nextSibling;
-                }
-            }
-            return values;
-        },
-
         // _getDataUri: function (url, callback) {
         //     var image = new Image();
         //     image.onload = function () {
@@ -2277,11 +2254,15 @@ JXG.extend(
                         continue;
                     }
 
-                    images[i].setAttribute("crossorigin", 'anonymous');
                     ctx = canvas.getContext('2d');
                     canvas.width = images[i].getAttribute('width');
                     canvas.height = images[i].getAttribute('height');
                     try {
+                        // This attribute loads the image again, and an image that is still
+                        // loading is drawn empty. Set it only for images of other sites.
+                        if (new URL(str, document.baseURI).origin !== window.location.origin) {
+                            images[i].setAttribute("crossorigin", 'anonymous');
+                        }
                         ctx.drawImage(images[i], 0, 0, canvas.width, canvas.height);
 
                         // If the image is not png, the format must be specified here
@@ -2345,43 +2326,56 @@ JXG.extend(
         dumpToDataURI: function (ignoreTexts) {
             var svgRoot = this.svgRoot,
                 btoa = window.btoa || Base64.encode,
-                svg, i, len, str,
-                values = [];
+                svg, str, node, copy, copies, inert, fields, options, input, i;
 
-            // Move all HTML tags (beside the SVG root) of the container
-            // to the foreignObject element inside of the svgRoot node
-            // Problem:
-            // input values are not copied. This can be verified by looking at an innerHTML output
-            // of an input element. Therefore, we do it "by hand".
-            if (this.container.hasChildNodes() && Type.exists(this.foreignObjLayer)) {
-                if (!ignoreTexts) {
-                    this.foreignObjLayer.setAttribute("display", 'inline');
-                }
-                while (svgRoot.nextSibling) {
-                    // Copy all value attributes
-                    Type.concat(values, this._getValuesOfDOMElements(svgRoot.nextSibling));
-                    this.foreignObjLayer.appendChild(svgRoot.nextSibling);
-                }
-            }
-
-            // Dump all image tags
+            // Only convert board images, before adding inline icons from HTML text.
             this._getImgDataURL(svgRoot);
 
-            // Convert the SVG graphic into a string containing SVG code
+            // Serialize a copy in a separate document. The live nodes stay as they
+            // are, and copied web components, images or radio buttons stay inactive.
+            inert = this.container.ownerDocument.implementation.createHTMLDocument("");
             svgRoot.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-            svg = new XMLSerializer().serializeToString(svgRoot);
-
-            if (ignoreTexts !== true) {
-                // Handle SVG texts
-                // Insert all value attributes back into the svg string
-                len = values.length;
-                for (i = 0; i < len; i++) {
-                    svg = svg.replace(
-                        'id="' + values[i][0] + '"',
-                        'id="' + values[i][0] + '" value="' + values[i][1] + '"'
-                    );
+            copy = inert.importNode(svgRoot, true);
+            if (!ignoreTexts && Type.exists(this.foreignObjLayer)) {
+                copies = copy.childNodes[Array.prototype.indexOf.call(svgRoot.childNodes, this.foreignObjLayer)];
+                copies.setAttribute("display", 'inline');
+                options = [].slice.call(this.foreignObjLayer.getElementsByTagName("option"));
+                for (node = svgRoot.nextSibling; node; node = node.nextSibling) {
+                    copies.appendChild(inert.importNode(node, true));
+                    if (node.getElementsByTagName) {
+                        options = options.concat([].slice.call(node.getElementsByTagName("option")));
+                    }
+                }
+                fields = copies.getElementsByTagName("input");
+                for (i = 0; i < fields.length; i++) {
+                    input = fields[i];
+                    // Buttons without a value show a text of the browser. Keep it.
+                    if (input.value || input.hasAttribute("value")) {
+                        input.setAttribute("value", input.value);
+                    }
+                    if (input.checked) {
+                        input.setAttribute("checked", "checked");
+                    } else {
+                        input.removeAttribute("checked");
+                    }
+                }
+                // A copied text area keeps its value, a copied menu falls back to its default.
+                fields = copies.getElementsByTagName("textarea");
+                for (i = 0; i < fields.length; i++) {
+                    fields[i].textContent = fields[i].value;
+                }
+                fields = copies.getElementsByTagName("option");
+                for (i = 0; i < fields.length; i++) {
+                    if (options[i].selected) {
+                        fields[i].setAttribute("selected", "selected");
+                    } else {
+                        fields[i].removeAttribute("selected");
+                    }
                 }
             }
+
+            // Convert the SVG graphic into a string containing SVG code
+            svg = new XMLSerializer().serializeToString(copy);
 
             // if (false) {
             //     // Debug: use example svg image
@@ -2403,16 +2397,6 @@ JXG.extend(
             // Replacing &quot;s might be necessary for older Safari versions
             // svg = svg.replace(/url\(&quot;(.*)&quot;\)/g, "url($1)"); // Bug: does not replace matching &quot;s
             // svg = svg.replace(/&quot;/g, "");
-
-            // Move all HTML tags back from
-            // the foreignObject element to the container
-            if (Type.exists(this.foreignObjLayer) && this.foreignObjLayer.hasChildNodes()) {
-                // Restore all HTML elements
-                while (this.foreignObjLayer.firstChild) {
-                    this.container.appendChild(this.foreignObjLayer.firstChild);
-                }
-                this.foreignObjLayer.setAttribute("display", 'none');
-            }
 
             // Parameter for btoa(): Replace utf-16 chars by their numerical entity
             // In particular, this is necessary for the coyright sign
@@ -2482,7 +2466,6 @@ JXG.extend(
              */
             tmpImg = new Image();
             svg = this.dumpToDataURI(ignoreTexts);
-            tmpImg.src = svg;
 
             // Finally, draw the HTML img in the canvas.
             if (!("Promise" in window)) {
@@ -2501,18 +2484,23 @@ JXG.extend(
                         }
                     }, 200);
                 };
+                tmpImg.src = svg;
                 return this;
             }
 
             return new Promise(function (resolve, reject) {
-                try {
-                    tmpImg.onload = function () {
+                tmpImg.onerror = function () {
+                    reject(new Error("JSXGraph: could not load SVG for canvas export"));
+                };
+                tmpImg.onload = function () {
+                    try {
                         ctx.drawImage(tmpImg, 0, 0, w, h);
                         resolve();
-                    };
-                } catch (e) {
-                    reject(e);
-                }
+                    } catch (e) {
+                        reject(e);
+                    }
+                };
+                tmpImg.src = svg;
             });
         },
 
@@ -2547,7 +2535,7 @@ JXG.extend(
                 bas = board.attr.screenshot,
                 navbar, navbarDisplay, insert,
                 newImg = false,
-                _copyCanvasToImg,
+                _copyCanvasToImg, discard,
                 isDebug = false;
 
             if (this.type === 'no') {
@@ -2634,19 +2622,33 @@ JXG.extend(
                 }
             };
 
-            // Create screenshot in image element
-            if ("Promise" in window) {
-                this.dumpToCanvas(id, w, h, ignoreTexts).then(_copyCanvasToImg);
-            } else {
-                // IE
-                this.dumpToCanvas(id, w, h, ignoreTexts);
-                window.setTimeout(_copyCanvasToImg, 200);
-            }
-
-            // Reinsert navigation bar in board
-            if (Type.exists(navbar)) {
-                navbar.style.display = navbarDisplay;
-                insert();
+            // Serialization is synchronous, decoding and reading pixels can also fail later.
+            discard = function () {
+                if (!isDebug && canvas.parentNode) {
+                    canvas.parentNode.removeChild(canvas);
+                }
+                if (node && node.parentNode) {
+                    node.parentNode.removeChild(node);
+                }
+            };
+            try {
+                if ("Promise" in window) {
+                    this.dumpToCanvas(id, w, h, ignoreTexts).then(_copyCanvasToImg).catch(function (error) {
+                        discard();
+                        JXG.warn("Screenshot failed: " + error);
+                    });
+                } else {
+                    this.dumpToCanvas(id, w, h, ignoreTexts);
+                    window.setTimeout(_copyCanvasToImg, 200);
+                }
+            } catch (error) {
+                discard();
+                throw error;
+            } finally {
+                if (Type.exists(navbar)) {
+                    navbar.style.display = navbarDisplay;
+                    insert();
+                }
             }
 
             return this;
