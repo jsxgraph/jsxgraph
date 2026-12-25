@@ -3203,6 +3203,8 @@ JXG.extend(
          * @returns {Boolean}
          */
         pointerMoveListener: function (evt) {
+            var pos;
+
             if (
                 this._getPointerInputDevice(evt) === 'touch' &&
                 !this._isPointerRegistered(evt)
@@ -3221,6 +3223,14 @@ JXG.extend(
                     return this.pointerUpListener(this._pressedMouse);
                 }
                 this._pressedMouse = evt;
+            }
+
+            // A queued move replayed on release may predate the leave event.
+            if (this._leftDuringDrag) {
+                pos = this.getMousePosition(evt);
+                if (pos[0] >= 0 && pos[0] <= this.canvasWidth && pos[1] >= 0 && pos[1] <= this.canvasHeight) {
+                    this._leftDuringDrag = false;
+                }
             }
 
             if (!this.checkFrameRate(evt)) {
@@ -3261,10 +3271,6 @@ JXG.extend(
             eps = this.options.precision.hasPoint * 0.3333;
 
             pos = this.getMousePosition(evt);
-            if (this._leftDuringDrag && pos[0] >= 0 && pos[0] <= this.canvasWidth &&
-                    pos[1] >= 0 && pos[1] <= this.canvasHeight) {
-                this._leftDuringDrag = false;
-            }
             // Ignore pointer move event if too close at the border
             // and setPointerCapture is off
             if (Type.evaluate(this.attr.movetarget) === null &&
