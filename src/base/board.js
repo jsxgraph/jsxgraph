@@ -5694,7 +5694,7 @@ JXG.extend(
          * @private
          */
         _removeObj: function (object, saveMethod) {
-            var el, i, pos;
+            var el, i, pos, suspended;
 
             if (Type.isArray(object)) {
                 for (i = 0; i < object.length; i++) {
@@ -5731,11 +5731,19 @@ JXG.extend(
             try {
                 // Remove all children.
                 if (object.type === Const.OBJECT_TYPE_VIEW3D) {
-                    // Remove all 3D elements in a view3d
-                    for (el in object.objects) {
-                        if (object.objects.hasOwnProperty(el)) {
-                            object.removeObject(object.objects[el]);
+                    // Remove all 3D elements in a view3d. A redraw here would see a partly removed scene.
+                    suspended = this.isSuspendedUpdate;
+                    this.isSuspendedUpdate = true;
+                    try {
+                        for (el in object.objects) {
+                            if (object.objects.hasOwnProperty(el)) {
+                                object.removeObject(object.objects[el]);
+                            }
                         }
+                        // The controls are ordinary board elements.
+                        this._removeObj([object.az_slide, object.el_slide, object.bank_slide]);
+                    } finally {
+                        this.isSuspendedUpdate = suspended;
                     }
                 } else {
                     for (el in object.childElements) {
@@ -5810,7 +5818,9 @@ JXG.extend(
                     }
                 }
                 delete this.objects[object.id];
-                delete this.elementsByName[object.name];
+                if (this.elementsByName[object.name] === object) {
+                    delete this.elementsByName[object.name];
+                }
 
                 if (object.visProp && object.evalVisProp('trace')) {
                     object.clearTrace();
@@ -6149,8 +6159,7 @@ JXG.extend(
          * @returns {JXG.Board} Reference to the board
          */
         updateRenderer: function () {
-            var el,
-                len = this.objectsList.length,
+            var el, list, item,
                 autoPositionLabelList = [],
                 currentIndex, randomIndex;
 
@@ -6174,11 +6183,17 @@ JXG.extend(
             if (this.renderer.type === 'canvas') {
                 this.updateRendererCanvas();
             } else {
-                for (el = 0; el < len; el++) {
-                    if (this.objectsList[el].visProp.islabel && this.objectsList[el].visProp.autoposition) {
-                        autoPositionLabelList.push(el);
+                // A drawing callback can remove itself or another element.
+                list = this.objectsList.slice();
+                for (el = 0; el < list.length && this.renderer; el++) {
+                    item = list[el];
+                    if (item._pos === -1) {
+                        continue;
+                    }
+                    if (item.visProp.islabel && item.visProp.autoposition) {
+                        autoPositionLabelList.push(item);
                     } else {
-                        this.objectsList[el].updateRenderer();
+                        item.updateRenderer();
                     }
                 }
 
@@ -6192,13 +6207,11 @@ JXG.extend(
                 }
 
                 for (el = 0; el < autoPositionLabelList.length; el++) {
-                    this.objectsList[autoPositionLabelList[el]].updateRenderer();
+                    item = autoPositionLabelList[el];
+                    if (this.renderer && item._pos !== -1) {
+                        item.updateRenderer();
+                    }
                 }
-                /*
-                for (el = autoPositionLabelList.length - 1; el >= 0; el--) {
-                    this.objectsList[autoPositionLabelList[el]].updateRenderer();
-                }
-                */
             }
             return this;
         },
@@ -6282,8 +6295,9 @@ JXG.extend(
             // 3D elements are not rendered, but their subelements element2D
             objects_sorted = this.objectsList.filter(function(e) { return !e.is3D; }).toSorted(_compareDepth);
             olen = objects_sorted.length;
-            for (el = 0; el < olen; el++) {
+            for (el = 0; el < olen && this.renderer; el++) {
                 if (
+                    objects_sorted[el]._pos !== -1 &&
                     objects_sorted[el].visPropCalc.visible &&
                     objects_sorted[el].type !== Const.OBJECT_TYPE_FACE3D // For these, updateRenderer is triggered in polyhedron3d.updateRenderer
                 ) {

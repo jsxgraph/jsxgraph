@@ -1082,7 +1082,16 @@ JXG.extend(
             return this;
         }
 
-        object = this.select(object);
+        // Meshes and ticks are board curves owned by this view.
+        o = this.board.objects[Type.isString(object) ? object : object && object.id];
+        if (o && o.view === this && !o.is3D) {
+            if (o.visProp.element3d && o.visProp.element3d.is3D) {
+                return this;
+            }
+            object = o;
+        } else {
+            object = this.select(object);
+        }
 
         // If the object which is about to be removed unknown or a string, do nothing.
         // it is a string if a string was given and could not be resolved to an element.
@@ -2956,6 +2965,18 @@ JXG.createView3D = function (board, parents, attributes) {
     attr_bank = Type.copyAttributes(attr, board.options, 'view3d', 'bank', 'slider');
     attr_bank.name = 'bank';
 
+    // An omitted view visibility starts with hidden controls. Showing the
+    // view later should restore that choice, not turn the controls on.
+    [attr_az, attr_el, attr_bank].forEach(function (slider) {
+        if (!Type.exists(attr.visible) && slider.visible === 'inherit') {
+            slider.visible = false;
+        } else if (slider.visible === true) {
+            slider.visible = function () {
+                return view.evalVisProp('visible') !== false;
+            };
+        }
+    });
+
     v = Type.evaluate(attr_az.point1.pos);
     if (!Type.isArray(v)) {
         // 'auto'
@@ -2989,6 +3010,7 @@ JXG.createView3D = function (board, parents, attributes) {
         attr_az
     );
     view.inherits.push(view.az_slide);
+    view.addChild(view.az_slide);
     view.az_slide.elType = 'view3d_slider'; // Used in board.prepareUpdate()
 
     v = Type.evaluate(attr_el.point1.pos);
@@ -3024,6 +3046,7 @@ JXG.createView3D = function (board, parents, attributes) {
         attr_el
     );
     view.inherits.push(view.el_slide);
+    view.addChild(view.el_slide);
     view.el_slide.elType = 'view3d_slider'; // Used in board.prepareUpdate()
 
     v = Type.evaluate(attr_bank.point1.pos);
@@ -3060,6 +3083,7 @@ JXG.createView3D = function (board, parents, attributes) {
         attr_bank
     );
     view.inherits.push(view.bank_slide);
+    view.addChild(view.bank_slide);
     view.bank_slide.elType = 'view3d_slider'; // Used in board.prepareUpdate()
 
     // Set special infobox attributes of view3d.infobox

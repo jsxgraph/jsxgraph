@@ -1743,7 +1743,14 @@ JXG.createPlane3D = function (board, parents, attributes) {
     }
 
     el = new JXG.Plane3D(view, point, dir1, range_u, dir2, range_v, attr);
-    point.addChild(el);
+    [point, point2, point3].forEach(function (p) {
+        if (p && p._is_new) {
+            el.addChild(p);
+            delete p._is_new;
+        } else if (p) {
+            p.addChild(el);
+        }
+    });
 
     type = el.evalVisProp('type');
     tiling = el.evalVisProp('tiling');
