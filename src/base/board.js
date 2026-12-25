@@ -4810,7 +4810,9 @@ JXG.extend(
             //             // It is not expected that it is specified by attr.unitX ...
             //             this.recomputeUnits(w, h, this.attr.boundingbox);
             //         }
-                    this.recomputeUnits(w, h, this.attr.boundingbox);
+                    // Without aspect padding, the current box can be fitted directly.
+                    this.recomputeUnits(w, h,
+                        uninitialized || this.keepaspectratio || !this._prevDim ? this.attr.boundingbox : bb);
                 }
             }
 
