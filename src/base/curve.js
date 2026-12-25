@@ -267,6 +267,7 @@ JXG.extend(
                 d = (this.maxX() - this.minX()) / steps,
                 prec, type,
                 dist = Infinity,
+                last, dot, pX, pY, isNear = false,
                 ux2, uy2,
                 ev_ct,
                 mi, ma,
@@ -323,19 +324,33 @@ JXG.extend(
                 }
 
                 // Brute force search for a point on the curve close to the mouse pointer
-                for (i = 0, t = mi; i < steps; i++) {
+                for (i = 0, t = mi; i <= steps; i++) {
                     tX = this.X(t, suspendUpdate);
                     tY = this.Y(t, suspendUpdate);
 
+                    last = dist;
                     dist = (x - tX) * (x - tX) * ux2 + (y - tY) * (y - tY) * uy2;
 
-                    if (dist <= prec) {
+                    if (dist <= prec && i < steps) {
                         return true;
                     }
 
-                    t += d;
+                    // Is (x,y) close to the segment between the last two samples?
+                    // dot is the scalar product of the vectors from (x,y) to them.
+                    dot = (x - tX) * (x - pX) * ux2 + (y - tY) * (y - pY) * uy2;
+                    isNear = isNear ||
+                        (dot <= prec && dist * last - dot * dot <= prec * (dist + last - 2 * dot));
+
+                    pX = tX;
+                    pY = tY;
+                    t = i < steps - 1 ? t + d : ma;
                 }
-            } else if (ev_ct === "plot" || ev_ct === 'functiongraph') {
+                x = checkPoint.usrCoords[1];
+                y = checkPoint.usrCoords[2];
+            }
+
+            // Between two samples the curve may jump. There, the plotted points decide.
+            if (isNear || ev_ct === "plot" || ev_ct === 'functiongraph') {
                 // Here, we can ignore transformations of the curve,
                 // since we are working directly with the points.
 
@@ -344,6 +359,7 @@ JXG.extend(
                 }
 
                 if (
+                    !isNear &&
                     Type.exists(this.qdt) &&
                     this.evalVisProp('useqdt') &&
                     this.bezierDegree !== 3
@@ -399,9 +415,8 @@ JXG.extend(
                         return true;
                     }
                 }
-                return false;
             }
-            return dist < prec;
+            return false;
         },
 
         /**

@@ -270,6 +270,72 @@ describe("Objects depending on a shrinking data curve", function () {
     });
 });
 
+describe("Search for a place on a curve", function () {
+    var board, container;
+
+    beforeEach(function () {
+        container = document.createElement("div");
+        container.style.cssText = "width: 600px; height: 600px;";
+        document.body.appendChild(container);
+        board = JXG.JSXGraph.initBoard(container, {
+            boundingbox: [-5, 5, 5, -5],
+            showCopyright: false,
+            showNavigation: false
+        });
+    });
+
+    afterEach(function () {
+        JXG.JSXGraph.freeBoard(board);
+        container.remove();
+    });
+
+    function hit(curve, x, y) {
+        var c = new JXG.Coords(JXG.COORDS_BY_USER, [x, y], board);
+
+        return curve.hasPoint(c.scrCoords[1], c.scrCoords[2]);
+    }
+
+    // Number of plotted points without a hit in the middle of the line to the next one
+    function missed(curve) {
+        return curve.points.slice(1).filter(function (q, i) {
+            var p = curve.points[i];
+
+            return !hit(curve, (p.usrCoords[1] + q.usrCoords[1]) / 2, (p.usrCoords[2] + q.usrCoords[2]) / 2);
+        }).length;
+    }
+
+    it("finds the entire line if the samples are far apart", function () {
+        var ellipse = board.create("ellipse", [[-4, 1], [4, -1], 8.4]),
+            circle = board.create("curve", [
+                function (t) { return Math.cos(t); }, function (t) { return Math.sin(t); }, 0, 2 * Math.PI
+            ], {numberPointsLow: 40});
+
+        circle.addTransform(board.create("transform", [4, 4], {type: "scale"}));
+        board.fullUpdate();
+
+        expect(missed(ellipse)).toBe(0);
+        expect(missed(circle)).toBe(0);
+    });
+
+    it("leaves the gap at a jump or a pole empty", function () {
+        var step = board.create("curve", [
+                function (t) { return t; }, function (t) { return t < 0.51 ? -3 : 3; }, -5, 5
+            ]),
+            tan = board.create("curve", [
+                function (t) { return t; }, function (t) { return Math.tan(t); }, -5, 5
+            ]),
+            y;
+
+        for (y = -2.5; y <= 2.5; y += 0.25) {
+            expect(hit(step, 0.51, y)).toBeFalse();
+            expect(hit(tan, Math.PI / 2, y)).toBeFalse();
+        }
+        expect(hit(step, 0.4, -3)).toBeTrue();
+        expect(hit(step, 0.6, 3)).toBeTrue();
+        expect(hit(tan, 1.3, Math.tan(1.3))).toBeTrue();
+    });
+});
+
 describe("Interval plot evaluation", function () {
     it("Restores the active math libraries and rounding after a plot interval", function () {
         var ia = JXG.Math.IntervalArithmetic,
