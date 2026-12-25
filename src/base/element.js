@@ -1795,7 +1795,7 @@ JXG.extend(
             }
 
             if (this.hasLabel) {
-                this.board.renderer.remove(this.board.renderer.getElementById(this.label.id));
+                this.board.renderer.remove(this.label.rendNode);
             }
             return this;
         },

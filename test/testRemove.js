@@ -135,6 +135,23 @@ describe("Test element removal", function () {
             board = null;
             expect(root.parentNode).toBeNull();
         });
+
+        it("leaves the labels of a replacement " + renderer + " board with reused ids intact", function () {
+            var old = board, point, label;
+            old.create("point", [0, 0], {id: "P", name: "Old", label: {display: "html"}});
+            board = JXG.JSXGraph.initBoard("jxgbox", {renderer: renderer});
+            point = board.create("point", [1, 1], {
+                id: "P", name: "Replacement", label: {display: "html"}
+            });
+            label = point.label.rendNode;
+            expect(board.containerObj.contains(label)).toBeTrue();
+
+            JXG.JSXGraph.freeBoard(old);
+            board.update();
+
+            expect(board.containerObj.contains(label)).toBeTrue();
+            expect(label.textContent).toBe("Replacement");
+        });
     });
 
     it("clears the container if the nodes of the freed board have been put back", function () {
