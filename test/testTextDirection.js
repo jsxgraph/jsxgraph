@@ -49,9 +49,8 @@ describe("Numbers in a page which is written from right to left", function () {
     function isLeftToRight(node) {
         var range = document.createRange(), x;
 
-        if (node.getExtentOfChar) {
-            return node.getExtentOfChar(0).x < node.getExtentOfChar(1).x;
-        }
+        // SVG character extents can follow logical order even for a right-to-left run.
+        // Compare the actual positions of both ranges in SVG and HTML.
         range.setStart(node.firstChild, 0);
         range.setEnd(node.firstChild, 1);
         x = range.getBoundingClientRect().left;
