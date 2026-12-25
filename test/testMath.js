@@ -355,3 +355,27 @@ describe("Interval evaluation of error functions", function () {
         expect(ia.isEmpty(ia.erfi(ia.Interval(-2, -1.1)))).toBeTrue();
     });
 });
+
+describe("Test JXG.Math.Nlp", function () {
+    it("Finds a minimum next to an undefined part of the objective function", function () {
+        var nlp = JXG.Math.Nlp,
+            dot = nlp.DOT_PRODUCT_ROW_COL,
+            calls = 0,
+            x = [0.402],
+            // Minimum at 0.1. The first trial step leads to -0.198.
+            f = function (n, m, v) {
+                return v[0] < 0 ? NaN : (v[0] - 0.1) * (v[0] - 0.1);
+            };
+
+        // Fail instead of hanging the test suite if the trust region step does not end.
+        spyOn(nlp, "DOT_PRODUCT_ROW_COL").and.callFake(function () {
+            if (++calls > 1000) {
+                throw new Error("The trust region step does not end");
+            }
+            return dot.apply(nlp, arguments);
+        });
+
+        expect(nlp.FindMinimum(f, 1, 0, x, 0.6, 1e-7, 0, 200)).toBe(nlp.Normal);
+        expect(x[0]).toBeCloseTo(0.1, 6);
+    });
+});

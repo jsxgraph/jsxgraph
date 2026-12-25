@@ -1294,6 +1294,12 @@ JXG.Math.Nlp = {
                 if (step === stpful) {
                     return true;
                 }
+                // In stage two, step is a copy of stpful, so they differ only if both are NaN.
+                // Then dx is NaN and stays NaN: a further pass of stage two could only
+                // return false or never return.
+                if (mcon > m) {
+                    return false;
+                }
             } while (endless);
 
             //     We employ any freedom that may be available to reduce the objective
