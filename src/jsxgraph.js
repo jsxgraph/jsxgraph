@@ -227,11 +227,17 @@ JXG.JSXGraph = {
      * @private
      */
     _fillBoard: function (board, attr, dimensions) {
-        board.initInfobox(attr.infobox);
-        board.maxboundingbox = attr.maxboundingbox;
-        board.resizeContainer(dimensions.width, dimensions.height, true, true);
-        board._createSelectionPolygon(attr);
-        board.renderer.drawNavigationBar(board, attr.navbar);
+        try {
+            board.initInfobox(attr.infobox);
+            board.maxboundingbox = attr.maxboundingbox;
+            board.resizeContainer(dimensions.width, dimensions.height, true, true);
+            board._createSelectionPolygon(attr);
+            board.renderer.drawNavigationBar(board, attr.navbar);
+        } catch (error) {
+            // The caller has no board to free when setup fails here.
+            board.removeEventHandlers();
+            throw error;
+        }
 
         JXG.boards[board.id] = board;
     },
