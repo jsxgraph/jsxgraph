@@ -1340,6 +1340,10 @@ JXG.extend(
                                 Type.deepCopy(defaultShadow, this.board.options.elements.shadow) : {};
                         }
                         Type.mergeAttr(this.visProp[key], value);
+                        if (key === "draft" && this.visProp.draft.draft === false) {
+                            // The object itself would count as true
+                            this.visProp.draft = false;
+                        }
 
                         // First, handle the special case
                         // ticks.setAttribute({label: {anchorX: "right", ..., visible: true});
