@@ -169,4 +169,28 @@ describe("SVG export of form elements", function () {
         expect(JXG.warn).toHaveBeenCalled();
         expect(parent.children.length).toBe(count);
     });
+
+    it("keeps the text of a text area and the choice of a menu", function () {
+        var doc, live, all = function (name) {
+            return [].slice.call(doc.getElementsByTagName("*")).filter(function (n) {
+                return n.nodeName.toLowerCase() === name;
+            });
+        };
+
+        board.create("text", [0, 0, '<textarea>old</textarea><select><option selected>a</option><option>b</option></select>' +
+            '<select multiple><option selected>c</option><option>d</option><option>e</option></select>'], {parse: false});
+        live = div.querySelectorAll("select, textarea");
+        live[0].value = "x < 2 & new";
+        live[1].value = "b";
+        live[2].options[0].selected = false;
+        live[2].options[1].selected = live[2].options[2].selected = true;
+        doc = exported();
+
+        expect(all("textarea")[0].textContent).toBe("x < 2 & new");
+        expect(all("option").filter(function (o) { return o.hasAttribute("selected"); })
+            .map(function (o) { return o.textContent; })).toEqual(["b", "d", "e"]);
+        expect(live[0].defaultValue).toBe("old");
+        expect(live[1].options[0].defaultSelected).toBe(true);
+        expect(live[1].value).toBe("b");
+    });
 });

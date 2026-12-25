@@ -2322,7 +2322,7 @@ JXG.extend(
         dumpToDataURI: function (ignoreTexts) {
             var svgRoot = this.svgRoot,
                 btoa = window.btoa || Base64.encode,
-                svg, str, node, copy, copies, inert, fields, input, i;
+                svg, str, node, copy, copies, inert, fields, options, input, i;
 
             // Only convert board images, before adding inline icons from HTML text.
             this._getImgDataURL(svgRoot);
@@ -2335,8 +2335,12 @@ JXG.extend(
             if (!ignoreTexts && Type.exists(this.foreignObjLayer)) {
                 copies = copy.childNodes[Array.prototype.indexOf.call(svgRoot.childNodes, this.foreignObjLayer)];
                 copies.setAttribute("display", 'inline');
+                options = [].slice.call(this.foreignObjLayer.getElementsByTagName("option"));
                 for (node = svgRoot.nextSibling; node; node = node.nextSibling) {
                     copies.appendChild(inert.importNode(node, true));
+                    if (node.getElementsByTagName) {
+                        options = options.concat([].slice.call(node.getElementsByTagName("option")));
+                    }
                 }
                 fields = copies.getElementsByTagName("input");
                 for (i = 0; i < fields.length; i++) {
@@ -2349,6 +2353,19 @@ JXG.extend(
                         input.setAttribute("checked", "checked");
                     } else {
                         input.removeAttribute("checked");
+                    }
+                }
+                // A copied text area keeps its value, a copied menu falls back to its default.
+                fields = copies.getElementsByTagName("textarea");
+                for (i = 0; i < fields.length; i++) {
+                    fields[i].textContent = fields[i].value;
+                }
+                fields = copies.getElementsByTagName("option");
+                for (i = 0; i < fields.length; i++) {
+                    if (options[i].selected) {
+                        fields[i].setAttribute("selected", "selected");
+                    } else {
+                        fields[i].removeAttribute("selected");
                     }
                 }
             }
