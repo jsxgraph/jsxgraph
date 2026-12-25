@@ -65,7 +65,7 @@ describe("Size of a text whose content is changed while it is hidden", function 
 
     it("is determined again when a function makes the text visible", function () {
         ["html", "internal"].forEach(function (display) {
-            var text, r;
+            var text, width;
 
             name = "A";
             visible = false;
@@ -76,9 +76,11 @@ describe("Size of a text whose content is changed while it is hidden", function 
             visible = true;
             board.update();
             jasmine.clock().tick(10);
-            r = text.rendNode.getBoundingClientRect();
-            expect(r.width).toBeGreaterThan(50);
-            expect(Math.abs(text.size[0] - r.width)).toBeLessThan(2);
+            // The SVG client rectangle can include ink beyond the text advance.
+            width = display === "internal" ? text.rendNode.getComputedTextLength() :
+                text.rendNode.getBoundingClientRect().width;
+            expect(width).toBeGreaterThan(50);
+            expect(Math.abs(text.size[0] - width)).toBeLessThan(2);
             expect(Math.abs(offCenter(text))).toBeLessThan(2);
         });
     });
