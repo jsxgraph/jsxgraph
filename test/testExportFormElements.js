@@ -121,4 +121,25 @@ describe("SVG export of form elements", function () {
         expect(exported().querySelector('input[type="submit"]').hasAttribute("value")).toBe(false);
         expect(exported().querySelector('input[type="reset"]').getAttribute("value")).toBe("Again");
     });
+
+    it("does not start web components again", function () {
+        var made = 0, connected = 0;
+
+        if (!window.customElements.get("export-counter")) {
+            window.customElements.define("export-counter", class extends window.HTMLElement {
+                constructor() { super(); window.exportCounter.made(); }
+                connectedCallback() { window.exportCounter.connected(); }
+            });
+        }
+        window.exportCounter = {
+            made: function () { made++; },
+            connected: function () { connected++; }
+        };
+        board.create("text", [1, 1, '<export-counter>a</export-counter>'], {parse: false});
+        expect([made, connected]).toEqual([1, 1]);
+
+        expect(new XMLSerializer().serializeToString(exported())).toContain("export-counter");
+        expect([made, connected]).toEqual([1, 1]);
+        delete window.exportCounter;
+    });
 });

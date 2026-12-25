@@ -2322,26 +2322,23 @@ JXG.extend(
         dumpToDataURI: function (ignoreTexts) {
             var svgRoot = this.svgRoot,
                 btoa = window.btoa || Base64.encode,
-                svg, str, node, copies, fields, input, i;
+                svg, str, node, copy, copies, inert, fields, input, i;
 
             // Only convert board images, before adding inline icons from HTML text.
             this._getImgDataURL(svgRoot);
 
-            // Serialize copies so that setting the current values as attributes
-            // does not change the live controls or their reset defaults.
+            // Serialize a copy in a separate document. The live nodes stay as they
+            // are, and copied web components, images or radio buttons stay inactive.
+            inert = this.container.ownerDocument.implementation.createHTMLDocument("");
+            svgRoot.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+            copy = inert.importNode(svgRoot, true);
             if (!ignoreTexts && Type.exists(this.foreignObjLayer)) {
-                this.foreignObjLayer.setAttribute("display", 'inline');
-                copies = this.container.ownerDocument.createDocumentFragment();
+                copies = copy.childNodes[Array.prototype.indexOf.call(svgRoot.childNodes, this.foreignObjLayer)];
+                copies.setAttribute("display", 'inline');
                 for (node = svgRoot.nextSibling; node; node = node.nextSibling) {
-                    copies.appendChild(node.cloneNode(true));
+                    copies.appendChild(inert.importNode(node, true));
                 }
-                // A copied radio button in the document would untick the live one of its group.
-                fields = copies.querySelectorAll('input[type="radio"]');
-                for (i = 0; i < fields.length; i++) {
-                    fields[i].removeAttribute("name");
-                }
-                this.foreignObjLayer.appendChild(copies);
-                fields = this.foreignObjLayer.getElementsByTagName("input");
+                fields = copies.getElementsByTagName("input");
                 for (i = 0; i < fields.length; i++) {
                     input = fields[i];
                     // Buttons without a value show a text of the browser. Keep it.
@@ -2357,8 +2354,7 @@ JXG.extend(
             }
 
             // Convert the SVG graphic into a string containing SVG code
-            svgRoot.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-            svg = new XMLSerializer().serializeToString(svgRoot);
+            svg = new XMLSerializer().serializeToString(copy);
 
             // if (false) {
             //     // Debug: use example svg image
@@ -2380,11 +2376,6 @@ JXG.extend(
             // Replacing &quot;s might be necessary for older Safari versions
             // svg = svg.replace(/url\(&quot;(.*)&quot;\)/g, "url($1)"); // Bug: does not replace matching &quot;s
             // svg = svg.replace(/&quot;/g, "");
-
-            if (!ignoreTexts && Type.exists(this.foreignObjLayer)) {
-                this.foreignObjLayer.textContent = "";
-                this.foreignObjLayer.setAttribute("display", 'none');
-            }
 
             // Parameter for btoa(): Replace utf-16 chars by their numerical entity
             // In particular, this is necessary for the coyright sign
