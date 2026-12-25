@@ -129,6 +129,48 @@ describe("Test board resize handling", function () {
         containers = [];
     });
 
+    it("keeps a focus box through successive changes of shape", function () {
+        var board = createBoard(createContainer(600, 300), attrs({
+            boundingbox: [-1, 3, 14, -3], keepaspectratio: false
+        }));
+        board.updateContainerDims(600, 300);
+        board.setBoundingBox([2, 1, 6, -1], false);
+        board.updateContainerDims(300, 500);
+        board.updateContainerDims(800, 400);
+        expect(board.getBoundingBox()).toEqual([2, 1, 6, -1]);
+        board.zoom100();
+        expect(board.getBoundingBox()).toEqual([-1, 3, 14, -3]);
+    });
+
+    it("keeps the view chosen while hidden after a second resize", function () {
+        var div = createContainer(400, 200, true),
+            board = createBoard(div, attrs({ boundingbox: [-5, 5, 5, -5] }));
+        board.setBoundingBox([2, 1, 6, -1], false);
+        show(div);
+        board.updateContainerDims(400, 200);
+        board.updateContainerDims(200, 300);
+        expect(board.getBoundingBox()).toEqual([2, 1, 6, -1]);
+    });
+
+    it("keeps linked views independent within their limits and respects a new bounding box", function () {
+        var options = { boundingbox: [-4, 4, 4, -4], maxboundingbox: [-6, 6, 6, -6] },
+            board = createBoard(createContainer(400, 200), attrs(options)),
+            child = createBoard(createContainer(400, 200), attrs(options));
+        board.addChild(child);
+        board.updateContainerDims(400, 200);
+        child.updateContainerDims(400, 200);
+        board.zoomIn();
+        child.setBoundingBox([-2, 2, 2, -2], false);
+        child.setBoundingBox([-8, 8, 8, -8], false);
+        board.updateContainerDims(200, 400);
+        child.updateContainerDims(500, 250);
+        expect(board.getBoundingBox()[0]).toBeCloseTo(-3.2, 8);
+        expect(child.getBoundingBox()).toEqual([-2, 2, 2, -2]);
+        board.setAttribute({ boundingbox: [-1, 4, 3, 0] });
+        board.updateContainerDims(300, 300);
+        expect(board.getBoundingBox()).toEqual([-1, 4, 3, 0]);
+    });
+
     it("board in hidden container gets its size and is drawn when shown", async function () {
         var div = createContainer(300, 200, true),
             board = createBoard(
