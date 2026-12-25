@@ -75,4 +75,42 @@ describe("Board initialization failure", function () {
             box.remove();
         }
     });
+
+    [
+        ["axis", {axis: {strokeColor: function () { throw new Error("Setup callback failed"); }}}],
+        ["grid", {grid: {strokeColor: function () { throw new Error("Setup callback failed"); }}}],
+        ["sketch", {sketches: [{strokeColor: function () { throw new Error("Setup callback failed"); }}, {}]}]
+    ].forEach(function (setup) {
+        it("leaves nothing active when the " + setup[0] + " cannot be created", function () {
+            var box = document.createElement("div"),
+                boards = Object.keys(JXG.boards),
+                infobox = spyOn(JXG.Board.prototype, "initInfobox").and.callThrough(),
+                wheel = new WheelEvent("wheel", {deltaY: 100, bubbles: true, cancelable: true}),
+                failed;
+            box.id = "failed-" + setup[0];
+            box.style.cssText = "width: 260px; height: 240px";
+            document.body.appendChild(box);
+
+            try {
+                expect(function () {
+                    JXG.JSXGraph.initBoard(box, Object.assign({zoom: {wheel: true, needShift: false}}, setup[1]));
+                }).toThrowError(/Setup callback failed|Can't create axis/);
+
+                failed = infobox.calls.mostRecent().object;
+                expect(Object.keys(JXG.boards)).toEqual(boards);
+                expect(failed.resizeHandlers).toEqual([]);
+                expect(failed.hasKeyboardHandlers).toBeFalse();
+                expect(failed.hasFullscreenEventHandlers).toBeFalse();
+                expect(failed.hasPointerHandlers || failed.hasMouseHandlers || failed.hasTouchHandlers).toBeFalse();
+                box.dispatchEvent(wheel);
+                expect(wheel.defaultPrevented).toBeFalse();
+            } finally {
+                if (failed) {
+                    failed.removeEventHandlers();
+                    delete JXG.boards[failed.id];
+                }
+                box.remove();
+            }
+        });
+    });
 });
