@@ -529,10 +529,14 @@ JXG.extend(
                         break;
                     }
 
+                    context.save();
+                    // A curve drawn before leaves round joins behind.
+                    context.lineJoin = 'miter';
                     context.beginPath();
                     context.rect(scr[1] - size, scr[2] - size, 2 * size, 2 * size);
                     this._fill(el);
                     this._stroke(el);
+                    context.restore();
                     break;
                 case "plus": // +
                 case "+":

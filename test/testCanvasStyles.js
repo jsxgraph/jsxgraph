@@ -91,6 +91,26 @@ describe("CanvasStyles", function () {
         });
     });
 
+    it("keeps the corners of a square point sharp after a curve was drawn", function () {
+        init({renderer: "canvas"});
+        var before, after,
+            corners = function () {
+                // Just inside each outer corner: size 10, half of the stroke width 5.
+                return [[186, 186], [213, 186], [186, 213], [213, 213]].map(function (p) {
+                    return alpha(p[0], p[1]);
+                });
+            };
+        board.create("point", [0, 0], {face: "[]", size: 10, strokeWidth: 10, name: "", layer: 9});
+        board.update();
+        before = corners();
+        board.create("curve", [[3, 4, 4], [3, 4, 3]], {strokeWidth: 2});
+        board.update();
+        board.update();
+        after = corners();
+        expect(before).toEqual([255, 255, 255, 255]);
+        expect(after).toEqual(before);
+    });
+
     it("centres a square point's outline on all four sides", function () {
         init({renderer: "canvas"});
         board.create("point", [0, 0], {face: "[]", size: 20, strokeWidth: 8,
