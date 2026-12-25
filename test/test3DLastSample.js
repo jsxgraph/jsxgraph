@@ -27,4 +27,15 @@ describe("Last samples of 3D meshes", function () {
         expect(surface.points[30][30]).toEqual([1, 3, -3, 0]);
         expect(surface.points[30].every(function (p) { return Number.isFinite(p[3]); })).toBeTrue();
     });
+
+    it("evaluates the vector field exactly at the ends of its three ranges", function () {
+        var last;
+        view.create("vectorfield3d", [
+            function (x, y, z) {
+                last = [x, y, z];
+                return [1, 0, 0];
+            }, [-3, 30, 3], [3, 10, -3], [0, 10, 1]
+        ], {arrowHead: {enabled: false}});
+        expect(last).toEqual([3, -3, 1]);
+    });
 });
