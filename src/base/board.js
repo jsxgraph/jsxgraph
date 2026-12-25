@@ -6220,6 +6220,18 @@ JXG.extend(
                 objects_sorted,
 
                 /**
+                 * The layer of an element as a number. Elements without a layer, e.g. views, are in layer 0.
+                 * @param {JXG.GeometryObject} el
+                 * @returns Number
+                 * @private
+                 */
+                _layer = function(el) {
+                    var layer = el.visProp.layer;
+
+                    return +(typeof layer === 'number' ? layer : el.evalVisProp('layer')) || 0;
+                },
+
+                /**
                  * Function to sort elements for depth ordering in canvas renderer.
                  * Only relevant for elements having a zIndex.
                  * Sort the elements for the canvas rendering according to
@@ -6230,15 +6242,18 @@ JXG.extend(
                  * @private
                  */
                 _compareDepth = function(a, b) {
-                    if (a.visProp.layer !== b.visProp.layer) {
+                    var layerA = _layer(a),
+                        layerB = _layer(b);
+
+                    if (layerA !== layerB) {
                         // For elements in different layers, the element in the
                         // higher layer is in front.
-                        return a.visProp.layer - b.visProp.layer;
+                        return layerA - layerB;
                     }
 
                     // From here on, both objects are in the same layer.
 
-                    if (depth_order_layers.indexOf(a.visProp.layer) === -1) {
+                    if (depth_order_layers.indexOf(layerA) === -1) {
                         // The layer is not depth ordered.
                         return a._pos - b._pos;
                     }
