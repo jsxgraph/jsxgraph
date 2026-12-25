@@ -613,10 +613,10 @@ JXG.extend(
                     }
                 }
 
-                // if (this.isIE) {
-                    // Necessary, since Safari is the new IE (11.2024)
+                // Reinsertion refreshes markers in Safari and IE but can clear focus.
+                if (this.isIE || JXG.isWebkitApple()) {
                     el.rendNode.parentNode.insertBefore(el.rendNode, el.rendNode);
-                // }
+                }
             }
         },
 
@@ -637,10 +637,10 @@ JXG.extend(
                 node.setAttributeNS(null, "display", 'inherit');
                 // }
 
-                // if (this.isIE) {
-                    // Necessary, since Safari is the new IE (11.2024)
+                // Reinsertion refreshes markers in Safari and IE but can clear focus.
+                if (this.isIE || JXG.isWebkitApple()) {
                     parentNode.parentNode.insertBefore(parentNode, parentNode);
-                // }
+                }
             }
         },
 
