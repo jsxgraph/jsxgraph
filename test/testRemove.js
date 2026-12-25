@@ -62,6 +62,39 @@ describe("Test element removal", function () {
         }
     });
 
+    it("keeps the remaining drawing order when an element removes itself and a sibling", function () {
+        var first = board.create("point", [1, 1], {withLabel: false}),
+            second = board.create("point", [2, 2], {withLabel: false}),
+            last = board.create("point", [3, 3], {withLabel: false});
+
+        spyOn(first, "updateRenderer").and.callFake(function () {
+            board.removeObject(first);
+            board.removeObject(second);
+        });
+        spyOn(second, "updateRenderer");
+        spyOn(last, "updateRenderer").and.callThrough();
+        board.update();
+
+        expect(second.updateRenderer).not.toHaveBeenCalled();
+        expect(last.updateRenderer).toHaveBeenCalledTimes(1);
+        expect(consistent(board)).toBeTrue();
+    });
+
+    it("skips a deferred label removed by a later drawing", function () {
+        var point = board.create("point", [0, 0], {label: {autoPosition: true}}),
+            label = point.label,
+            other = board.create("point", [1, 1], {withLabel: false});
+
+        spyOn(label, "updateRenderer");
+        spyOn(other, "updateRenderer").and.callFake(function () {
+            board.removeObject(point);
+        });
+        board.update();
+
+        expect(label.updateRenderer).not.toHaveBeenCalled();
+        expect(consistent(board)).toBeTrue();
+    });
+
     function expectEachObjectRemovedOnce() {
         var parts = board.objectsList.slice();
 

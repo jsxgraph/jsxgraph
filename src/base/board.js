@@ -6159,8 +6159,7 @@ JXG.extend(
          * @returns {JXG.Board} Reference to the board
          */
         updateRenderer: function () {
-            var el,
-                len = this.objectsList.length,
+            var el, list, item,
                 autoPositionLabelList = [],
                 currentIndex, randomIndex;
 
@@ -6184,11 +6183,17 @@ JXG.extend(
             if (this.renderer.type === 'canvas') {
                 this.updateRendererCanvas();
             } else {
-                for (el = 0; el < len; el++) {
-                    if (this.objectsList[el].visProp.islabel && this.objectsList[el].visProp.autoposition) {
-                        autoPositionLabelList.push(el);
+                // A drawing callback can remove itself or another element.
+                list = this.objectsList.slice();
+                for (el = 0; el < list.length && this.renderer; el++) {
+                    item = list[el];
+                    if (item._pos === -1) {
+                        continue;
+                    }
+                    if (item.visProp.islabel && item.visProp.autoposition) {
+                        autoPositionLabelList.push(item);
                     } else {
-                        this.objectsList[el].updateRenderer();
+                        item.updateRenderer();
                     }
                 }
 
@@ -6202,13 +6207,11 @@ JXG.extend(
                 }
 
                 for (el = 0; el < autoPositionLabelList.length; el++) {
-                    this.objectsList[autoPositionLabelList[el]].updateRenderer();
+                    item = autoPositionLabelList[el];
+                    if (this.renderer && item._pos !== -1) {
+                        item.updateRenderer();
+                    }
                 }
-                /*
-                for (el = autoPositionLabelList.length - 1; el >= 0; el--) {
-                    this.objectsList[autoPositionLabelList[el]].updateRenderer();
-                }
-                */
             }
             return this;
         },
