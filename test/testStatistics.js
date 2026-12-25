@@ -116,6 +116,18 @@ describe("Test JXG.Mat.Statistics", function () {
         ]);
     });
 
+    it("histogram counts a value on a bin edge in the bin it starts", function () {
+        var data = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
+
+        // 0.3 / 0.1 is 2.9999999999999996, which used to put 0.3 in bin 2
+        expect(JXG.Math.Statistics.histogram(data, { bins: 10, range: [0, 1] })[0]).toEqual([
+            1, 1, 1, 1, 1, 1, 1, 1, 1, 2
+        ]);
+        expect(JXG.Math.Statistics.histogram([1.1, 2.2, 3.3, 4.4], { bins: 3 })[0]).toEqual([
+            1, 1, 2
+        ]);
+    });
+
     it("divide returns the result of div", function () {
         expect(JXG.Math.Statistics.divide([4, 6], 2)).toEqual([2, 3]);
         expect(JXG.Math.Statistics.divide(6, 3)).toEqual(2);
