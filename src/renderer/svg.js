@@ -2514,7 +2514,7 @@ JXG.extend(
                 bas = board.attr.screenshot,
                 navbar, navbarDisplay, insert,
                 newImg = false,
-                _copyCanvasToImg,
+                _copyCanvasToImg, discard,
                 isDebug = false;
 
             if (this.type === 'no') {
@@ -2601,19 +2601,33 @@ JXG.extend(
                 }
             };
 
-            // Create screenshot in image element
-            if ("Promise" in window) {
-                this.dumpToCanvas(id, w, h, ignoreTexts).then(_copyCanvasToImg);
-            } else {
-                // IE
-                this.dumpToCanvas(id, w, h, ignoreTexts);
-                window.setTimeout(_copyCanvasToImg, 200);
-            }
-
-            // Reinsert navigation bar in board
-            if (Type.exists(navbar)) {
-                navbar.style.display = navbarDisplay;
-                insert();
+            // Serialization is synchronous, decoding and reading pixels can also fail later.
+            discard = function () {
+                if (!isDebug && canvas.parentNode) {
+                    canvas.parentNode.removeChild(canvas);
+                }
+                if (node && node.parentNode) {
+                    node.parentNode.removeChild(node);
+                }
+            };
+            try {
+                if ("Promise" in window) {
+                    this.dumpToCanvas(id, w, h, ignoreTexts).then(_copyCanvasToImg).catch(function (error) {
+                        discard();
+                        JXG.warn("Screenshot failed: " + error);
+                    });
+                } else {
+                    this.dumpToCanvas(id, w, h, ignoreTexts);
+                    window.setTimeout(_copyCanvasToImg, 200);
+                }
+            } catch (error) {
+                discard();
+                throw error;
+            } finally {
+                if (Type.exists(navbar)) {
+                    navbar.style.display = navbarDisplay;
+                    insert();
+                }
             }
 
             return this;

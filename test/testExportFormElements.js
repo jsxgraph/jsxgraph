@@ -142,4 +142,31 @@ describe("SVG export of form elements", function () {
         expect([made, connected]).toEqual([1, 1]);
         delete window.exportCounter;
     });
+
+    it("restores navigation and removes the screenshot UI after an export error", function () {
+        var renderer = board.renderer, nav = document.createElement("div"),
+            parent = div.parentNode, count = parent.children.length;
+
+        nav.id = renderer.uniqName("navigationbar");
+        nav.style.display = "inline";
+        div.appendChild(nav);
+        spyOn(renderer, "dumpToDataURI").and.throwError("export failed");
+        expect(function () { renderer.screenshot(board); }).toThrowError("export failed");
+        expect(nav.parentNode).toBe(div);
+        expect(nav.style.display).toBe("inline");
+        expect(parent.children.length).toBe(count);
+    });
+
+    it("discards the temporary canvas and preview on a rejected screenshot", async function () {
+        var renderer = board.renderer, parent = div.parentNode, count = parent.children.length;
+
+        spyOn(JXG, "warn");
+        spyOn(renderer, "dumpToCanvas").and.callFake(function () {
+            return Promise.reject(new Error("decode failure"));
+        });
+        renderer.screenshot(board);
+        await new Promise(function (resolve) { setTimeout(resolve, 0); });
+        expect(JXG.warn).toHaveBeenCalled();
+        expect(parent.children.length).toBe(count);
+    });
 });
