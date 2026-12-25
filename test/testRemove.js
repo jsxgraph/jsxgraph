@@ -95,6 +95,31 @@ describe("Test element removal", function () {
         expect(consistent(board)).toBeTrue();
     });
 
+    it("skips removed elements and stops drawing a freed canvas board", function () {
+        var first, removed, release, last;
+
+        JXG.JSXGraph.freeBoard(board);
+        board = JXG.JSXGraph.initBoard("jxgbox", {renderer: "canvas"});
+        first = board.create("point", [0, 0], {withLabel: false});
+        removed = board.create("point", [1, 1], {withLabel: false});
+        release = board.create("point", [2, 2], {withLabel: false});
+        last = board.create("point", [3, 3], {withLabel: false});
+
+        spyOn(first, "updateRenderer").and.callFake(function () {
+            board.removeObject(removed);
+        });
+        spyOn(removed, "updateRenderer");
+        spyOn(release, "updateRenderer").and.callFake(function () {
+            JXG.JSXGraph.freeBoard(board);
+            board = null;
+        });
+        spyOn(last, "updateRenderer");
+        board.update();
+        expect(release.updateRenderer).toHaveBeenCalledTimes(1);
+        expect(removed.updateRenderer).not.toHaveBeenCalled();
+        expect(last.updateRenderer).not.toHaveBeenCalled();
+    });
+
     function expectEachObjectRemovedOnce() {
         var parts = board.objectsList.slice();
 

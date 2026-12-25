@@ -6295,8 +6295,9 @@ JXG.extend(
             // 3D elements are not rendered, but their subelements element2D
             objects_sorted = this.objectsList.filter(function(e) { return !e.is3D; }).toSorted(_compareDepth);
             olen = objects_sorted.length;
-            for (el = 0; el < olen; el++) {
+            for (el = 0; el < olen && this.renderer; el++) {
                 if (
+                    objects_sorted[el]._pos !== -1 &&
                     objects_sorted[el].visPropCalc.visible &&
                     objects_sorted[el].type !== Const.OBJECT_TYPE_FACE3D // For these, updateRenderer is triggered in polyhedron3d.updateRenderer
                 ) {
