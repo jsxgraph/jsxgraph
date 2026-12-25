@@ -1,10 +1,11 @@
 describe("ARIA labels that are functions", function () {
-    var board;
+    var board, container;
 
     beforeEach(function () {
-        document.getElementsByTagName("body")[0].innerHTML =
-            '<div id="jxgbox" style="width: 400px; height: 400px;"></div>';
-        board = JXG.JSXGraph.initBoard("jxgbox", {
+        container = document.createElement("div");
+        container.style.cssText = "width: 400px; height: 400px;";
+        document.body.appendChild(container);
+        board = JXG.JSXGraph.initBoard(container, {
             renderer: "svg",
             boundingbox: [-5, 5, 5, -5],
             showCopyright: false,
@@ -14,6 +15,7 @@ describe("ARIA labels that are functions", function () {
 
     afterEach(function () {
         JXG.JSXGraph.freeBoard(board);
+        container.remove();
     });
 
     function label(el) {
