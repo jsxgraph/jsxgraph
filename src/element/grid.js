@@ -686,7 +686,7 @@ JXG.createGrid = function (board, parents, attributes) {
                 minorElements[0] = parentAxes[0].eval(parentAxes[0].getAttribute('ticks').minorticks);
             }
         }
-        minorStep[0] = majorStep[0] / (minorElements[0] + 1);
+        minorStep[0] = majorStep[0] / (Math.max(0, minorElements[0]) + 1);
 
         if (Type.isNumber(minorElements[1], true)) {
             minorElements[1] = parseFloat(minorElements[1]);
@@ -697,7 +697,7 @@ JXG.createGrid = function (board, parents, attributes) {
                 minorElements[1] = parentAxes[1].eval(parentAxes[1].getAttribute('ticks').minorticks);
             }
         }
-        minorStep[1] = majorStep[1] / (minorElements[1] + 1);
+        minorStep[1] = majorStep[1] / (Math.max(0, minorElements[1]) + 1);
 
         // minorRadius = [
         //     Type.parseNumber(minorSize[0], minorStep[0] * 0.5, 1 / this.board.unitX),

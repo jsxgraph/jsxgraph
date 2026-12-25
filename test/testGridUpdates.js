@@ -33,6 +33,32 @@ describe("Grid updates", function () {
         expect(grid.minorGrid.bezierDegree).toBe(1);
     });
 
+    it("treats negative minor counts as zero on each axis", function () {
+        var count = [0, 0],
+            grid = board.create("grid", [], {
+                majorStep: 1, minorElements: function () { return count; },
+                minor: {visible: true, face: "line"}
+            }),
+            minor = grid.minorGrid,
+            round = JXG.Math.roundToStep;
+
+        // Fail before entering an unbounded loop if a step goes backwards.
+        spyOn(JXG.Math, "roundToStep").and.callFake(function (value, step) {
+            if (step <= 0) {
+                throw new Error("Non-positive grid step");
+            }
+            return round(value, step);
+        });
+        function lines(pair) {
+            count = pair;
+            minor.updateDataArray();
+            return [minor.dataX.slice(), minor.dataY.slice()];
+        }
+
+        expect(lines([-2, 1])).toEqual(lines([0, 1]));
+        expect(lines([1, -3])).toEqual(lines([1, 0]));
+    });
+
     it("leaves pairs returned by the author unchanged", function () {
         var step = ["auto", "1"], count = ["auto", "2"],
             major = [4, 5], minor = [2, 3];
