@@ -192,7 +192,8 @@ JXG.extend(
             for (i_u = 0, u = s_u; i_u <= steps_u; i_u++, u += delta_u) {
                 this.points.push([]);
                 for (i_v = 0, v = s_v; i_v <= steps_v; i_v++, v += delta_v) {
-                    c3d = this.F(u, v);
+                    // Accumulating the step can take the last sample outside the domain.
+                    c3d = this.F(i_u === steps_u ? e_u : u, i_v === steps_v ? e_v : v);
                     // c3d.unshift(1);
                     this.points[i_u].push(c3d);
                 }
