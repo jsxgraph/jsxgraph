@@ -1452,7 +1452,10 @@ Mat.Statistics = {
         // Determine the counts
         le = x.length;
         for (i = 0; i < le; i++) {
-            k = Math.floor((x[i] - mi) / delta);
+            // The quotient can land a rounding error under a whole number,
+            // e.g. 0.3 / 0.1 is 2.9999999999999996, which put a value that sits
+            // on a bin edge into the bin below. Allow 1e-10 of a bin width.
+            k = Math.floor((x[i] - mi) / delta + 1e-10);
             if (x[i] === ma) {
                 // The last bin includes the upper end of the range
                 k = num_bins - 1;
