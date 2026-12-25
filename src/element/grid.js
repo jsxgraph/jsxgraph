@@ -485,6 +485,7 @@ JXG.createGrid = function (board, parents, attributes) {
             includeBoundaries = this.evalVisProp('includeboundaries'),
             forceSquare = this.evalVisProp('forcesquare');
 
+        this.bezierDegree = 1;
         this.dataX = [];
         this.dataY = [];
 
@@ -669,6 +670,7 @@ JXG.createGrid = function (board, parents, attributes) {
 
             includeBoundaries = this.evalVisProp('includeboundaries');
 
+        this.bezierDegree = 1;
         this.dataX = [];
         this.dataY = [];
 

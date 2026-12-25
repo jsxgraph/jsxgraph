@@ -14,6 +14,25 @@ describe("Grid updates", function () {
         box.remove();
     });
 
+    it("returns to straight segments after drawing circles", function () {
+        var face = "circle",
+            grid = board.create("grid", [], {
+                majorStep: 1, minorElements: 1,
+                major: {face: function () { return face; }},
+                minor: {visible: true, face: function () { return face; }}
+            });
+        grid.updateDataArray();
+        grid.minorGrid.updateDataArray();
+        expect(grid.bezierDegree).toBe(3);
+        expect(grid.minorGrid.bezierDegree).toBe(3);
+
+        face = "line";
+        grid.updateDataArray();
+        grid.minorGrid.updateDataArray();
+        expect(grid.bezierDegree).toBe(1);
+        expect(grid.minorGrid.bezierDegree).toBe(1);
+    });
+
     it("leaves pairs returned by the author unchanged", function () {
         var step = ["auto", "1"], count = ["auto", "2"],
             major = [4, 5], minor = [2, 3];
