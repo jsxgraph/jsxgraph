@@ -878,6 +878,10 @@ JXG.extend(
                 cx, cy,
                 len = t.length;
 
+            if (len === 0 && el.visPropOld.transformed) {
+                el.rendNode.removeAttributeNS(null, "transform");
+            }
+            el.visPropOld.transformed = len > 0;
             if (len > 0) {
                 node = el.rendNode;
                 m = this.joinTransforms(el, t);
@@ -1027,6 +1031,12 @@ JXG.extend(
                 level = 0;
             } else if (level >= Options.layer.numlayers) {
                 level = Options.layer.numlayers - 1;
+            }
+
+            if (el.elementClass === Const.OBJECT_CLASS_TEXT && el.evalVisProp('display') === 'html') {
+                // HTML controls are siblings of the SVG root and use CSS stacking.
+                el.rendNode.style.zIndex = (parseInt(this.container.style.zIndex, 10) || 0) + level;
+                return;
             }
 
             node = this.layer[level];

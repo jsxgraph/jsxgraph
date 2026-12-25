@@ -1374,7 +1374,11 @@ JXG.extend(
                                 [co, -1 * si, si, co, 0, 0].join(',') +
                             ')';
                         el.rendNode.style['transform-origin'] = to_h + ' ' + to_v;
+                    } else if (el.visPropOld.rotate) {
+                        el.rendNode.style.transform = '';
+                        el.rendNode.style.transformOrigin = '';
                     }
+                    el.visPropOld.rotate = angle;
                     this.transformRect(el, el.transformations);
 
                     if (el.visProp.islabel && Type.exists(el.visProp.anchor) &&
@@ -2176,10 +2180,10 @@ JXG.extend(
 
         /**
          * The tiny zoom bar shown on the bottom of a board (if board attribute "showNavigation" is true).
-         * It is a div element and gets the CSS class "JXG_navigation" and the id {board id}_navigationbar.
+         * It is a div element and gets the CSS class "JXG_navigation" and the id {container_id}_navigationbar.
          *
-         * The buttons get the CSS class "JXG_navigation_button" and the id {board_id}_name where name is
-         * one of [top, down, left, right, out, 100, in, fullscreen, screenshot, reload, cleartraces].
+         * The buttons get the CSS class "JXG_navigation_button" and the id {container_id}_navigation_name where name is
+         * one of [up, down, left, right, out, 100, in, fullscreen, screenshot, reload, cleartraces].
          *
          * The symbols for zoom, navigation and reload are hard-coded.
          *

@@ -147,7 +147,7 @@ JXG.extend(
             } else if (Type.isFunction(this.direction)) {
                 this.vec = Type.evaluate(this.direction);
                 if (this.vec.length === 3) {
-                    this.vec.unshift(0);
+                    this.vec = [0].concat(this.vec);
                 }
             } else {
                 if (this.direction.length === 3) {
@@ -1906,10 +1906,7 @@ JXG.createPlane3D = function (board, parents, attributes) {
                 attr.polyhedron.shader.enabled = false;
             }
 
-            el.polyhedron = view.create('polyhedron3d', surface, attr.polyhedron);
-            el.addChild(el.polyhedron);
-            el.inherits.push(el.polyhedron);
-            el.polyhedron.setParents(el);
+            view._createSurfacePolyhedron(el, surface, attr.polyhedron);
         }
     }
 

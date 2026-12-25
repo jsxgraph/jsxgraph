@@ -1323,8 +1323,13 @@ JXG.extend(
                     // })
                     // Now, only the supplied label attributes are overwritten.
                     // Otherwise, the value of label would be {visible:false} only.
-                    // A null tabindex is a scalar setting, even though isObject(null) is true.
-                    if (key !== "tabindex" && Type.isObject(value) && Type.exists(this.visProp[key])) {
+                    // A null name is not a subelement and cannot replace the name lookup.
+                    if (key === "name" && value === null) {
+                        continue;
+                    }
+                    // Only tabindex and gradient support null as a scalar setting.
+                    if (key !== "tabindex" && !(key === "gradient" && value === null) &&
+                        Type.isObject(value) && Type.exists(this.visProp[key])) {
                         // this.visProp[key] = Type.merge(this.visProp[key], value);
                         if (!Type.isObject(this.visProp[key]) && value !== null && Type.isObject(value)) {
                             // Handle cases like key=firstarrow and
@@ -1474,12 +1479,10 @@ JXG.extend(
                             }
                             break;
                         case "rotate":
-                            if (
-                                (this.elementClass === Const.OBJECT_CLASS_TEXT &&
-                                    this.evalVisProp('display') === 'internal') ||
-                                this.type === Const.OBJECT_TYPE_IMAGE
-                            ) {
-                                this.addRotation(value);
+                            if (this.elementClass === Const.OBJECT_CLASS_TEXT ||
+                                this.type === Const.OBJECT_TYPE_IMAGE) {
+                                this._set(key, value);
+                                this._setRotation(value);
                             }
                             break;
                         case "straightfirst":
@@ -2013,6 +2016,21 @@ JXG.extend(
             json.push("}");
 
             return json.join("");
+        },
+
+        // Replace only transforms installed by the rotate attribute.
+        _setRotation: function (angle) {
+            var previous = this._rotationTransforms,
+                start;
+
+            if (previous) {
+                this.transformations = this.transformations.filter(function (t) {
+                    return previous.indexOf(t) === -1;
+                });
+            }
+            start = this.transformations.length;
+            this.addRotation(angle);
+            this._rotationTransforms = this.transformations.slice(start);
         },
 
         /**

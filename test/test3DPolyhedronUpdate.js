@@ -131,4 +131,38 @@ describe("Polyhedron3D updates", function () {
         board.update();
         expect(poly.update).toHaveBeenCalledTimes(1);
     });
+
+    it("shades faces whose first vertices coincide or are collinear", function () {
+        var poly = view.create("polyhedron3d", [
+                [[0, 0, 1], [0, 0, 1], [1, 0, 1], [2, 0, 1], [2, 2, 1], [0, 2, 1]],
+                [
+                    [0, 1, 4, 5],    // First two vertices coincide
+                    [2, 0, 1, 5],    // Vertices 2 and 3 coincide
+                    [0, 2, 3, 4, 5], // First three vertices are collinear
+                    [0, 3, 4, 5]
+                ]
+            ], { shader: { enabled: true } }),
+            i;
+
+        board.update();
+        for (i = 0; i < 4; i++) {
+            expect(Math.abs(poly.faces[i].normal[3])).toBeCloseTo(1, 12);
+            expect(Math.abs(poly.faces[i].d)).toBeCloseTo(1, 12);
+        }
+        expect(poly.faces[0].element2D.evalVisProp("fillcolor"))
+            .toBe(poly.faces[3].element2D.evalVisProp("fillcolor"));
+    });
+
+    it("shades both poles of a parametric sphere", function () {
+        var sphere = view.create("parametricsurface3d", [
+                function (u, v) { return Math.sin(u) * Math.cos(v); },
+                function (u, v) { return Math.sin(u) * Math.sin(v); },
+                function (u, v) { return Math.cos(u); },
+                [0, Math.PI], [0, 2 * Math.PI]
+            ], { type: "shader", tiling: "rectangle", stepsU: 4, stepsV: 4 });
+
+        sphere.polyhedron.faces.forEach(function (face) {
+            expect(JXG.Math.norm(face.normal)).toBeCloseTo(1, 12);
+        });
+    });
 });

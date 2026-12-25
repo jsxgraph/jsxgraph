@@ -228,9 +228,7 @@ JXG.extend(
                 c3d = [0, 0, 0, 0];
 
             if (this.transformations.length === 0 || !Type.exists(this.baseElement)) {
-                c3d = this._F(u, v); // Affine coordinates
-                c3d.unshift(1);      // Homogeneous coordinates
-                return c3d;
+                return [1].concat(this._F(u, v));
             }
 
             t = this.transformations;
@@ -239,8 +237,7 @@ JXG.extend(
             }
 
             if (this === this.baseElement) {
-                c3d = this._F(u, v);   // Affine coordinates
-                c3d.unshift(1);
+                c3d = [1].concat(this._F(u, v));
             } else {
                 c3d = this.baseElement.evalF(u, v); // Homogeneous coordinates
             }
@@ -664,12 +661,10 @@ JXG.createParametricSurface3D = function (board, parents, attributes) {
         }
 
         // Create the polyhedron representing the parametricsurface3d
-        el.polyhedron = view.create('polyhedron3d', surface, attr.polyhedron);
-        el.addChild(el.polyhedron);
-        el.inherits.push(el.polyhedron);
-        el.polyhedron.setParents(el);
+        view._createSurfacePolyhedron(el, surface, attr.polyhedron);
+    } else if (!board.isSuspendedUpdate) {
+        el.prepareUpdate().update();
     }
-    // Wireframe
     el.element2D.prepareUpdate().update();
     if (!board.isSuspendedUpdate) {
         el.element2D.updateVisibility().updateRenderer();

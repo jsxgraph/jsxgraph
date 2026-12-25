@@ -27,7 +27,6 @@
     and <https://opensource.org/licenses/MIT/>.
  */
 
-/*global JXG: true, define: true*/
 /*jslint nomen: true, plusplus: true*/
 /*eslint no-loss-of-precision: off */
 
@@ -36,6 +35,7 @@
  * algorithms for creating meshes for surface3d elements.
  */
 import Mat from "./math.js";
+import Type from "../utils/type.js";
 
 /**
  * The JXG.Math.Tiling namespace. Used to prepare tilings used to plot {@link Surface3D} with {@link Polyhedron3D}.
@@ -151,8 +151,8 @@ Mat.Tiling = {
 
         if (stepsV === undefined || stepsV === 0) {
             // Approximate equilateral triangles
-            ru = JXG.evaluate(rg_u);
-            rv = JXG.evaluate(rg_v);
+            ru = Type.evaluate(rg_u);
+            rv = Type.evaluate(rg_v);
             du = (ru[1] - ru[0]) / stepsU;
             dv = du * Math.sqrt(3) / 2;
             stepsV = Math.round(Math.abs(rv[1] - rv[0]) / dv);
@@ -169,8 +169,8 @@ Mat.Tiling = {
                         }
 
                         return function () {
-                            var ru = JXG.evaluate(rg_u),
-                                rv = JXG.evaluate(rg_v),
+                            var ru = Type.evaluate(rg_u),
+                                rv = Type.evaluate(rg_v),
                                 u = ru[0] + s * (ru[1] - ru[0]) / stepsU,
                                 v = rv[0] + jj * (rv[1] - rv[0]) / stepsV,
                                 val = el.F(u, v);
@@ -188,8 +188,6 @@ Mat.Tiling = {
                             faces.push([le - 1, le, le - 2 - stepsU]);
                             if (i < up) {
                                 faces.push([le, le - 1 - stepsU, le - 2 - stepsU]);
-                            } else {
-                                faces.push([le - 1, le, le - 2 - stepsU]);
                             }
                         }
                     } else {
@@ -311,8 +309,8 @@ Mat.Tiling = {
                 vertices.push(
                     (function (ii, jj) {
                         return function () {
-                            var ru = JXG.evaluate(rg_u),
-                                rv = JXG.evaluate(rg_v),
+                            var ru = Type.evaluate(rg_u),
+                                rv = Type.evaluate(rg_v),
                                 u = ru[0] + ii * (ru[1] - ru[0]) / stepsU,
                                 v = rv[0] + jj * (rv[1] - rv[0]) / stepsV,
                                 val = el.F(u, v);
