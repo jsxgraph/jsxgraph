@@ -146,6 +146,9 @@ JXG.createTicks3D = function (board, parents, attributes) {
         el.labels = el.drawLabels(attr.label);
         if (Type.exists(el.labels)) {
             el.inherits.push(el.labels);
+            el.labels.forEach(function (label) {
+                label.element2D._useContentDirection();
+            });
         }
     }
 

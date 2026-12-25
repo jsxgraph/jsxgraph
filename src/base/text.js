@@ -450,6 +450,7 @@ JXG.extend(
                     that = this;
                     window.setTimeout(function () {
                         that.size = [node.offsetWidth, node.offsetHeight];
+                        that._isSizeOutdated = that.htmlStr !== that.plaintext;
 
                         // This would be the way to determine the height of a MathJax formula
                         // rendered with SVG (i.e. using tex-svg-nofont).
@@ -488,6 +489,7 @@ JXG.extend(
                     that = this;
                     window.setTimeout(function () {
                         try {
+                            that._isSizeOutdated = that.htmlStr !== that.plaintext;
                             tmp = node.getBBox();
                             that.size = [tmp.width, tmp.height];
                             that.needsUpdate = true;
@@ -523,12 +525,12 @@ JXG.extend(
         },
 
         /**
-         * Replace _{} by &lt;sub&gt;
+         * Replace _{} by &lt;sub&gt;. Internal texts can not contain HTML tags and stay as they are.
          * @param {String} te String containing _{}.
          * @returns {String} Given string with _{} replaced by &lt;sub&gt;.
          */
         replaceSub: function (te) {
-            if (!te.indexOf) {
+            if (!te.indexOf || this.evalVisProp('display') === 'internal') {
                 return te;
             }
 
@@ -557,12 +559,12 @@ JXG.extend(
         },
 
         /**
-         * Replace ^{} by &lt;sup&gt;
+         * Replace ^{} by &lt;sup&gt;. Internal texts can not contain HTML tags and stay as they are.
          * @param {String} te String containing ^{}.
          * @returns {String} Given string with ^{} replaced by &lt;sup&gt;.
          */
         replaceSup: function (te) {
-            if (!te.indexOf) {
+            if (!te.indexOf || this.evalVisProp('display') === 'internal') {
                 return te;
             }
 
@@ -588,6 +590,33 @@ JXG.extend(
             }
 
             return te;
+        },
+
+        /**
+         * In a page which is written from right to left, let the content decide on the direction of the text:
+         * numbers and coordinates are read from left to right.
+         * @private
+         */
+        _useContentDirection: function () {
+            var board = this.board;
+
+            if (!Type.exists(this.rendNode)) {
+                return;
+            }
+            if (!Type.exists(board._isRTL)) {
+                // Read the style only once for each board, since the browser has to compute it.
+                board._isRTL = Env.getStyle(board.containerObj, 'direction') === 'rtl';
+            }
+            if (!board._isRTL) {
+                return;
+            }
+            if (this.evalVisProp('display') === 'html') {
+                this.rendNode.setAttribute('dir', 'auto');
+            } else {
+                // The direction also determines the meaning of the attribute text-anchor.
+                this.rendNode.setAttribute('direction', 'ltr');
+                this.rendNode.setAttribute('unicode-bidi', 'plaintext');
+            }
         },
 
         /**
@@ -691,7 +720,15 @@ JXG.extend(
             ) {
                 this.setAutoPosition().updateConstraint();
             }
-            return this.updateRendererGeneric('updateText');
+            this.updateRendererGeneric('updateText');
+
+            // The renderer does not write the content of a hidden text. If the content was changed
+            // in the meantime, the size can be determined only after the text is visible again.
+            if (this._isSizeOutdated && this.htmlStr === this.plaintext) {
+                this._isSizeOutdated = false;
+                this.updateSize();
+            }
+            return this;
         },
 
         /**

@@ -1260,7 +1260,7 @@ JXG.Options = {
         /**
          * Show a button which allows to clear all traces of a board.
          * This button can be accessed by JavaScript or CSS with
-         * the ID `"{board_id}_navigation_button_cleartraces"` or by the CSS classes
+         * the ID `"{container_id}_navigation_cleartraces"` or by the CSS classes
          * `JXG_navigation_button"` or
          * `JXG_navigation_button_cleartraces"`.
          *
@@ -1286,7 +1286,7 @@ JXG.Options = {
         /**
          * Show a button in the navigation bar to start fullscreen mode.
          * This button can be accessed by JavaScript or CSS with
-         * the ID `"{board_id}_navigation_button_fullscreen"` or by the CSS classes
+         * the ID `"{container_id}_navigation_fullscreen"` or by the CSS classes
          * `JXG_navigation_button"` or
          * `JXG_navigation_button_fullscreen"`.
          *
@@ -1333,10 +1333,10 @@ JXG.Options = {
          * Display of navigation arrows and zoom buttons in the navigation bar.
          *
          * The navigation bar has the
-         * the ID `"{board_id}_navigation"` and the CSS class
+         * the ID `"{container_id}_navigationbar"` and the CSS class
          * `JXG_navigation"`.
          * The individual buttons can be accessed by JavaScript or CSS with
-         * the ID `"{board_id}_navigation_button_{type}"` or by the CSS classes
+         * the ID `"{container_id}_navigation_{type}"` or by the CSS classes
          * `JXG_navigation_button"` or
          * `JXG_navigation_button_{type}"`, where `{type}`
          * is one of `left`, `right`, or `up`, `down`,
@@ -1355,7 +1355,7 @@ JXG.Options = {
          * Show a button in the navigation bar to force reload of a construction.
          * Works only with the JessieCode tag.
          * This button can be accessed by JavaScript or CSS with
-         * the ID `"{board_id}_navigation_button_reload"` or by the CSS classes
+         * the ID `"{container_id}_navigation_reload"` or by the CSS classes
          * `JXG_navigation_button"` or
          * `JXG_navigation_button_reload"`.
          *
@@ -1370,7 +1370,7 @@ JXG.Options = {
         /**
          * Show a button in the navigation bar to enable screenshots.
          * This button can be accessed by JavaScript or CSS with
-         * the ID `"{board_id}_navigation_button_screenshot"` or by the CSS classes
+         * the ID `"{container_id}_navigation_screenshot"` or by the CSS classes
          * `JXG_navigation_button"` or
          * `JXG_navigation_button_screenshot"`.
          *
@@ -1387,7 +1387,7 @@ JXG.Options = {
          * showNavigation has to be set to true.
          *
          * The individual buttons can be accessed by JavaScript or CSS with
-         * the ID `"{board_id}_navigation_button_{type}"` or by the CSS classes
+         * the ID `"{container_id}_navigation_{type}"` or by the CSS classes
          * `JXG_navigation_button"` or
          * `JXG_navigation_button_{type}"`, where `{type}`
          * is `in`, `100`, or `out`.
@@ -1479,6 +1479,7 @@ JXG.Options = {
          * Title string for the board.
          * Primarily used in an invisible text element for assistive technologies.
          * The title is implemented with the attribute 'aria-label' in the JSXGraph container.
+         * Without a title, an 'aria-label' which is already set in the container is kept.
          *
          * Content should be accessible to all users, not just to those with
          * screen readers. Consider instead adding a text element with the title and add the attribute
@@ -6617,8 +6618,7 @@ JXG.Options = {
         anchorY: 'middle',           //  'top', 'middle', or 'bottom': vertical alignment
         //  of the text.
         cssClass: 'JXGinfobox',
-        rotate: 0,                   // works for non-zero values only in combination
-        // with display=='internal'
+        rotate: 0,
         visible: true,
         parse: false,
         transitionDuration: 0,
@@ -10309,6 +10309,7 @@ JXG.Options = {
         /**
          * If set to true, the text is parsed and evaluated.
          * For labels parse==true results in converting names of the form k_a to subscripts.
+         * This needs HTML tags: texts with display=='internal' show the name as it is.
          * If the text is given by string and parse==true, the string is parsed as
          * JessieCode expression.
          *
@@ -10944,7 +10945,6 @@ JXG.Options = {
 
         /**
          * Text rotation in degrees.
-         * Works for non-zero values only in combination with display=='internal'.
          *
          * @name Text#rotate
          * @attribute
