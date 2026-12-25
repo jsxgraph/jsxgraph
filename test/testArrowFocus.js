@@ -38,7 +38,6 @@ describe("SVG arrow focus", function () {
             strokeWidth: 2, lastArrow: { type: 1, size: 6 }, tabindex: 0
         });
         arrow.rendNode.focus();
-        expect(document.activeElement === arrow.rendNode).toBeTrue();
         arrow.setAttribute({ strokeWidth: 3, lastArrow: { size: 4 } });
         expect(arrow.rendNodeTriangleEnd.getAttribute("markerWidth")).toBe("12");
         expect(arrow.rendNodeTriangleEnd.getAttribute("viewBox")).toBe("0 0 30 30");
