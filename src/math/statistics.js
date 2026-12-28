@@ -1191,8 +1191,19 @@ Mat.Statistics = {
         if (p < 0 || p > 1) {
             return NaN;
         }
+        // Every trial succeeds: log(1 - p) is -Infinity and the formula below gives -0.
+        if (p === 1) {
+            return 1;
+        }
+        // No trial ever succeeds: log(1 - p) is 0 and the formula below gives -Infinity.
+        if (p === 0) {
+            return Infinity;
+        }
+
         // Knuth, TAOCP 2, p 131
-        u = Math.random();
+        do {
+            u = Math.random();
+        } while (u === 0);
 
         return Math.ceil(Math.log(u) / Math.log(1 - p));
     },
@@ -1279,7 +1290,8 @@ Mat.Statistics = {
             d2 = Math.min(good, bad),
             y = d2;
 
-        if (good < 1 || bad < 1 || k > good + bad) {
+        // good = 0 or bad = 0 are valid: every sample is bad, or every sample is good.
+        if (good < 0 || bad < 0 || k < 0 || k > good + bad) {
             return NaN;
         }
 
