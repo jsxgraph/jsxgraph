@@ -62,6 +62,203 @@ describe("Test element removal", function () {
         }
     });
 
+    it("keeps the remaining drawing order when an element removes itself and a sibling", function () {
+        var first = board.create("point", [1, 1], {withLabel: false}),
+            second = board.create("point", [2, 2], {withLabel: false}),
+            last = board.create("point", [3, 3], {withLabel: false});
+
+        spyOn(first, "updateRenderer").and.callFake(function () {
+            board.removeObject(first);
+            board.removeObject(second);
+        });
+        spyOn(second, "updateRenderer");
+        spyOn(last, "updateRenderer").and.callThrough();
+        board.update();
+
+        expect(second.updateRenderer).not.toHaveBeenCalled();
+        expect(last.updateRenderer).toHaveBeenCalledTimes(1);
+        expect(consistent(board)).toBeTrue();
+    });
+
+    it("skips a deferred label removed by a later drawing", function () {
+        var point = board.create("point", [0, 0], {label: {autoPosition: true}}),
+            label = point.label,
+            other = board.create("point", [1, 1], {withLabel: false});
+
+        spyOn(label, "updateRenderer");
+        spyOn(other, "updateRenderer").and.callFake(function () {
+            board.removeObject(point);
+        });
+        board.update();
+
+        expect(label.updateRenderer).not.toHaveBeenCalled();
+        expect(consistent(board)).toBeTrue();
+    });
+
+    it("skips removed elements and stops drawing a freed canvas board", function () {
+        var first, removed, release, last;
+
+        JXG.JSXGraph.freeBoard(board);
+        board = JXG.JSXGraph.initBoard("jxgbox", {renderer: "canvas"});
+        first = board.create("point", [0, 0], {withLabel: false});
+        removed = board.create("point", [1, 1], {withLabel: false});
+        release = board.create("point", [2, 2], {withLabel: false});
+        last = board.create("point", [3, 3], {withLabel: false});
+
+        spyOn(first, "updateRenderer").and.callFake(function () {
+            board.removeObject(removed);
+        });
+        spyOn(removed, "updateRenderer");
+        spyOn(release, "updateRenderer").and.callFake(function () {
+            JXG.JSXGraph.freeBoard(board);
+            board = null;
+        });
+        spyOn(last, "updateRenderer");
+        board.update();
+        expect(release.updateRenderer).toHaveBeenCalledTimes(1);
+        expect(removed.updateRenderer).not.toHaveBeenCalled();
+        expect(last.updateRenderer).not.toHaveBeenCalled();
+    });
+
+    ["svg", "canvas"].forEach(function (renderer) {
+        it("leaves a replacement " + renderer + " board intact when freeing its predecessor", function () {
+            var old = board, root;
+            board = JXG.JSXGraph.initBoard("jxgbox", {renderer: renderer});
+            board.create("point", [1, 1]);
+            root = board.renderer.svgRoot || board.renderer.canvasRoot;
+            JXG.JSXGraph.freeBoard(old);
+
+            expect(root.parentNode).toBe(board.containerObj);
+            expect(JXG.boards[old.id]).toBeUndefined();
+            board.update();
+            JXG.JSXGraph.freeBoard(board);
+            board = null;
+            expect(root.parentNode).toBeNull();
+        });
+
+        it("leaves the labels of a replacement " + renderer + " board with reused ids intact", function () {
+            var old = board, point, label;
+            old.create("point", [0, 0], {id: "P", name: "Old", label: {display: "html"}});
+            board = JXG.JSXGraph.initBoard("jxgbox", {renderer: renderer});
+            point = board.create("point", [1, 1], {
+                id: "P", name: "Replacement", label: {display: "html"}
+            });
+            label = point.label.rendNode;
+            expect(board.containerObj.contains(label)).toBeTrue();
+
+            JXG.JSXGraph.freeBoard(old);
+            board.update();
+
+            expect(board.containerObj.contains(label)).toBeTrue();
+            expect(label.textContent).toBe("Replacement");
+        });
+    });
+
+    it("clears the container if the nodes of the freed board have been put back", function () {
+        var old = board, box = board.containerObj, nodes = document.createDocumentFragment();
+
+        while (box.firstChild) {
+            nodes.appendChild(box.firstChild);
+        }
+        board = JXG.JSXGraph.initBoard("jxgbox", {renderer: "svg"});
+        JXG.JSXGraph.freeBoard(board);
+        board = null;
+        box.appendChild(nodes);
+        JXG.JSXGraph.freeBoard(old);
+        expect(box.firstChild).toBeNull();
+    });
+
+    it("is not misled by a board which has not been freed", function () {
+        var forgotten = board, box = board.containerObj;
+
+        board = JXG.JSXGraph.initBoard("jxgbox", {renderer: "svg"});
+        board.renderer.svgRoot.remove();
+        JXG.JSXGraph.freeBoard(board);
+        board = null;
+        expect(box.firstChild).toBeNull();
+        JXG.JSXGraph.freeBoard(forgotten);
+    });
+
+    it("clears the container if a second board could not be created there", function () {
+        var old = board, box = board.containerObj;
+
+        spyOn(JXG.Board.prototype, "initInfobox").and.throwError("not created");
+        expect(function () { JXG.JSXGraph.initBoard("jxgbox", {renderer: "svg"}); }).toThrowError("not created");
+        expect(box.firstChild).not.toBeNull();
+        board = null;
+        JXG.JSXGraph.freeBoard(old);
+        expect(box.firstChild).toBeNull();
+    });
+
+    describe("while the SVG is taken out for an update", function () {
+        var box, root;
+
+        beforeEach(function () {
+            box = board.containerObj;
+            root = board.renderer.svgRoot;
+            board.attr.minimizereflow = "svg";
+        });
+
+        it("returns to its place if its next sibling disappears", function () {
+            var next = document.createElement("span"),
+                last = document.createElement("span");
+
+            box.insertBefore(next, root.nextSibling);
+            box.insertBefore(last, next.nextSibling);
+            board.on("update", function () { next.remove(); });
+            board.update();
+            expect(root.nextSibling).toBe(last);
+        });
+
+        it("returns to the end if everything behind it disappears", function () {
+            var first = document.createElement("span");
+
+            box.insertBefore(first, box.firstChild);
+            board.on("update", function () {
+                while (first.nextSibling) {
+                    first.nextSibling.remove();
+                }
+            });
+            board.update();
+            expect(first.nextSibling).toBe(root);
+        });
+
+        it("adds no other nodes to the container", function () {
+            var expected = Array.prototype.slice.call(box.childNodes).filter(function (node) {
+                    return node !== root;
+                }),
+                nodes;
+
+            board.on("update", function () { nodes = Array.prototype.slice.call(box.childNodes); });
+            board.update();
+            expect(nodes).toEqual(expected);
+        });
+
+        it("stays away from a container which has been cleared", function () {
+            board.on("update", function () { box.replaceChildren(); });
+            board.update();
+            expect(box.firstChild).toBeNull();
+        });
+
+        it("stays away if the board is freed", function () {
+            board.on("update", function () { JXG.JSXGraph.freeBoard(board); });
+            board.update();
+            board = null;
+            expect(box.firstChild).toBeNull();
+        });
+
+        it("stays away from a new board", function () {
+            var old = board;
+
+            board.on("update", function () { board = JXG.JSXGraph.initBoard("jxgbox", {renderer: "svg"}); });
+            old.update();
+            expect(box.querySelectorAll("svg").length).toBe(1);
+            expect(board.renderer.svgRoot.parentNode).toBe(box);
+            JXG.JSXGraph.freeBoard(old);
+            expect(board.renderer.svgRoot.parentNode).toBe(box);
+        });
+    });
+
     function expectEachObjectRemovedOnce() {
         var parts = board.objectsList.slice();
 

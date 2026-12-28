@@ -2285,18 +2285,25 @@ JXG.extend(
          */
         removeToInsertLater: function (el) {
             var parentNode = el.parentNode,
-                nextSibling = el.nextSibling;
+                isContainer = el === this.container,
+                before, after;
 
             if (parentNode === null) {
                 return;
             }
+            before = Array.prototype.slice.call(parentNode.childNodes);
+            after = before.splice(before.indexOf(el)).slice(1);
             parentNode.removeChild(el);
 
             return function () {
-                if (nextSibling) {
-                    parentNode.insertBefore(el, nextSibling);
-                } else {
-                    parentNode.appendChild(el);
+                // Event handlers may have removed siblings in the meantime.
+                var isThere = function (node) { return node.parentNode === parentNode; },
+                    next = after.filter(isThere)[0];
+
+                // If all siblings of the drawing are gone, its container has been cleared,
+                // e.g. by freeBoard() or by a new board.
+                if (next || isContainer || before.some(isThere) || before.length + after.length === 0) {
+                    parentNode.insertBefore(el, next || null);
                 }
             };
         },

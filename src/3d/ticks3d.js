@@ -76,6 +76,7 @@ JXG.createTicks3D = function (board, parents, attributes) {
 
     attr = Type.copyAttributes(attributes, board.options, 'ticks3d');
     el = view.create("curve", [[], []], attr);
+    el.view = view;
 
     el.point = point;
     el.direction1 = dir1;
@@ -138,6 +139,7 @@ JXG.createTicks3D = function (board, parents, attributes) {
                 }
             }
             labels.push(view.create('text3d', [p, val], attr));
+            el.addChild(labels[labels.length - 1]);
         }
         return labels;
     };

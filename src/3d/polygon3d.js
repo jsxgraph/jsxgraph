@@ -66,12 +66,11 @@ JXG.Polygon3D = function (view, vertices, attributes) {
     for (i = 0; i < vertices.length; i++) {
         this.vertices[i] = this.board.select(vertices[i]);
 
-        // The _is_new flag is replaced by _is_new_pol.
-        // Otherwise, the polygon would disappear if the last border element
-        // is removed (and the point has been provided by coordinates)
         if (this.vertices[i]._is_new) {
             delete this.vertices[i]._is_new;
-            this.vertices[i]._is_new_pol = true;
+            this.addChild(this.vertices[i]);
+        } else {
+            this.vertices[i].addChild(this);
         }
     }
 };

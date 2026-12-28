@@ -368,6 +368,9 @@ JXG.extend(
                 innerVertex = view.create('point', this.innerVertexFn(view), auxStyle);
 
             this.aux2D = [frontFocus, backFocus, innerVertex];
+            this.addChild(frontFocus);
+            this.addChild(backFocus);
+            this.addChild(innerVertex);
             this.element2D = view.create('ellipse', this.aux2D, attr === undefined ? this.visProp : attr);
 
             // attach the new 2D representation to the scene tree

@@ -770,7 +770,12 @@ JXG.JSXGraph = {
      *
      */
     freeBoard: function (board) {
-        var el;
+        var el,
+            isReused = false,
+            isShown = function (b) {
+                var root = b.renderer && (b.renderer.svgRoot || b.renderer.canvasRoot);
+                return root && root.parentNode === b.containerObj;
+            };
 
         if (typeof board === 'string') {
             board = JXG.boards[board];
@@ -782,6 +787,13 @@ JXG.JSXGraph = {
             board.stopAllAnimation();
         }
         board.suspendUpdate();
+
+        // Stop parent boards from updating the freed renderer.
+        for (el in JXG.boards) {
+            if (JXG.boards[el] !== board && JXG.boards[el] && JXG.boards[el].removeChild) {
+                JXG.boards[el].removeChild(board);
+            }
+        }
 
         // Each registered object gets its own remove call, including parts of composite elements.
         board._isFreeing = true;
@@ -795,8 +807,19 @@ JXG.JSXGraph = {
             board._isFreeing = false;
         }
 
+        // If the container shows another board instead of this one, it belongs to the other board.
+        if (!isShown(board)) {
+            for (el in JXG.boards) {
+                if (JXG.boards[el] !== board &&
+                    JXG.boards[el].containerObj === board.containerObj && isShown(JXG.boards[el])
+                ) {
+                    isReused = true;
+                }
+            }
+        }
+
         // Remove all the other things, left on the board, XHTML save
-        while (board.containerObj.firstChild) {
+        while (!isReused && board.containerObj.firstChild) {
             board.containerObj.removeChild(board.containerObj.firstChild);
         }
 
