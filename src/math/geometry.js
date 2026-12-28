@@ -4293,28 +4293,53 @@ JXG.extend(
          * @param {Array} [r_v] Second range
          * @returns Boolean
          * @private
+         * @see JXG.Math.Geometry.projectCoordsToParametric
          */
         _paramsOutOfRange: function(params, r_u, r_v) {
             return params[0] < r_u[0] || params[0] > r_u[1] ||
                 (params.length > 1 && (params[1] < r_v[0] || params[1] > r_v[1]));
         },
 
+        /**
+         * Get numerical array of length two, where `range` may be given as function and
+         * the two entries (limits) may be strings, for example the value of an input.
+         * @param {Array|Function} range Array of length 2 (possibly wrapped into functions)
+         * @returns {Array} array of length two, containing numbers.
+         * @private
+         * @see JXG.Math.Geometry.projectCoordsToParametric
+         */
         _projectionRange: function (range) {
             var r = Type.evaluate(range);
-
-            // Limits may be strings, for example the value of an input
-            return [+Type.evaluate(r[0]), +Type.evaluate(r[1])];
+            return [Type.evaluate(r[0]), Type.evaluate(r[1])];
         },
 
-        // Start in the middle. A range without a limit has no middle.
+        /**
+         * Start in the middle of a range. A range without a limit has no middle.
+         * @param {Array} range Arra of length two consisting of numbers
+         * @param {Number} f Factor defining the barycentric middle of the range
+         * @returns {Number}
+         * @private
+         * @see JXG.Math.Geometry.projectCoordsToParametric
+         */
         _projectionStart: function (range, f) {
             var mid = f * (range[0] + range[1]);
 
             return Number.isFinite(mid) ? mid : Mat.clamp(0, range[0], range[1]);
         },
 
-        // Infinite plane bounds are not constraints. Keep the initial
-        // simplex and constraint values finite for the minimizer.
+        //
+        //
+        /**
+         * Infinite plane bounds are not constraints. Keep the initial
+         * simplex and constraint values finite for the minimizer.
+         * @param {Array} w Array of length 2 of numbers
+         * @param {Array} con Return array of length 2 or 4 of numbers
+         * @param {Array} u First range array of length 2
+         * @param {Array} [v] Optional second range array of length 2
+         *
+         * @private
+         * @see JXG.Math.Geometry.projectCoordsToParametric
+         */
         _projectionConstraints: function (w, con, u, v) {
             con[0] = Number.isFinite(u[0]) ? w[0] - u[0] : 1;
             con[1] = Number.isFinite(u[1]) ? u[1] - w[0] : 1;

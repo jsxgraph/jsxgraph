@@ -124,6 +124,9 @@ JXG.Math = {
      * Clamp `x` within the interval `[a, b]`. If
      * `x` is below `a`, increase it to `a`. If
      * it's above `b`, decrease it to `b`.
+     * @param {Number} x
+     * @param {Number} a
+     * @param {Number} b
      */
     clamp: function (x, a, b) {
         return Math.min(Math.max(x, a), b);
