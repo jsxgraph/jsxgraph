@@ -1049,46 +1049,25 @@ JXG.extend(
                 ownerDoc = this.document.ownerDocument || this.document,
                 docElement = ownerDoc.documentElement || this.document.body.parentNode,
                 docBody = ownerDoc.body,
-                container = this.containerObj,
-                zoom,
-                o;
+                container = this.containerObj;
 
-            /**
-             * During drags and origin moves the container element is usually not changed.
-             * Check the position of the upper left corner at most every 1000 msecs
-             */
-            if (
-                this.cPos.length > 0 &&
-                (this.mode === this.BOARD_MODE_DRAG ||
-                    this.mode === this.BOARD_MODE_MOVE_ORIGIN ||
-                    new Date().getTime() - this.positionAccessLast < 1000)
-            ) {
-                return this.cPos;
-            }
-            this.positionAccessLast = new Date().getTime();
-
-            // Check if getBoundingClientRect exists. If so, use this as this covers *everything*
-            // even CSS3D transformations etc.
-            // Supported by all browsers but IE 6, 7.
+            // Scrolling or a layout shift can move the board even during a drag.
+            // Reuse the border and padding calculation only at the same position.
             if (container.getBoundingClientRect) {
                 crect = container.getBoundingClientRect();
-
-                zoom = 1.0;
-                // Recursively search for zoom style entries.
-                // This is necessary for reveal.js on webkit.
-                // It fails if the user does zooming
-                o = container;
-                while (o && Type.exists(o.parentNode)) {
-                    if (
-                        Type.exists(o.style) &&
-                        Type.exists(o.style.zoom) &&
-                        o.style.zoom !== ''
-                    ) {
-                        zoom *= parseFloat(o.style.zoom);
-                    }
-                    o = o.parentNode;
+                if (this.cPos.length > 0 && this._containerRect &&
+                    crect.left === this._containerRect.left && crect.top === this._containerRect.top &&
+                    (this.mode === this.BOARD_MODE_DRAG ||
+                        this.mode === this.BOARD_MODE_MOVE_ORIGIN ||
+                        Date.now() - this.positionAccessLast < 1000)
+                ) {
+                    return this.cPos;
                 }
-                cPos = [crect.left * zoom, crect.top * zoom];
+                this._containerRect = crect;
+                this.positionAccessLast = Date.now();
+
+                // The client rectangle already includes CSS zoom.
+                cPos = [crect.left, crect.top];
 
                 // add border width
                 cPos[0] += Env.getProp(container, 'border-left-width');
@@ -2957,8 +2936,8 @@ JXG.extend(
                 num: evt.pointerId,
                 X: pos[0],
                 Y: pos[1],
-                Xprev: NaN,
-                Yprev: NaN,
+                Xprev: pos[0],
+                Yprev: pos[1],
                 Xstart: [],
                 Ystart: [],
                 Zstart: []
@@ -3577,8 +3556,8 @@ JXG.extend(
                             num: i,
                             X: evtTouches[i].screenX,
                             Y: evtTouches[i].screenY,
-                            Xprev: NaN,
-                            Yprev: NaN,
+                            Xprev: pos[0],
+                            Yprev: pos[1],
                             Xstart: [],
                             Ystart: [],
                             Zstart: []
@@ -4018,8 +3997,8 @@ JXG.extend(
                         {
                             X: pos[0],
                             Y: pos[1],
-                            Xprev: NaN,
-                            Yprev: NaN
+                            Xprev: pos[0],
+                            Yprev: pos[1]
                         }
                     ]
                 };
@@ -5208,11 +5187,7 @@ JXG.extend(
          * @see JXG.Board#getAllUnderMouse
          */
         getUsrCoordsOfMouse: function (evt) {
-            var cPos = this.getCoordsTopLeftCorner(),
-                absPos = Env.getPosition(evt, null, this.document),
-                x = absPos[0] - cPos[0],
-                y = absPos[1] - cPos[1],
-                newCoords = new Coords(Const.COORDS_BY_SCREEN, [x, y], this);
+            var newCoords = new Coords(Const.COORDS_BY_SCREEN, this.getMousePosition(evt), this);
 
             return newCoords.usrCoords.slice(1);
         },
@@ -5238,10 +5213,7 @@ JXG.extend(
          * @see JXG.Board#getAllUnderMouse
          */
         getAllObjectsUnderMouse: function (evt) {
-            var cPos = this.getCoordsTopLeftCorner(),
-                absPos = Env.getPosition(evt, null, this.document),
-                dx = absPos[0] - cPos[0],
-                dy = absPos[1] - cPos[1],
+            var pos = this.getMousePosition(evt),
                 elList = [],
                 el,
                 pEl,
@@ -5249,7 +5221,7 @@ JXG.extend(
 
             for (el = 0; el < len; el++) {
                 pEl = this.objectsList[el];
-                if (pEl.visPropCalc.visible && pEl.hasPoint && pEl.hasPoint(dx, dy)) {
+                if (pEl.visPropCalc.visible && pEl.hasPoint && pEl.hasPoint(pos[0], pos[1])) {
                     elList[elList.length] = pEl;
                 }
             }
