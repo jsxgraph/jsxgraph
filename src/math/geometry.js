@@ -4299,6 +4299,31 @@ JXG.extend(
                 (params.length > 1 && (params[1] < r_v[0] || params[1] > r_v[1]));
         },
 
+        _projectionRange: function (range) {
+            var r = Type.evaluate(range);
+
+            // Limits may be strings, for example the value of an input
+            return [+Type.evaluate(r[0]), +Type.evaluate(r[1])];
+        },
+
+        // Start in the middle. A range without a limit has no middle.
+        _projectionStart: function (range, f) {
+            var mid = f * (range[0] + range[1]);
+
+            return Number.isFinite(mid) ? mid : Mat.clamp(0, range[0], range[1]);
+        },
+
+        // Infinite plane bounds are not constraints. Keep the initial
+        // simplex and constraint values finite for the minimizer.
+        _projectionConstraints: function (w, con, u, v) {
+            con[0] = Number.isFinite(u[0]) ? w[0] - u[0] : 1;
+            con[1] = Number.isFinite(u[1]) ? u[1] - w[0] : 1;
+            if (v) {
+                con[2] = Number.isFinite(v[0]) ? w[1] - v[0] : 1;
+                con[3] = Number.isFinite(v[1]) ? v[1] - w[1] : 1;
+            }
+        },
+
         /**
          * Given the 2D screen coordinates of a point, finds the nearest point on the given
          * parametric curve or surface, and returns its view-space coordinates.
@@ -4325,16 +4350,19 @@ JXG.extend(
 
             // adapt simplex size to parameter range
             if (n === 1) {
-                r_u = [Type.evaluate(target.range[0]), Type.evaluate(target.range[1])];
+                r_u = this._projectionRange(target.range);
                 rhobeg = 0.1 * (r_u[1] - r_u[0]);
 
             } else if (n === 2) {
-                r_u = [Type.evaluate(target.range_u[0]), Type.evaluate(target.range_u[1])];
-                r_v = [Type.evaluate(target.range_v[0]), Type.evaluate(target.range_v[1])];
+                r_u = this._projectionRange(target.range_u);
+                r_v = this._projectionRange(target.range_v);
                 rhobeg = 0.1 * Math.min(
                     r_u[1] - r_u[0],
                     r_v[1] - r_v[0]
                 );
+            }
+            if (!Number.isFinite(rhobeg) || rhobeg === 0) {
+                rhobeg = 1;
             }
             rhoend = rhobeg / 5e6;
 
@@ -4350,13 +4378,8 @@ JXG.extend(
                     yDiff = p[2] - p_new[2],
                     zDiff = p[3] - p_new[3];
 
-                if (m >= 2) {
-                    con[0] =  w[0] - r_u[0];
-                    con[1] = -w[0] + r_u[1];
-                }
-                if (m >= 4) {
-                    con[2] =  w[1] - r_v[0];
-                    con[3] = -w[1] + r_v[1];
+                if (m) {
+                    Mat.Geometry._projectionConstraints(w, con, r_u, r_v);
                 }
 
                 return xDiff * xDiff + yDiff * yDiff + zDiff * zDiff;
@@ -4368,9 +4391,9 @@ JXG.extend(
             // Set the start values
             if (params.length === 0) {
                 // If length > 0: take the previous position as start values for the optimization
-                params[0] = f * (r_u[0] + r_u[1]);
+                params[0] = this._projectionStart(r_u, f);
                 if (n === 2) {
-                    params[1] = f * (r_v[0] + r_v[1]);
+                    params[1] = this._projectionStart(r_v, f);
                 }
             } else {
                 params[0] = (params[0] <= r_u[0]) ? r_u[0] + Mat.eps : params[0];
@@ -4395,11 +4418,6 @@ JXG.extend(
             // Second optimization to obey the range constraints
 
             if (this._paramsOutOfRange(params, r_u, r_v)) {
-                // Set the start values again
-                // params[0] = f * (r_u[0] + r_u[1]);
-                // if (n === 2) {
-                //     params[1] = f * (r_v[0] + r_v[1]);
-                // }
                 params[0] = (params[0] <= r_u[0]) ? r_u[0] + Mat.eps : params[0];
                 params[0] = (params[0] >= r_u[1]) ? r_u[1] - Mat.eps : params[0];
                 if (n === 2) {
@@ -4439,11 +4457,11 @@ JXG.extend(
 
             // Adapt simplex size to parameter range
             if (dim === 1) {
-                r_u = [Type.evaluate(target.range[0]), Type.evaluate(target.range[1])];
+                r_u = this._projectionRange(target.range);
                 rhobeg = 0.1 * (r_u[1] - r_u[0]);
             } else if (dim === 2) {
-                r_u = [Type.evaluate(target.range_u[0]), Type.evaluate(target.range_u[1])];
-                r_v = [Type.evaluate(target.range_v[0]), Type.evaluate(target.range_v[1])];
+                r_u = this._projectionRange(target.range_u);
+                r_v = this._projectionRange(target.range_v);
 
                 rhobeg = 0.1 * Math.min(
                     r_u[1] - r_u[0],
@@ -4451,6 +4469,9 @@ JXG.extend(
                 );
             }
 
+            if (!Number.isFinite(rhobeg) || rhobeg === 0) {
+                rhobeg = 1;
+            }
             rhoend = rhobeg / 5e6;
 
             // Minimize screen distance to cursor
@@ -4465,14 +4486,8 @@ JXG.extend(
                 xDiff = pScr[0] - c2d[1],
                 yDiff = pScr[1] - c2d[2];
 
-                if (n === 1) {
-                    con[0] = w[0] - r_u[0];
-                    con[1] = -w[0] + r_u[1];
-                } else if (n === 2) {
-                    con[0] = w[0] - r_u[0];
-                    con[1] = -w[0] + r_u[1];
-                    con[2] = w[1] - r_v[0];
-                    con[3] = -w[1] + r_v[1];
+                if (m) {
+                    Mat.Geometry._projectionConstraints(w, con, r_u, r_v);
                 }
 
                 return xDiff * xDiff + yDiff * yDiff;
@@ -4481,9 +4496,9 @@ JXG.extend(
             if (cyclic) {
                 // Cyclic
                 Mat.Nlp.FindMinimum(_minFunc, dim, 0 /*2 * dim*/, params, rhobeg, rhoend, iprint, maxfun);
-                params[0] = (params[0] + 20 * r_u[1]) % (r_u[1] - r_u[0]);
+                params[0] = Mat.wrap(params[0], r_u[0], r_u[1]);
                 if (dim === 2) {
-                    params[1] = (params[1] + 20 * r_v[1]) % (r_v[1] - r_v[0]);
+                    params[1] = Mat.wrap(params[1], r_v[0], r_v[1]);
                 }
             } else {
                 Mat.Nlp.FindMinimum(_minFunc, dim, 2 * dim, params, rhobeg, rhoend, iprint, maxfun);
