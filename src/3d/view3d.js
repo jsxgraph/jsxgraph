@@ -2944,6 +2944,7 @@ JXG.createView3D = function (board, parents, attributes) {
     var view, attr, attr_az, attr_el, attr_bank,
         x, y, w, h,
         p1, p2, v,
+        arr, i, slider,
         coords = parents[0], // llft corner
         size = parents[1]; // [w, h]
 
@@ -2967,7 +2968,9 @@ JXG.createView3D = function (board, parents, attributes) {
 
     // An omitted view visibility starts with hidden controls. Showing the
     // view later should restore that choice, not turn the controls on.
-    [attr_az, attr_el, attr_bank].forEach(function (slider) {
+    arr = [attr_az, attr_el, attr_bank];
+    for (i = 0; i < 3; i++) {
+        slider = arr[i];
         if (!Type.exists(attr.visible) && slider.visible === 'inherit') {
             slider.visible = false;
         } else if (slider.visible === true) {
@@ -2975,7 +2978,7 @@ JXG.createView3D = function (board, parents, attributes) {
                 return view.evalVisProp('visible') !== false;
             };
         }
-    });
+    }
 
     v = Type.evaluate(attr_az.point1.pos);
     if (!Type.isArray(v)) {

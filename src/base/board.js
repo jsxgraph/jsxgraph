@@ -7325,6 +7325,7 @@ JXG.extend(
          */
         emulateColorblindness: function (deficiency) {
             var i, o, attr, original, objects = this.objectsList.slice(),
+                key,
                 suspended = this.isSuspendedUpdate;
 
             if (!Type.exists(deficiency)) {
@@ -7362,11 +7363,13 @@ JXG.extend(
                     } else {
                         // A polyhedron has no colour of its own and would pass 'undefined' on to its faces.
                         attr = {};
-                        Object.keys(original).forEach(function (key) {
-                            if (Type.exists(original[key])) {
-                                attr[key] = Color.rgb2cb(o.eval(original[key]), deficiency);
+                        for (key in original) {
+                            if (original.hasOwnProperty(key)) {
+                                if (Type.exists(original[key])) {
+                                    attr[key] = Color.rgb2cb(o.eval(original[key]), deficiency);
+                                }
                             }
-                        });
+                        }
                         o.setAttribute(attr);
                     }
                 }

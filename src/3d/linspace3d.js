@@ -1681,6 +1681,7 @@ JXG.createPlane3D = function (board, parents, attributes) {
         su, sv, type, tiling, finite,
         m, ma, mi, ma_a, mi_a, s, v,
         e,
+        arr, i, p,
         staticColorMap = true,
         // bb, size,
         base = null,
@@ -1744,14 +1745,16 @@ JXG.createPlane3D = function (board, parents, attributes) {
     }
 
     el = new JXG.Plane3D(view, point, dir1, range_u, dir2, range_v, attr);
-    [point, point2, point3].forEach(function (p) {
+    arr = [point, point2, point3];
+    for (i = 0; i < 3; i++) {
+        p = arr[i];
         if (p && p._is_new) {
             el.addChild(p);
             delete p._is_new;
         } else if (p) {
             p.addChild(el);
         }
-    });
+    }
 
     type = el.evalVisProp('type');
     tiling = el.evalVisProp('tiling');
