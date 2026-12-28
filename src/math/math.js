@@ -635,14 +635,19 @@ JXG.Math = {
      * is given, the fraction will be ignored.
      * @function
      * @param {Number} n
-     * @returns {Number} n! = n*(n-1)*...*2*1
+     * @returns {Number} n! = n*(n-1)*...*2*1, NaN if n is negative or NaN, Infinity if n > 170.
      */
     factorial: memoizer(function (n) {
-        if (n < 0) {
+        if (isNaN(n) || n < 0) {
             return NaN;
         }
 
         n = Math.floor(n);
+
+        if (n > 170) {
+            // 171! is larger than Number.MAX_VALUE
+            return Infinity;
+        }
 
         if (n === 0 || n === 1) {
             return 1;
@@ -661,7 +666,7 @@ JXG.Math = {
     binomial: memoizer(function (n, k) {
         var b, i;
 
-        if (k > n || k < 0) {
+        if (isNaN(n) || isNaN(k) || k > n || k < 0) {
             return NaN;
         }
 

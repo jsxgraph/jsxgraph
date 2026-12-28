@@ -124,12 +124,38 @@ describe("Test JXG.Math", function () {
         expect(JXG.Math.factorial(4.312)).toEqual(24);
         expect(JXG.Math.factorial(5)).toEqual(120);
         expect(JXG.Math.factorial(-2)).toBeNaN();
+        expect(JXG.Math.factorial(NaN)).toBeNaN();
+        expect(JXG.Math.factorial(170)).toEqual(7.257415615307994e306);
+        expect(JXG.Math.factorial(171)).toBe(Infinity);
+        expect(JXG.Math.factorial(1e6)).toBe(Infinity);
+        expect(JXG.Math.factorial(Infinity)).toBe(Infinity);
+    });
+
+    it("Plots factorials and binomials of undefined values", function () {
+        var container = document.createElement("div"),
+            board, f, g;
+
+        container.style.width = container.style.height = "100px";
+        document.body.appendChild(container);
+        board = JXG.JSXGraph.initBoard(container, {boundingbox: [-5, 5, 5, -5]});
+        f = board.create("functiongraph", ["factorial(sqrt(x))"]);
+        g = board.create("functiongraph", ["binomial(5, sqrt(x))"]);
+
+        expect(f.Y(4)).toBe(2);
+        expect(f.Y(-1)).toBeNaN();
+        expect(g.Y(4)).toBe(10);
+        expect(g.Y(-1)).toBeNaN();
+
+        JXG.JSXGraph.freeBoard(board);
+        container.remove();
     });
 
     it("Binomial", function () {
         expect(JXG.Math.binomial(5, 3)).toEqual(10);
         expect(JXG.Math.binomial(5.1, 3.14152)).toEqual(10);
         expect(JXG.Math.binomial(2, -2)).toBeNaN();
+        expect(JXG.Math.binomial(5, NaN)).toBeNaN();
+        expect(JXG.Math.binomial(NaN, 2)).toBeNaN();
     });
 
     it("Pow", function () {
