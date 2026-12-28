@@ -962,6 +962,142 @@ JXG.Math.IntervalArithmetic = {
     },
 
     /**
+     * Apply an increasing function to an interval, restricted to the domain [a, b] of the function.
+     * @param {JXG.Math.Interval|Number} x
+     * @param {Function} f
+     * @param {Number} [a=-Infinity]
+     * @param {Number} [b=Infinity]
+     * @returns {JXG.Math.Interval}
+     * @private
+     */
+    _increasing: function (x, f, a, b) {
+        a = Type.def(a, -Infinity);
+        b = Type.def(b, Infinity);
+
+        if (Type.isNumber(x)) {
+            x = this.Interval(x);
+        }
+        if (this.isEmpty(x) || x.hi < a || x.lo > b) {
+            return this.EMPTY.clone();
+        }
+        return new MatInterval(
+            this.prev(f(Math.max(x.lo, a))),
+            this.next(f(Math.min(x.hi, b)))
+        );
+    },
+
+    /**
+     * Cube root.
+     * @param {JXG.Math.Interval|Number} x
+     * @returns {JXG.Math.Interval}
+     */
+    cbrt: function (x) {
+        return this._increasing(x, Mat.cbrt.bind(Mat));
+    },
+
+    /**
+     * Inverse hyperbolic sine.
+     * @param {JXG.Math.Interval|Number} x
+     * @returns {JXG.Math.Interval}
+     */
+    asinh: function (x) {
+        return this._increasing(x, Mat.asinh.bind(Mat));
+    },
+
+    /**
+     * Inverse hyperbolic cosine.
+     * @param {JXG.Math.Interval|Number} x
+     * @returns {JXG.Math.Interval}
+     */
+    acosh: function (x) {
+        return this._increasing(x, Mat.acosh.bind(Mat), 1);
+    },
+
+    /**
+     * Inverse hyperbolic tangent.
+     * @param {JXG.Math.Interval|Number} x
+     * @returns {JXG.Math.Interval}
+     */
+    atanh: function (x) {
+        return this._increasing(x, Math.atanh, -1, 1);
+    },
+
+    /**
+     * Normal distribution function.
+     * @param {JXG.Math.Interval|Number} x
+     * @returns {JXG.Math.Interval}
+     */
+    ndtr: function (x) {
+        return this._increasing(x, Mat.ndtr.bind(Mat));
+    },
+
+    /**
+     * Inverse of the normal distribution function.
+     * @param {JXG.Math.Interval|Number} x
+     * @returns {JXG.Math.Interval}
+     */
+    ndtri: function (x) {
+        return this._increasing(x, function (v) {
+            return v <= 0 ? -Infinity : v >= 1 ? Infinity : Mat.ndtri(v);
+        }, 0, 1);
+    },
+
+    /**
+     * Sign.
+     * @param {JXG.Math.Interval|Number} x
+     * @returns {JXG.Math.Interval}
+     */
+    sign: function (x) {
+        return this._increasing(x, Mat.sign.bind(Mat));
+    },
+
+    /**
+     * Largest integer less than or equal to x.
+     * @param {JXG.Math.Interval|Number} x
+     * @returns {JXG.Math.Interval}
+     */
+    floor: function (x) {
+        return this._increasing(x, Math.floor);
+    },
+
+    /**
+     * Smallest integer greater than or equal to x.
+     * @param {JXG.Math.Interval|Number} x
+     * @returns {JXG.Math.Interval}
+     */
+    ceil: function (x) {
+        return this._increasing(x, Math.ceil);
+    },
+
+    /**
+     * Nearest integer.
+     * @param {JXG.Math.Interval|Number} x
+     * @returns {JXG.Math.Interval}
+     */
+    round: function (x) {
+        return this._increasing(x, Math.round);
+    },
+
+    /**
+     * Factorial, the fraction of x is ignored.
+     * @param {JXG.Math.Interval|Number} x
+     * @returns {JXG.Math.Interval}
+     */
+    factorial: function (x) {
+        return this._increasing(x, Mat.factorial.bind(Mat), 0);
+    },
+
+    /**
+     * n-th root as in {@link JXG.Math.nthroot}.
+     * @param {JXG.Math.Interval|Number} x
+     * @param {Number} n
+     * @returns {JXG.Math.Interval}
+     */
+    nthroot: function (x, n) {
+        return this.nthRoot(x, n);
+    },
+
+    /**
      * Natural log
      * @param {JXG.Math.Interval|Number} x
      * @returns JXG.Math.Interval
@@ -1280,6 +1416,15 @@ JXG.Math.IntervalArithmetic = {
     },
 
     /**
+     * cot(x) = tan(PI / 2 - x)
+     * @param {JXG.Math.Interval} x
+     * @returns JXG.Math.Interval
+     */
+    cot: function (x) {
+        return this.tan(this.sub(this.PI_HALF, x));
+    },
+
+    /**
      * @param {JXG.Math.Interval} x
      * @returns JXG.Math.Interval
      */
@@ -1315,7 +1460,12 @@ JXG.Math.IntervalArithmetic = {
         if (this.isEmpty(x)) {
             return this.EMPTY.clone();
         }
-        return new MatInterval(this.acotLo(x.lo), this.acotHi(x.hi));
+        if (x.lo < 0 && x.hi >= 0) {
+            // acot jumps from -PI / 2 to PI / 2 at 0
+            return new MatInterval(-this.piHalfHigh, this.piHalfHigh);
+        }
+        // acot is decreasing on both sides of 0
+        return new MatInterval(this.acotLo(x.hi), this.acotHi(x.lo));
     },
 
     /**
@@ -1616,10 +1766,10 @@ JXG.Math.IntervalArithmetic = {
         return this.next(Mat.cosh(x));
     },
     tanhLo: function (x) {
-        return this.prev(Mat.tanh(x));
+        return this.prev(Math.tanh(x));
     },
     tanhHi: function (x) {
-        return this.next(Mat.tanh(x));
+        return this.next(Math.tanh(x));
     },
     sqrtLo: function (x) {
         return this.prev(Math.sqrt(x));
