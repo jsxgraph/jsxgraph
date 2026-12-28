@@ -240,6 +240,14 @@ JXG.createGrid = function (board, parents, attributes) {
 
         createDataArrayForFace;  // {Function}
 
+    // Unit conversion and automatic spacing must only modify a local pair.
+    function pair(value) {
+        if (!Type.isArray(value)) {
+            return [value, value];
+        }
+        return [value[0], value.length < 2 ? value[0] : value[1]];
+    }
+
     parentAxes = parents;
     if (
         parentAxes.length > 2 ||
@@ -477,17 +485,12 @@ JXG.createGrid = function (board, parents, attributes) {
             includeBoundaries = this.evalVisProp('includeboundaries'),
             forceSquare = this.evalVisProp('forcesquare');
 
+        this.bezierDegree = 1;
         this.dataX = [];
         this.dataY = [];
 
         // set global majorStep
-        majorStep = this.evalVisProp('majorstep');
-        if (!Type.isArray(majorStep)) {
-            majorStep = [majorStep, majorStep];
-        }
-        if (majorStep.length < 2) {
-            majorStep = [majorStep[0], majorStep[0]];
-        }
+        majorStep = pair(this.evalVisProp('majorstep'));
         if (Type.exists(gridX)) {
             JXG.deprecated("gridX", 'majorStep');
             majorStep[0] = gridX;
@@ -503,8 +506,8 @@ JXG.createGrid = function (board, parents, attributes) {
             delta = Math.pow(10, Math.floor(Mat.log10(50 / this.board.unitX)));
             majorStep[0] = delta;
 
-            if (Type.exists(parentAxes[0])) {
-                majorStep[0] = parentAxes[0].ticks[0].getDistanceMajorTicks();
+            if (Type.exists(parentAxes[0]) && parentAxes[0].ticks.some(Type.exists)) {
+                majorStep[0] = parentAxes[0].ticks.find(Type.exists).getDistanceMajorTicks();
             }
         } else {
             // This allows the value to have unit px, abs, % or fr.
@@ -517,8 +520,8 @@ JXG.createGrid = function (board, parents, attributes) {
             delta = Math.pow(10, Math.floor(Mat.log10(50 / this.board.unitY)));
             majorStep[1] = delta;
 
-            if (Type.exists(parentAxes[1])) {
-                majorStep[1] = parentAxes[1].ticks[0].getDistanceMajorTicks();
+            if (Type.exists(parentAxes[1]) && parentAxes[1].ticks.some(Type.exists)) {
+                majorStep[1] = parentAxes[1].ticks.find(Type.exists).getDistanceMajorTicks();
             }
         } else {
             // This allows the value to have unit px, abs, % or fr.
@@ -540,13 +543,7 @@ JXG.createGrid = function (board, parents, attributes) {
         }
 
         // Set global majorSize
-        majorSize = this.evalVisProp('size');
-        if (!Type.isArray(majorSize)) {
-            majorSize = [majorSize, majorSize];
-        }
-        if (majorSize.length < 2) {
-            majorSize = [majorSize[0], majorSize[0]];
-        }
+        majorSize = pair(this.evalVisProp('size'));
 
         // Here comes a hack:
         // "majorsize" is filled by the attribute "size" which is usually considered
@@ -658,8 +655,8 @@ JXG.createGrid = function (board, parents, attributes) {
             dis0To, dis1To, dis2To, dis3To,         // {Number} absolute distances of borders of the boundingBox to the next major grid element.
             dis0From, dis1From, dis2From, dis3From,
 
-            minorElements = this.evalVisProp('minorelements'),
-            minorSize = this.evalVisProp('size'),
+            minorElements = pair(this.evalVisProp('minorelements')),
+            minorSize = pair(this.evalVisProp('size')),
             minorFace = this.evalVisProp('face'),
             minorDrawZero = this.evalVisProp('drawzero'),
             minorDrawZeroX = minorDrawZero === true || (Type.isObject(minorDrawZero) && this.eval(minorDrawZero.x) === true),
@@ -673,17 +670,12 @@ JXG.createGrid = function (board, parents, attributes) {
 
             includeBoundaries = this.evalVisProp('includeboundaries');
 
+        this.bezierDegree = 1;
         this.dataX = [];
         this.dataY = [];
 
         // set minorStep
         // minorElements can be 'auto' or a number (also a number like '20')
-        if (!Type.isArray(minorElements)) {
-            minorElements = [minorElements, minorElements];
-        }
-        if (minorElements.length < 2) {
-            minorElements = [minorElements[0], minorElements[0]];
-        }
 
         if (Type.isNumber(minorElements[0], true)) {
             minorElements[0] = parseFloat(minorElements[0]);
@@ -694,7 +686,7 @@ JXG.createGrid = function (board, parents, attributes) {
                 minorElements[0] = parentAxes[0].eval(parentAxes[0].getAttribute('ticks').minorticks);
             }
         }
-        minorStep[0] = majorStep[0] / (minorElements[0] + 1);
+        minorStep[0] = majorStep[0] / (Math.max(0, minorElements[0]) + 1);
 
         if (Type.isNumber(minorElements[1], true)) {
             minorElements[1] = parseFloat(minorElements[1]);
@@ -705,15 +697,7 @@ JXG.createGrid = function (board, parents, attributes) {
                 minorElements[1] = parentAxes[1].eval(parentAxes[1].getAttribute('ticks').minorticks);
             }
         }
-        minorStep[1] = majorStep[1] / (minorElements[1] + 1);
-
-        // set global minorSize
-        if (!Type.isArray(minorSize)) {
-            minorSize = [minorSize, minorSize];
-        }
-        if (minorSize.length < 2) {
-            minorSize = [minorSize[0], minorSize[0]];
-        }
+        minorStep[1] = majorStep[1] / (Math.max(0, minorElements[1]) + 1);
 
         // minorRadius = [
         //     Type.parseNumber(minorSize[0], minorStep[0] * 0.5, 1 / this.board.unitX),

@@ -5534,10 +5534,7 @@ declare namespace JXG {
 
         /**
          * Title string for the board.
-         * Primarily used in an invisible text element which is adressed by
-         * the attribute 'aria-labelledby' from the JSXGraph container.
-         * JSXGraph creates a new div-element with id "{containerid}_ARIAlabel"
-         * containing this string.
+         * Sets the aria-label attribute on the board container.
          */
         title: string;
 

@@ -3475,6 +3475,10 @@ JXG.extend(
                 matrix;
 
             r = this.distance(B, A);
+            // No direction, or a radius lost in the rounding of the center
+            if (!(r > 1e-13 * Math.max(Math.abs(x / z), Math.abs(y / z)))) {
+                return [[], []];
+            }
 
             // x,y, z is intersection point. Normalize it.
             x /= z;
