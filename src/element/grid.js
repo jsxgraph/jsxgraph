@@ -238,15 +238,19 @@ JXG.createGrid = function (board, parents, attributes) {
         majorSize = [],
         majorRadius = [], // half of the size of major grid element
 
-        createDataArrayForFace;  // {Function}
+        createDataArrayForFace,  // {Function}
 
-    // Unit conversion and automatic spacing must only modify a local pair.
-    function pair(value) {
-        if (!Type.isArray(value)) {
-            return [value, value];
-        }
-        return [value[0], value.length < 2 ? value[0] : value[1]];
-    }
+        /**
+         * Unit conversion and automatic spacing must only modify a local pair.
+         * @param {Array} value
+         * @private
+         */
+        pair = function(value) {
+            if (!Type.isArray(value)) {
+                return [value, value];
+            }
+            return [value[0], value.length < 2 ? value[0] : value[1]];
+        };
 
     parentAxes = parents;
     if (
