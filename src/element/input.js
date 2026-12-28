@@ -273,9 +273,7 @@ JXG.createInput = function (board, parents, attributes) {
         parents[0],
         parents[1],
         '<span style="display:inline; white-space:nowrap; padding:0px;">' +
-        '<label></label><input type="text" maxlength="' +
-        attr.maxlength +
-        '" style="width:100%" />' +
+        '<label></label><input type="text" style="width:100%" />' +
         "</span>"
     ];
 
@@ -300,6 +298,7 @@ JXG.createInput = function (board, parents, attributes) {
     t.rendNodeLabel.id = t.rendNode.id + "_label";
     t.rendNodeInput.id = t.rendNode.id + "_input";
     t.rendNodeInput.setAttribute("aria-labelledby", t.rendNodeLabel.id);
+    t.rendNodeInput.setAttribute("maxlength", String(parseInt(attr.maxlength, 10)));
 
     // 2. Set parents[3] (string|function) as label of the input element.
     // abstract.js selects the correct DOM element for the update
