@@ -73,6 +73,7 @@ JXG.createTicks3D = function (board, parents, attributes) {
         dir1 = parents[2],
         length = parents[3],
         dir2 = parents[4],
+        i,
         el, attr;
 
     attr = Type.copyAttributes(attributes, board.options, 'ticks3d');
@@ -138,9 +139,9 @@ JXG.createTicks3D = function (board, parents, attributes) {
         el.labels = el.drawLabels(attr.label);
         if (Type.exists(el.labels)) {
             el.inherits.push(el.labels);
-            el.labels.forEach(function (label) {
-                label.element2D._useContentDirection();
-            });
+            for (i = 0; i < el.labels.length; i++) {
+                el.labels[i].element2D._useContentDirection();
+            }
         }
     }
 
