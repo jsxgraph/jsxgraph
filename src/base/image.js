@@ -266,6 +266,22 @@ JXG.extend(
             return this;
         },
 
+        // Documented in element.js
+        bounds: function () {
+            var o = this.span[0],
+                v = this.span[1],
+                w = this.span[2],
+                x = [o[1], o[1] + v[1], o[1] + w[1], o[1] + v[1] + w[1]],
+                y = [o[2], o[2] + v[2], o[2] + w[2], o[2] + v[2] + w[2]];
+
+            return [
+                Math.min.apply(null, x),
+                Math.max.apply(null, y),
+                Math.max.apply(null, x),
+                Math.min.apply(null, y)
+            ];
+        },
+
         addTransform: function (transform) {
             var i,
                 list = Type.isArray(transform) ? transform : [transform],

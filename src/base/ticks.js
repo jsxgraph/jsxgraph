@@ -1585,6 +1585,7 @@ JXG.extend(
                     attr.id = this.id + ld.i + "Label" + this.labelCounter;
 
                     label = JXG.createText(this.board, [ld.x, ld.y, ld.t], attr);
+                    label._useContentDirection();
                     label._tickLabelMode = this.tickLabelMode(label);
                     this.addChild(label);
                     label.setParents(this);

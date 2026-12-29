@@ -4945,6 +4945,7 @@ JXG.extend(
              *
              */
             this.infobox = this.create('text', [0, 0, '0,0'], attr);
+            this.infobox._useContentDirection();
             // this.infobox.needsUpdateSize = false;  // That is not true, but it speeds drawing up.
             this.infobox.dump = false;
 
