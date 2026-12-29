@@ -6657,6 +6657,7 @@ JXG.extend(
                     !(elementType === 'curve' /*&& i > 0*/) && // Allow curve plots with jessiecode, parents[0] is the
                                                                // variable name
                     !(elementType === 'functiongraph') && // Prevent problems with function terms like 'x', 'y'
+                    !(elementType === 'functiongraph3d' && i === 1) && // The axes of a view are called 'x', 'y'
                     !(elementType === 'implicitcurve')
                 ) {
                     if (i > 0 && parents[0].elType === 'view3d') {
