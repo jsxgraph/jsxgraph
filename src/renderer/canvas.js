@@ -300,30 +300,6 @@ JXG.extend(
                 context = this.context,
                 gradient;
 
-            function stopColor(color, opacity) {
-                var css, parts;
-
-                opacity = parseFloat(opacity);
-                if (opacity === 1 || isNaN(opacity)) {
-                    return color;
-                }
-                opacity = Math.min(1, Math.max(0, opacity));
-
-                // The canvas reads every CSS color, e.g. hsl(), and returns
-                // most of them as #rrggbb or rgba(r, g, b, a).
-                context.save();
-                context.fillStyle = 'transparent';
-                context.fillStyle = color;
-                css = context.fillStyle;
-                context.restore();
-
-                if (css.charAt(0) === '#') {
-                    return Color.rgbo2rgba(css, opacity);
-                }
-                parts = /^rgba\((.*), *([^,]*)\)$/.exec(css);
-                return parts ? 'rgba(' + parts[1] + ', ' + parts[2] * opacity + ')' : color;
-            }
-
             if (ev_g === 'linear') {
                 gradient = this.updateGradientAngle(
                     el,
@@ -348,7 +324,7 @@ JXG.extend(
                 );
                 gradient.addColorStop(
                     el.evalVisProp('gradientendoffset'),
-                    stopColor(el.evalVisProp('gradientsecondcolor'), el.evalVisProp('gradientsecondopacity'))
+                    Color.stopColor(el.evalVisProp('gradientsecondcolor'), el.evalVisProp('gradientsecondopacity'), context)
                 );
             }
             return gradient;

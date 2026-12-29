@@ -1068,6 +1068,38 @@ JXG.setClassicColors = function () {
     JXG.Options.turtle.arrow.strokeColor = 'blue';
 };
 
+/**
+ * Merge color and opacity for a valid color of the second gradient color in canvas renderer.
+ * @param {String} color 
+ * @param {Number} opacity Number between 0 and 1.
+ * @param {Object} context Canvas context
+ * @returns `color` if opacity is 1 or rgba value
+ * @see JXG.CanvasRenderer
+ */
+JXG.stopColor = function(color, opacity, context) {
+    var css, parts;
+
+    opacity = parseFloat(opacity);
+    if (opacity === 1 || isNaN(opacity)) {
+        return color;
+    }
+    opacity = Math.min(1, Math.max(0, opacity));
+
+    // The canvas reads every CSS color, e.g. hsl(), and returns
+    // most of them as #rrggbb or rgba(r, g, b, a).
+    context.save();
+    context.fillStyle = 'transparent';
+    context.fillStyle = color;
+    css = context.fillStyle;
+    context.restore();
+
+    if (css.charAt(0) === '#') {
+        return JXG.rgbo2rgba(css, opacity);
+    }
+    parts = /^rgba\((.*), *([^,]*)\)$/.exec(css);
+    return parts ? 'rgba(' + parts[1] + ', ' + parts[2] * opacity + ')' : color;
+};
+
 JXG.extend(
     JXG,
     /** @lends JXG */ {
