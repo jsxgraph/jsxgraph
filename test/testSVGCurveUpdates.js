@@ -140,4 +140,29 @@ describe("SVG curve updates", function () {
         expect(node.getAttribute("d")).toBe("M 0 0");
         observer.disconnect();
     });
+
+    it("draws both halves of a parabola in each direction", function () {
+        // [focus, [first and second point of the directrix]]
+        [
+            [[1, 0], [[0, -1], [0, 1]]],
+            [[-1, 0], [[0, -1], [0, 1]]],
+            [[0, 1], [[1, 0], [-1, 0]]],
+            [[0, -1], [[1, 0], [-1, 0]]]
+        ].forEach(function (parents) {
+            var focus = parents[0],
+                curve = board.create("parabola", parents),
+                rect;
+
+            expect(curve.rendNode.getAttribute("d")).not.toContain("NaN");
+
+            // The parabola is symmetric to the axis through its focus.
+            rect = curve.rendNode.getBBox();
+            if (focus[1] === 0) {
+                expect(rect.y + rect.height * 0.5).toBeCloseTo(200, 0);
+            } else {
+                expect(rect.x + rect.width * 0.5).toBeCloseTo(300, 0);
+            }
+            board.removeObject(curve);
+        });
+    });
 });

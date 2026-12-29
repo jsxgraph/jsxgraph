@@ -1370,6 +1370,10 @@ JXG.extend(
                                 scy = scr2[2] + (scy - scr2[2]) * (scx - scr2[1]) / d;
                             }
                         }
+                        if (isNaN(scx) || isNaN(scy)) {
+                            // The point is at infinity. Browsers stop drawing at a NaN in the path.
+                            continue;
+                        }
                         // scx = (Math.abs(scx) < M) ? scx : Math.max(Math.min(scx, M), -M);
                         // scy = (Math.abs(scy) < M) ? scy : Math.max(Math.min(scy, M), -M);
 
