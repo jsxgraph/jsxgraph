@@ -1543,7 +1543,7 @@ JXG.extend(
          *
          * @param {Function} setFunc       Some function which usually sets some attributes
          * @param {String} testAttribute If this string is the empty string  the function is called immediately,
-         *                               otherwise it is called in a setImeout, together with all functions
+         *                               otherwise it is called in a setTimeout, together with all functions
          *                               which are waiting at that time.
          * @see JXG.SVGRenderer#_doDelayedWrites
          * @see JXG.SVGRenderer#setObjectFillColor
