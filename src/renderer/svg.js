@@ -1629,11 +1629,12 @@ JXG.extend(
             for (key in el.visProp.aria) {
                 if (el.visProp.aria.hasOwnProperty(key) && key !== 'enabled') {
                     k = 'aria.' + key;
-                    v = enabled ? el.evalVisProp(k) : null;
+                    v = enabled ? this.evalARIA(el, key) : null;
                     if (!Type.exists(v)) {
                         if (Type.exists(el.visPropOld[k])) {
                             el.rendNode.removeAttribute('aria-' + key);
-                            delete el.visPropOld[k];
+                            // Not undefined: evalARIA ignores errors only before the first value.
+                            el.visPropOld[k] = null;
                         }
                     } else if (el.visPropOld[k] !== v) {
                         this.setPropertyPrim(el.rendNode, 'aria-' + key, v);

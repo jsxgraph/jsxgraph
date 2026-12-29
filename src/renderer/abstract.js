@@ -1933,6 +1933,31 @@ JXG.extend(
         setARIA: function(el) { /* stub */ },
 
         /**
+         * Evaluate the attribute 'aria.' + key of an element.
+         * Functions are called with the element as parameter. While an element is still being constructed
+         * (e.g. a slider's glider exists before the slider's `Value()` has been attached), such a function may
+         * fail. Until the attribute has been evaluated successfully once, the error is ignored and
+         * `undefined` is returned, i.e. the attribute is skipped for this update. Afterwards errors are thrown.
+         *
+         * @param {JXG.GeometryElement} el
+         * @param {String} key
+         * @returns {*}
+         * @private
+         */
+        evalARIA: function(el, key) {
+            var k = 'aria.' + key;
+
+            try {
+                return el.evalVisProp(k);
+            } catch (e) {
+                if (el.visPropOld[k] !== undefined) {
+                    throw e;
+                }
+                return undefined;
+            }
+        },
+
+        /**
          * Sets the buffering as recommended by SVGWG. Until now only Opera supports this and will be ignored by other
          * browsers. Although this feature is only supported by SVG we have this method in {@link JXG.AbstractRenderer}
          * because it is called from outside the renderer.
