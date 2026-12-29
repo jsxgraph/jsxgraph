@@ -2084,6 +2084,7 @@ JXG.extend(
             this.removeMouseEventHandlers();
             this.removeTouchEventHandlers();
             this.removePointerEventHandlers();
+            this._removeWheelEventHandlers();
 
             this.removeFullscreenEventHandlers();
             this.removeKeyboardEventHandlers();
@@ -2285,13 +2286,25 @@ JXG.extend(
         },
 
         /**
-         * Registers pointer event handlers.
+         * Registers wheel event handlers.
          */
         addWheelEventHandlers: function () {
             if (!this.hasWheelHandlers && Env.isBrowser) {
                 Env.addEvent(this.containerObj, 'mousewheel', this.mouseWheelListener, this);
                 Env.addEvent(this.containerObj, 'DOMMouseScroll', this.mouseWheelListener, this);
                 this.hasWheelHandlers = true;
+            }
+        },
+
+        /**
+         * Remove wheel event handlers.
+         * @private
+         */
+        _removeWheelEventHandlers: function () {
+            if (this.hasWheelHandlers && Env.isBrowser) {
+                Env.removeEvent(this.containerObj, 'mousewheel', this.mouseWheelListener, this);
+                Env.removeEvent(this.containerObj, 'DOMMouseScroll', this.mouseWheelListener, this);
+                this.hasWheelHandlers = false;
             }
         },
 
@@ -2385,10 +2398,7 @@ JXG.extend(
                     Env.removeEvent(moveTarget, 'dblclick', this.pointerDblClickListener, this);
                 }
 
-                if (this.hasWheelHandlers) {
-                    Env.removeEvent(this.containerObj, 'mousewheel', this.mouseWheelListener, this);
-                    Env.removeEvent(this.containerObj, 'DOMMouseScroll', this.mouseWheelListener, this);
-                }
+                this._removeWheelEventHandlers();
 
                 if (this.hasPointerUp) {
                     if (window.navigator.msPointerEnabled) {
@@ -2423,15 +2433,7 @@ JXG.extend(
                     this.hasMouseUp = false;
                 }
 
-                if (this.hasWheelHandlers) {
-                    Env.removeEvent(this.containerObj, 'mousewheel', this.mouseWheelListener, this);
-                    Env.removeEvent(
-                        this.containerObj,
-                        'DOMMouseScroll',
-                        this.mouseWheelListener,
-                        this
-                    );
-                }
+                this._removeWheelEventHandlers();
 
                 this.hasMouseHandlers = false;
             }
