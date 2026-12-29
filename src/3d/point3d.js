@@ -487,9 +487,9 @@ JXG.extend(
         * @param {Number} [time] Number of milliseconds the animation should last.
         * @param {Object} [options] Optional settings for the animation
         * @param {function} [options.callback] A function that is called as soon as the animation is finished.
-        * @param {String} [options.effect='<>'|'>'|'<'] animation effects like speed fade in and out. possible values are
-        * '<>' for speed increase on start and slow down at the end (default), '<' for speed up, '>' for slow down, and '--' for constant speed during
-        * the whole animation.
+        * @param {String} [options.effect='--'|'<>'|'>'|'<'] animation effects like speed fade in and out. possible values are
+        * '<>' for speed increase on start and slow down at the end, '<' for speed up, '>' for slow down, and '--' for constant speed during
+        * the whole animation (default).
         * @see JXG.Point3D#moveAlong
         * @see JXG.Point#moveTo
         *
@@ -554,9 +554,10 @@ JXG.extend(
 
             var i,
                 steps = Math.ceil(time / this.board.attr.animationdelay),
-                X = where[0],
-                Y = where[1],
-                Z = where[2],
+                isHom = where.length === 4,
+                X = isHom ? where[1] / where[0] : where[0],
+                Y = isHom ? where[2] / where[0] : where[1],
+                Z = isHom ? where[3] / where[0] : where[2],
                 dX = this.coords[1] - X,
                 dY = this.coords[2] - Y,
                 dZ = this.coords[3] - Z,
@@ -581,10 +582,10 @@ JXG.extend(
                     if (options.effect === ">") {   // cubic ease out
                         return 1 - Math.pow(1 - x, 3);
                     }
-                    if (options.effect === "==") {
+                    if (options.effect === "--" || options.effect === "==") {
                         return i / steps;       // linear
                     }
-                    throw new Error("valid effects are '==', '<>', '>', and '<'.");
+                    throw new Error("valid effects are '--', '<>', '>', and '<'.");
                 }
                 return i / steps;  // default
             };
@@ -596,7 +597,7 @@ JXG.extend(
                 // check for tiny move, is this necessary?
                 // Math.abs(where.usrCoords[0] - this.coords.usrCoords[0]) > Mat.eps
             ) {
-                this.setPosition([X, Y, Z], true);  // no event here
+                this.setPosition(isHom ? where : [X, Y, Z], true);  // no event here
                 return this.board.update(this);
             }
 
