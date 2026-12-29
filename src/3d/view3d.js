@@ -3105,14 +3105,13 @@ JXG.createView3D = function (board, parents, attributes) {
     view.board.highlightInfobox = function (x, y, el) {
         var d, i, c3d, foot,
             pre = '',
-            brd = el.board,
             arr, infobox,
             view,
             p = null;
 
         // Search 3D parent
         for (i = 0; i < el.parents.length; i++) {
-            p = brd.objects[el.parents[i]];
+            p = el.board.objects[el.parents[i]];
             if (p.is3D) {
                 break;
             }
