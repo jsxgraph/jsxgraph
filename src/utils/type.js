@@ -524,8 +524,10 @@ JXG.extend(
          * - Coordinates of points given as array of functions of length two or three. Each function returns one coordinate, e.g.
          *           `[function(){ return 2; }, () => 3]`
          * - Function returning coordinates, e.g. `() => [2, 3]`
+         * - Function returning a list of coordinate arrays, e.g. `() => [[2, 3], [4, 1]]`. This gives one point for each
+         * entry. The number of points is fixed.
          *
-         *  In the last three cases a new point will be created.
+         *  In the last four cases new points will be created.
          * @param {Object} attributes Object containing attributes for newly created points.
          * @param {String} attrClass Main attribute class of newly created points, see {@link JXG#copyAttributes}
          * @param {Array} attrArray List of subtype attributes for the newly created points. The list of subtypes is mapped to the list of new points.
@@ -574,8 +576,11 @@ JXG.extend(
                 } else if (this.isFunction(parents[i])) {
                     val = parents[i]();
                     if (this.isArray(val) && val.length > 1) {
-                        points.push(board.create("point", [parents[i]], attr));
-                        points[points.length - 1]._is_new = true;
+                        val = val.every((x) => this.isArray(x) && x.length > 1) ? this.splitCoordsFunctionToList(parents[i], val.length) : [parents[i]];
+                        for (j = 0; j < val.length; j++) {
+                            points.push(board.create("point", [val[j]], attr));
+                            points[points.length - 1]._is_new = true;
+                        }
                     }
                 } else {
                     points.push(board.select(parents[i]));
@@ -604,8 +609,10 @@ JXG.extend(
          * - Coordinates of 3D points given as array of functions of length three. Each function returns one coordinate, e.g.
          *           `[() => 2, () => 3, () => 1]`
          * - Function returning coordinates, e.g. `() => [2, 3, 1]`
+         * - Function returning a list of coordinate arrays, e.g. `() => [[2, 3, 1], [4, 1, 0]]`. This gives one point for
+         * each entry. The number of points is fixed.
          *
-         *  In the last three cases a new 3D point will be created.
+         *  In the last four cases new 3D points will be created.
          * @param {String} attrClass Main attribute class of newly created 3D points, see {@link JXG#copyAttributes}
          * @param {Array} attrArray List of subtype attributes for the newly created 3D points. The list of subtypes is mapped to the list of new 3D points.
          * @returns {Array} List of newly created {@link JXG.Point3D} elements or false if not all returned elements are 3D points.
@@ -657,8 +664,11 @@ JXG.extend(
                 } else if (this.isFunction(parents[i])) {
                     val = parents[i]();
                     if (this.isArray(val) && val.length > 1) {
-                        points.push(view.create("point3d", [parents[i]], attr));
-                        points[points.length - 1]._is_new = true;
+                        val = val.every((x) => this.isArray(x) && x.length > 1) ? this.splitCoordsFunctionToList(parents[i], val.length) : [parents[i]];
+                        for (j = 0; j < val.length; j++) {
+                            points.push(view.create("point3d", [val[j]], attr));
+                            points[points.length - 1]._is_new = true;
+                        }
                     }
                 } else {
                     points.push(view.select(parents[i]));
@@ -707,6 +717,27 @@ JXG.extend(
             }
 
             return val;
+        },
+
+        /**
+         * Evaluate a 3D point or a direction and return its coordinates `[x, y, z]`.
+         * @param {Array|Function|Point3D} val
+         * @returns {Array} Array [x, y, z] of length 3
+         */
+        evalCoords3D: function (val) {
+            var i, offset,
+                coords = [];
+
+            val = this.evaluate(val) || [];
+            if (this.isPoint3D(val)) {
+                val = val.coords;
+            }
+            offset = (val.length === 4) ? 1 : 0;    // Homogeneous coordinates
+            for (i = 0; i < 3; i++) {
+                coords[i] = val[i + offset];
+            }
+
+            return coords;
         },
 
         /**
@@ -901,6 +932,19 @@ JXG.extend(
             }
 
             return m;
+        },
+
+        /**
+         * Split a function returning a list of coordinate arrays into functions returning one coordinate array each.
+         * A point that is missing in the list is undefined, i.e. its coordinates are `[NaN, NaN, NaN]`.
+         *
+         * @param {Function} f
+         * @param {Number} len Number of points
+         * @returns {Array} Array of functions
+         * @private
+         */
+        splitCoordsFunctionToList: function (f, len) {
+            return Array.from({ length: len }, (v, i) => () => f()[i] || [NaN, NaN, NaN]);
         },
 
         /**
@@ -1764,6 +1808,7 @@ JXG.extend(
             copy.visProp.highlight = false;
             copy.board = el.board;
             copy.elementClass = el.elementClass;
+            copy.isTrace = true;
 
             this.clearVisPropOld(copy);
             copy.visPropCalc = {

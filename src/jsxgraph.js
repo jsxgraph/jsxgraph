@@ -245,7 +245,7 @@ JXG.JSXGraph = {
      */
     _setARIA: function (container, attr) {
         var doc = attr.document,
-            node_jsx;
+            node_jsx, label;
             // Unused variables, made obsolete in db3e50f4dfa8b86b1ff619b578e243a97b41151c
             // doc_glob,
             // newNode,
@@ -261,39 +261,19 @@ JXG.JSXGraph = {
             }
 
         node_jsx = (Type.isString(container)) ? doc.getElementById(container) : container;
-        node_jsx.setAttribute("role", 'region');
-        node_jsx.setAttribute("aria-label", attr.title);              // set by initBoard( {title:})
+        // Keep the role and, if there is no title, the label which the author gave to the container.
+        if (!node_jsx.getAttribute("role")) {
+            node_jsx.setAttribute("role", 'region');
+        }
+        label = node_jsx.getAttribute("aria-label");
+        if (attr.title || !label || (node_jsx._jxgAttr && label === node_jsx._jxgAttr.title)) {
+            node_jsx.setAttribute("aria-label", attr.title);              // set by initBoard( {title:})
+        }
+        node_jsx._jxgAttr = attr; // Contains the title of this board, also if it is changed later
 
         // doc_glob = node_jsx.ownerDocument; // This is the window.document element, needed below.
         // parent = node_jsx.parentNode;
 
-    },
-
-    /**
-     * Remove the two corresponding ARIA divs when freeing a board
-     *
-     * @param {JXG.Board} board
-     *
-     * @private
-     */
-    _removeARIANodes: function (board) {
-        var node, id, doc;
-
-        doc = board.document || document;
-        if (typeof doc !== 'object') {
-            return;
-        }
-
-        id = board.containerObj.getAttribute("aria-labelledby");
-        node = doc.getElementById(id);
-        if (node && node.parentNode) {
-            node.parentNode.removeChild(node);
-        }
-        id = board.containerObj.getAttribute("aria-describedby");
-        node = doc.getElementById(id);
-        if (node && node.parentNode) {
-            node.parentNode.removeChild(node);
-        }
     },
 
     /**
@@ -770,18 +750,29 @@ JXG.JSXGraph = {
      *
      */
     freeBoard: function (board) {
-        var el;
+        var el,
+            isReused = false,
+            isShown = function (b) {
+                var root = b.renderer && (b.renderer.svgRoot || b.renderer.canvasRoot);
+                return root && root.parentNode === b.containerObj;
+            };
 
         if (typeof board === 'string') {
             board = JXG.boards[board];
         }
 
-        this._removeARIANodes(board);
         board.removeEventHandlers();
         if (Type.exists(board.animationIntervalCode)) {
             board.stopAllAnimation();
         }
         board.suspendUpdate();
+
+        // Stop parent boards from updating the freed renderer.
+        for (el in JXG.boards) {
+            if (JXG.boards[el] !== board && JXG.boards[el] && JXG.boards[el].removeChild) {
+                JXG.boards[el].removeChild(board);
+            }
+        }
 
         // Each registered object gets its own remove call, including parts of composite elements.
         board._isFreeing = true;
@@ -795,8 +786,19 @@ JXG.JSXGraph = {
             board._isFreeing = false;
         }
 
+        // If the container shows another board instead of this one, it belongs to the other board.
+        if (!isShown(board)) {
+            for (el in JXG.boards) {
+                if (JXG.boards[el] !== board &&
+                    JXG.boards[el].containerObj === board.containerObj && isShown(JXG.boards[el])
+                ) {
+                    isReused = true;
+                }
+            }
+        }
+
         // Remove all the other things, left on the board, XHTML save
-        while (board.containerObj.firstChild) {
+        while (!isReused && board.containerObj.firstChild) {
             board.containerObj.removeChild(board.containerObj.firstChild);
         }
 

@@ -309,8 +309,10 @@ JXG.createSlider = function (board, parents, attributes) {
         n = Math.round((this.position * d) / ev_sw);
         // If snapWidth does not divide the range, rounding up can pass the end of the slider.
         // Stop at the last multiple of snapWidth inside the range instead.
-        if (d > 0) {
+        if (d / ev_sw > 0) {
             n = Math.min(n, Math.floor(d / ev_sw + Mat.eps));
+        } else {
+            n = Math.max(n, Math.ceil(d / ev_sw - Mat.eps));
         }
         return Type.snapRound(n * ev_sw + this._smin, ev_sw, this._smin);
     };

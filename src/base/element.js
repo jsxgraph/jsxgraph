@@ -43,7 +43,9 @@ import Color from "../utils/color.js";
 import Type from "../utils/type.js";
 
 // The global and board shadow options can both be replaced by booleans.
-var defaultShadow = Type.deepCopy(Options.elements.shadow);
+var defaultShadow = Type.deepCopy(Options.elements.shadow),
+    attributeNames = Object.create(null),
+    attributeCount = 0;
 
 /**
  * Constructs a new GeometryElement object.
@@ -1285,7 +1287,7 @@ JXG.extend(
          * });
          */
         setAttribute: function (attr) {
-            var i, j, le, key, value, arg,
+            var i, j, le, key, value, arg, part,
                 opacity, pair, oldvalue,
                 attributes = {};
 
@@ -1327,6 +1329,10 @@ JXG.extend(
                     if (key === "name" && value === null) {
                         continue;
                     }
+                    if (this.minorGrid && (key === 'major' || key === 'minor') && value && Type.isObject(value)) {
+                        (key === 'major' ? this : this.minorGrid).setAttribute(value);
+                        continue;
+                    }
                     // Only tabindex and gradient support null as a scalar setting.
                     if (key !== "tabindex" && !(key === "gradient" && value === null) &&
                         Type.isObject(value) && Type.exists(this.visProp[key])) {
@@ -1340,7 +1346,13 @@ JXG.extend(
                                 Type.deepCopy(defaultShadow, this.board.options.elements.shadow) : {};
                         }
                         Type.mergeAttr(this.visProp[key], value);
+                        if (key === "draft" && this.visProp.draft.draft === false) {
+                            // The object itself would count as true
+                            this.visProp.draft = false;
+                        }
 
+                        // Composite elements can expose camel-case parts such as baseLeft.
+                        part = this[key] || this[i];
                         // First, handle the special case
                         // ticks.setAttribute({label: {anchorX: "right", ..., visible: true});
                         if (this.type === Const.OBJECT_TYPE_TICKS && Type.exists(this.labels)) {
@@ -1348,15 +1360,15 @@ JXG.extend(
                             for (j = 0; j < le; j++) {
                                 this.labels[j].setAttribute(value);
                             }
-                        } else if (Type.exists(this[key]) && !Type.isFunction(this[key])) {
+                        } else if (Type.exists(part) && !Type.isFunction(part)) {
                             // Attribute looks like: point1: {...}
                             // Some options share their name with a method, e.g. shadow().
-                            if (Type.isArray(this[key])) {
-                                for (j = 0; j < this[key].length; j++) {
-                                    this[key][j].setAttribute(value);
+                            if (Type.isArray(part)) {
+                                for (j = 0; j < part.length; j++) {
+                                    part[j].setAttribute(value);
                                 }
                             } else {
-                                this[key].setAttribute(value);
+                                part.setAttribute(value);
                             }
                         } else {
                             // Cases like firstarrow: {...}
@@ -1447,9 +1459,13 @@ JXG.extend(
                             this._set(key, value);
                             break;
                         case "maxlength":
-                            // input. Is not available on initial call.
-                            if (Type.exists(this.rendNodeTag)) {
-                                this.rendNodeTag.maxlength = !!value;
+                            this._set(key, value);
+                            if (Type.exists(this.rendNodeInput)) {
+                                if (this.eval(value) >= 1 && this.eval(value) < 2147483648) {
+                                    this.rendNodeInput.maxLength = this.eval(value);
+                                } else {
+                                    this.rendNodeInput.removeAttribute('maxlength');
+                                }
                             }
                             break;
                         case "name":
@@ -1647,19 +1663,26 @@ JXG.extend(
          * @see JXG#evaluate
          */
         evalVisProp: function (key) {
-            var val, arr, i, le,
-                e, o, found,
-                // Handle 'inherit':
-                lists = [this.descendants, this.ancestors],
-                entry, list;
+            var val, arr, i, le, e, o, found, lists, entry, list,
+                name = typeof key === 'string' && attributeNames[key];
 
-            key = key.toLowerCase();
-            if (key.indexOf('.') === -1) {
-                // e.g. 'visible'
+            // Only the spelling is shared. The value can change on every read.
+            if (!name) {
+                name = { lower: key.toLowerCase(), parts: null };
+                if (name.lower.indexOf('.') >= 0) {
+                    name.parts = name.lower.split('.');
+                }
+                // Pages may supply arbitrary names.
+                if (typeof key === 'string' && key.length <= 128 && attributeCount < 512) {
+                    attributeNames[key] = name;
+                    attributeCount++;
+                }
+            }
+            key = name.lower;
+            arr = name.parts;
+            if (!arr) {
                 val = this.visProp[key];
             } else {
-                // e.g. label.visible
-                arr = key.split('.');
                 le = arr.length;
                 val = this.visProp;
                 for (i = 0; i < le; i++) {
@@ -1693,6 +1716,7 @@ JXG.extend(
                 (key !== 'visible' &&   // 'visible' is treated separately (for historic reasons)
                  key !== 'showinfobox') // 'inherits' from board (not any ancestor or descendant)
             ) {
+                lists = [this.descendants, this.ancestors];
                 for (entry in lists) if (lists.hasOwnProperty(entry)) {
                     list = lists[entry];
                     found = false;
@@ -1795,7 +1819,7 @@ JXG.extend(
             }
 
             if (this.hasLabel) {
-                this.board.renderer.remove(this.board.renderer.getElementById(this.label.id));
+                this.board.renderer.remove(this.label.rendNode);
             }
             return this;
         },
@@ -2364,7 +2388,7 @@ JXG.extend(
                 this.defaultTicks = null;
             }
 
-            if (Type.exists(this.ticks)) {
+            if (Type.exists(this.ticks) && Type.exists(tick)) {
                 for (t = this.ticks.length - 1; t >= 0; t--) {
                     if (this.ticks[t] === tick) {
                         this.board.removeObject(this.ticks[t]);

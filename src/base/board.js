@@ -1398,11 +1398,18 @@ JXG.extend(
             //for (el in this.objects) {
             for (el = 0; el < len; el++) {
                 pEl = this.objectsList[el];
+                // Handlers may have removed elements
+                if (!pEl) {
+                    break;
+                }
                 haspoint = pEl.hasPoint && pEl.hasPoint(x, y);
 
                 if (pEl.visPropCalc.visible && haspoint) {
                     pEl.triggerEventHandlers([type + 'down', 'down'], [evt]);
                     this.downObjects.push(pEl);
+                    if (pEl._pos === -1) {
+                        continue;
+                    }
                 }
 
                 if (haspoint &&
@@ -1462,7 +1469,7 @@ JXG.extend(
 
             // A one-element array is returned.
             if (this.attr.takefirst) {
-                collect.length = 1;
+                collect = collect.slice(0, 1);
                 this._drag_offset = offset[0];
             } else {
                 collect = collect.slice(-1);
@@ -1837,6 +1844,10 @@ JXG.extend(
             // Elements  below the mouse pointer which are not highlighted yet will be highlighted.
             for (el = 0; el < len; el++) {
                 pEl = this.objectsList[el];
+                // Handlers may have removed elements
+                if (!pEl) {
+                    break;
+                }
                 pId = pEl.id;
                 if (
                     Type.exists(pEl.hasPoint) &&
@@ -1846,9 +1857,10 @@ JXG.extend(
                     // this is required in any case because otherwise the box won't be shown until the point is dragged
                     this.updateInfobox(pEl);
 
+                    // Also elements which are already highlighted, e.g. because of the keyboard focus, are below the pointer.
+                    overObjects[pId] = pEl;
                     if (!Type.exists(this.highlightedObjects[pId])) {
                         // highlight only if not highlighted
-                        overObjects[pId] = pEl;
                         pEl.highlight();
                         // triggers board event.
                         this.triggerEventHandlers(['mousehit', 'hit'], [evt, pEl, target]);
@@ -1865,6 +1877,10 @@ JXG.extend(
 
             for (el = 0; el < len; el++) {
                 pEl = this.objectsList[el];
+                // Handlers may have removed elements
+                if (!pEl) {
+                    break;
+                }
                 pId = pEl.id;
                 if (pEl.mouseover) {
                     if (!overObjects[pId]) {
@@ -2856,6 +2872,12 @@ JXG.extend(
                 // this._pointerClearTouches();
             }
 
+            // A missing click (e.g. after a touch drag) must not leave a
+            // previous target on the list for the next press.
+            if (!Type.evaluate(this.attr.dblclicksuppressclick)) {
+                this.clickObjects = {};
+            }
+
             if (evt.pointerType === 'mouse') {
                 this._pressedMouse = evt.buttons > 0 ? evt : null;
             }
@@ -3048,7 +3070,7 @@ JXG.extend(
          */
         _handleClicks: function(evt, evtArray) {
             var that = this,
-                el, delay, suppress;
+                el, delay, suppress, clicked;
 
             if (this.selectingMode) {
                 evt.stopPropagation();
@@ -3087,12 +3109,11 @@ JXG.extend(
                     }
                 }
 
-                // Clear list of clicked elements with a delay
-                setTimeout(function() {
-                    for (el in that.clickObjects) {
-                        if (that.clickObjects.hasOwnProperty(el)) {
-                            delete that.clickObjects[el];
-                        }
+                // A timer from an earlier press must not clear a newer list.
+                clicked = this.clickObjects;
+                setTimeout(function () {
+                    if (that.clickObjects === clicked) {
+                        that.clickObjects = {};
                     }
                 }, delay);
             }
@@ -3183,6 +3204,8 @@ JXG.extend(
          * @returns {Boolean}
          */
         pointerMoveListener: function (evt) {
+            var pos;
+
             if (
                 this._getPointerInputDevice(evt) === 'touch' &&
                 !this._isPointerRegistered(evt)
@@ -3201,6 +3224,14 @@ JXG.extend(
                     return this.pointerUpListener(this._pressedMouse);
                 }
                 this._pressedMouse = evt;
+            }
+
+            // A queued move replayed on release may predate the leave event.
+            if (this._leftDuringDrag) {
+                pos = this.getMousePosition(evt);
+                if (pos[0] >= 0 && pos[0] <= this.canvasWidth && pos[1] >= 0 && pos[1] <= this.canvasHeight) {
+                    this._leftDuringDrag = false;
+                }
             }
 
             if (!this.checkFrameRate(evt)) {
@@ -3419,6 +3450,10 @@ JXG.extend(
 
             // After one finger leaves the screen the gesture is stopped.
             this._pointerClearTouches(evt.pointerId);
+            if (this._leftDuringDrag) {
+                this._leftDuringDrag = false;
+                this.pointerLeaveListener(evt);
+            }
             if (this._getPointerInputDevice(evt) !== 'touch') {
                 this.dehighlightAll();
             }
@@ -3441,8 +3476,24 @@ JXG.extend(
          * @returns {Boolean}
          */
         pointerLeaveListener: function (evt) {
+            var board = this,
+                i, arr, el;
+
             this.displayInfobox(false);
             this.dehighlightAll();
+            if (this.mode === this.BOARD_MODE_DRAG) {
+                this._leftDuringDrag = true;
+            } else {
+                arr = this.objectsList.slice();
+                for (i = 0; i < arr.length; i++) {
+                    el = arr[i];
+                    if (el.mouseover && board.objects[el.id] === el) {
+                        el.mouseover = false;
+                        el.triggerEventHandlers(['mouseout', 'out'], [evt]);
+                    }
+                }
+
+            }
 
             return true;
         },
@@ -4248,6 +4299,7 @@ JXG.extend(
                 dx = Type.evaluate(this.attr.keyboard.dx) / this.unitX,
                 dy = Type.evaluate(this.attr.keyboard.dy) / this.unitY,
                 // u = 100,
+                values, value, range, step, sign, distance, i,
                 doZoom = false,
                 done = true,
                 dir,
@@ -4298,10 +4350,10 @@ JXG.extend(
                     this.clickRightArrow();
 
                     // Zoom keys
-                } else if (doZoom && evt.keyCode === 171) {
+                } else if (doZoom && [61, 107, 171, 187].indexOf(evt.keyCode) !== -1) {
                     // +
                     this.zoomIn();
-                } else if (doZoom && evt.keyCode === 173) {
+                } else if (doZoom && [109, 173, 189].indexOf(evt.keyCode) !== -1) {
                     // -
                     this.zoomOut();
                 } else if (doZoom && evt.keyCode === 79) {
@@ -4372,6 +4424,37 @@ JXG.extend(
                     !el.evalVisProp('fixed')
                 ) {
                     this.mode = this.BOARD_MODE_DRAG;
+                    if (el.elType === 'slider' && el._smax !== el._smin) {
+                        // Take exactly one step along the slider, even for a
+                        // step smaller than the keyboard's pixel increment.
+                        sX = el.point2.X() - el.point1.X();
+                        sY = el.point2.Y() - el.point1.Y();
+                        range = el._smax - el._smin;
+                        sign = Math.sign((dir[0] * sX + dir[1] * sY) * range);
+                        value = el.Value();
+                        step = el.evalVisProp('snapwidth');
+                        if (!(step > 0) && sign !== 0) {
+                            // Without snapWidth the step is keyboard.dx or dy, measured along the slider.
+                            step = Math.abs((dir[0] * sX + dir[1] * sY) * range) / (sX * sX + sY * sY);
+                        }
+                        // A snap value holds the slider within snapValueDistance. Leave it in one step:
+                        // to the edge of that range or to the next snap value, whichever is nearer.
+                        values = el.evalVisProp('snapvalues');
+                        distance = el.evalVisProp('snapvaluedistance');
+                        if (sign !== 0 && Type.isArray(values) && distance > 0) {
+                            i = el.findClosestSnapValue((value + sign * step - el._smin) / range);
+                            if (i !== null && Math.abs(values[i] - value) < Mat.eps) {
+                                step = distance;
+                                for (i = 0; i < values.length; i++) {
+                                    distance = sign * (values[i] - value);
+                                    if (distance > Mat.eps && distance < step) {
+                                        step = distance;
+                                    }
+                                }
+                            }
+                        }
+                        dir = [sX * sign * step / range, sY * sign * step / range];
+                    }
                     if (Type.exists(el.coords)) {
                         dir[0] += actPos[0];
                         dir[1] += actPos[1];
@@ -4867,6 +4950,7 @@ JXG.extend(
              *
              */
             this.infobox = this.create('text', [0, 0, '0,0'], attr);
+            this.infobox._useContentDirection();
             // this.infobox.needsUpdateSize = false;  // That is not true, but it speeds drawing up.
             this.infobox.dump = false;
 
@@ -5626,8 +5710,13 @@ JXG.extend(
             for (i = 0; i < elements.length; i++) {
                 e = this.select(elements[i]);
 
+                if (!e || e.elementClass === Const.OBJECT_CLASS_3D || !Type.isFunction(e.bounds)) {
+                    continue;
+                }
                 box = e.bounds();
-                if (Type.isArray(box)) {
+                // For texts, sliders, etc. [0, 0, 0, 0] means "no size of its own".
+                if (Type.isArray(box) && box.length === 4 && box.every(Number.isFinite) && (box.some(Boolean) ||
+                    (e.elementClass !== Const.OBJECT_CLASS_TEXT && e.elementClass !== Const.OBJECT_CLASS_OTHER))) {
                     if (box[0] < newBBox[0]) {
                         newBBox[0] = box[0];
                     }
@@ -5643,12 +5732,16 @@ JXG.extend(
                 }
             }
 
-            if (Type.isArray(newBBox)) {
+            if (isFinite(newBBox[0])) {
                 cx = 0.5 * (newBBox[0] + newBBox[2]);
                 cy = 0.5 * (newBBox[1] + newBBox[3]);
                 dx = 1.5 * (newBBox[2] - newBBox[0]) * 0.5;
                 dy = 1.5 * (newBBox[1] - newBBox[3]) * 0.5;
                 d = Math.max(dx, dy);
+                if (d <= 1e-12 * Math.max(Math.abs(cx), Math.abs(cy))) {
+                    return this.moveOrigin(this.canvasWidth * 0.5 - cx * this.unitX,
+                        this.canvasHeight * 0.5 + cy * this.unitY);
+                }
                 this.setBoundingBox(
                     [cx - d, cy + d, cx + d, cy - d],
                     this.keepaspectratio,
@@ -5694,7 +5787,7 @@ JXG.extend(
          * @private
          */
         _removeObj: function (object, saveMethod) {
-            var el, i, pos;
+            var el, i, pos, suspended;
 
             if (Type.isArray(object)) {
                 for (i = 0; i < object.length; i++) {
@@ -5731,11 +5824,19 @@ JXG.extend(
             try {
                 // Remove all children.
                 if (object.type === Const.OBJECT_TYPE_VIEW3D) {
-                    // Remove all 3D elements in a view3d
-                    for (el in object.objects) {
-                        if (object.objects.hasOwnProperty(el)) {
-                            object.removeObject(object.objects[el]);
+                    // Remove all 3D elements in a view3d. A redraw here would see a partly removed scene.
+                    suspended = this.isSuspendedUpdate;
+                    this.isSuspendedUpdate = true;
+                    try {
+                        for (el in object.objects) {
+                            if (object.objects.hasOwnProperty(el)) {
+                                object.removeObject(object.objects[el]);
+                            }
                         }
+                        // The controls are ordinary board elements.
+                        this._removeObj([object.az_slide, object.el_slide, object.bank_slide]);
+                    } finally {
+                        this.isSuspendedUpdate = suspended;
                     }
                 } else {
                     for (el in object.childElements) {
@@ -5810,7 +5911,9 @@ JXG.extend(
                     }
                 }
                 delete this.objects[object.id];
-                delete this.elementsByName[object.name];
+                if (this.elementsByName[object.name] === object) {
+                    delete this.elementsByName[object.name];
+                }
 
                 if (object.visProp && object.evalVisProp('trace')) {
                     object.clearTrace();
@@ -5850,15 +5953,23 @@ JXG.extend(
          * @returns {JXG.Board} Reference to the board
          */
         removeObject: function (object, saveMethod) {
-            var i;
+            var i,
+                suspended = this.isSuspendedUpdate;
 
             this.renderer.suspendRedraw(this);
-            if (Type.isArray(object)) {
-                for (i = 0; i < object.length; i++) {
-                    this._removeObj(object[i], saveMethod);
+            // An element removes its parts, e.g. tick labels, with this method, too.
+            // One update after the last part is enough.
+            this.isSuspendedUpdate = true;
+            try {
+                if (Type.isArray(object)) {
+                    for (i = 0; i < object.length; i++) {
+                        this._removeObj(object[i], saveMethod);
+                    }
+                } else {
+                    this._removeObj(object, saveMethod);
                 }
-            } else {
-                this._removeObj(object, saveMethod);
+            } finally {
+                this.isSuspendedUpdate = suspended;
             }
             this.renderer.unsuspendRedraw();
 
@@ -6149,8 +6260,7 @@ JXG.extend(
          * @returns {JXG.Board} Reference to the board
          */
         updateRenderer: function () {
-            var el,
-                len = this.objectsList.length,
+            var el, list, item,
                 autoPositionLabelList = [],
                 currentIndex, randomIndex;
 
@@ -6174,11 +6284,17 @@ JXG.extend(
             if (this.renderer.type === 'canvas') {
                 this.updateRendererCanvas();
             } else {
-                for (el = 0; el < len; el++) {
-                    if (this.objectsList[el].visProp.islabel && this.objectsList[el].visProp.autoposition) {
-                        autoPositionLabelList.push(el);
+                // A drawing callback can remove itself or another element.
+                list = this.objectsList.slice();
+                for (el = 0; el < list.length && this.renderer; el++) {
+                    item = list[el];
+                    if (item._pos === -1) {
+                        continue;
+                    }
+                    if (item.visProp.islabel && item.visProp.autoposition) {
+                        autoPositionLabelList.push(item);
                     } else {
-                        this.objectsList[el].updateRenderer();
+                        item.updateRenderer();
                     }
                 }
 
@@ -6192,13 +6308,11 @@ JXG.extend(
                 }
 
                 for (el = 0; el < autoPositionLabelList.length; el++) {
-                    this.objectsList[autoPositionLabelList[el]].updateRenderer();
+                    item = autoPositionLabelList[el];
+                    if (this.renderer && item._pos !== -1) {
+                        item.updateRenderer();
+                    }
                 }
-                /*
-                for (el = autoPositionLabelList.length - 1; el >= 0; el--) {
-                    this.objectsList[autoPositionLabelList[el]].updateRenderer();
-                }
-                */
             }
             return this;
         },
@@ -6220,6 +6334,18 @@ JXG.extend(
                 objects_sorted,
 
                 /**
+                 * The layer of an element as a number. Elements without a layer, e.g. views, are in layer 0.
+                 * @param {JXG.GeometryObject} el
+                 * @returns Number
+                 * @private
+                 */
+                _layer = function(el) {
+                    var layer = el.visProp.layer;
+
+                    return +(typeof layer === 'number' ? layer : el.evalVisProp('layer')) || 0;
+                },
+
+                /**
                  * Function to sort elements for depth ordering in canvas renderer.
                  * Only relevant for elements having a zIndex.
                  * Sort the elements for the canvas rendering according to
@@ -6230,15 +6356,18 @@ JXG.extend(
                  * @private
                  */
                 _compareDepth = function(a, b) {
-                    if (a.visProp.layer !== b.visProp.layer) {
+                    var layerA = _layer(a),
+                        layerB = _layer(b);
+
+                    if (layerA !== layerB) {
                         // For elements in different layers, the element in the
                         // higher layer is in front.
-                        return a.visProp.layer - b.visProp.layer;
+                        return layerA - layerB;
                     }
 
                     // From here on, both objects are in the same layer.
 
-                    if (depth_order_layers.indexOf(a.visProp.layer) === -1) {
+                    if (depth_order_layers.indexOf(layerA) === -1) {
                         // The layer is not depth ordered.
                         return a._pos - b._pos;
                     }
@@ -6282,8 +6411,9 @@ JXG.extend(
             // 3D elements are not rendered, but their subelements element2D
             objects_sorted = this.objectsList.filter(function(e) { return !e.is3D; }).toSorted(_compareDepth);
             olen = objects_sorted.length;
-            for (el = 0; el < olen; el++) {
+            for (el = 0; el < olen && this.renderer; el++) {
                 if (
+                    objects_sorted[el]._pos !== -1 &&
                     objects_sorted[el].visPropCalc.visible &&
                     objects_sorted[el].type !== Const.OBJECT_TYPE_FACE3D // For these, updateRenderer is triggered in polyhedron3d.updateRenderer
                 ) {
@@ -6541,6 +6671,7 @@ JXG.extend(
                     !(elementType === 'curve' /*&& i > 0*/) && // Allow curve plots with jessiecode, parents[0] is the
                                                                // variable name
                     !(elementType === 'functiongraph') && // Prevent problems with function terms like 'x', 'y'
+                    !(elementType === 'functiongraph3d' && i === 1) && // The axes of a view are called 'x', 'y'
                     !(elementType === 'implicitcurve')
                 ) {
                     if (i > 0 && parents[0].elType === 'view3d') {
@@ -6979,8 +7110,7 @@ JXG.extend(
                         }
                         break;
                     case 'title':
-                        this.document.getElementById(this.container + '_ARIAlabel')
-                            .innerText = value;
+                        this.containerObj.setAttribute('aria-label', value);
                         this._set(key, value);
                         break;
                     case 'keepaspectratio':
@@ -7302,7 +7432,9 @@ JXG.extend(
          * @returns {JXG.Board} Reference to the board
          */
         emulateColorblindness: function (deficiency) {
-            var e, o;
+            var i, o, attr, original, objects = this.objectsList.slice(),
+                key,
+                suspended = this.isSuspendedUpdate;
 
             if (!Type.exists(deficiency)) {
                 deficiency = 'none';
@@ -7312,48 +7444,49 @@ JXG.extend(
                 return this;
             }
 
-            for (e in this.objects) {
-                if (this.objects.hasOwnProperty(e)) {
-                    o = this.objects[e];
-
-                    if (deficiency !== 'none') {
-                        if (this.currentCBDef === 'none') {
-                            // this could be accomplished by JXG.extend, too. But do not use
-                            // JXG.deepCopy as this could result in an infinite loop because in
-                            // visProp there could be geometry elements which contain the board which
-                            // contains all objects which contain board etc.
-                            o.visPropOriginal = {
-                                strokecolor: o.visProp.strokecolor,
-                                fillcolor: o.visProp.fillcolor,
-                                highlightstrokecolor: o.visProp.highlightstrokecolor,
-                                highlightfillcolor: o.visProp.highlightfillcolor
-                            };
-                        }
-                        o.setAttribute({
-                            strokecolor: Color.rgb2cb(
-                                o.eval(o.visPropOriginal.strokecolor),
-                                deficiency
-                            ),
-                            fillcolor: Color.rgb2cb(
-                                o.eval(o.visPropOriginal.fillcolor),
-                                deficiency
-                            ),
-                            highlightstrokecolor: Color.rgb2cb(
-                                o.eval(o.visPropOriginal.highlightstrokecolor),
-                                deficiency
-                            ),
-                            highlightfillcolor: Color.rgb2cb(
-                                o.eval(o.visPropOriginal.highlightfillcolor),
-                                deficiency
-                            )
-                        });
-                    } else if (Type.exists(o.visPropOriginal)) {
-                        JXG.extend(o.visProp, o.visPropOriginal);
-                    }
+            // Updating a composite changes its children. Snapshot every colour
+            // before changing any of them, including the projected 3D faces.
+            if (this.currentCBDef === 'none') {
+                for (i = 0; i < objects.length; i++) {
+                    o = objects[i];
+                    o.visPropOriginal = {
+                        strokecolor: o.visProp.strokecolor,
+                        fillcolor: o.visProp.fillcolor,
+                        highlightstrokecolor: o.visProp.highlightstrokecolor,
+                        highlightfillcolor: o.visProp.highlightfillcolor
+                    };
                 }
             }
-            this.currentCBDef = deficiency;
-            this.update();
+
+            this.suspendUpdate();
+            try {
+                for (i = 0; i < objects.length; i++) {
+                    o = objects[i];
+                    original = o.visPropOriginal;
+                    if (!original) {
+                        continue;
+                    }
+                    if (deficiency === 'none') {
+                        JXG.extend(o.visProp, original);
+                    } else {
+                        // A polyhedron has no colour of its own and would pass 'undefined' on to its faces.
+                        attr = {};
+                        for (key in original) {
+                            if (original.hasOwnProperty(key)) {
+                                if (Type.exists(original[key])) {
+                                    attr[key] = Color.rgb2cb(o.eval(original[key]), deficiency);
+                                }
+                            }
+                        }
+                        o.setAttribute(attr);
+                    }
+                }
+                this.currentCBDef = deficiency;
+            } finally {
+                if (!suspended) {
+                    this.unsuspendUpdate();
+                }
+            }
 
             return this;
         },
