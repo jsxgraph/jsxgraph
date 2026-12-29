@@ -5833,6 +5833,12 @@ JXG.extend(
                                 object.removeObject(object.objects[el]);
                             }
                         }
+                        // Meshes and ticks are board curves, they are not listed in view.objects.
+                        for (el in this.objects) {
+                            if (this.objects.hasOwnProperty(el) && this.objects[el].view === object) {
+                                object.removeObject(this.objects[el], saveMethod);
+                            }
+                        }
                         // The controls are ordinary board elements.
                         this._removeObj([object.az_slide, object.el_slide, object.bank_slide]);
                     } finally {
