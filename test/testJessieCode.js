@@ -227,4 +227,37 @@ describe("Test JessieCode", function () {
         expect(board.jc.randint(-3, 3)).toEqual(-3);
     });
 
+    it("Jessiecode texts in functions are the same as outside of functions", function() {
+        // The JessieCode source of each text and the text itself
+        var texts = [
+                ["'\\\\alpha'", "\\alpha"],
+                ["'Euler\\'s \\\\(e^{\\\\pi i}\\\\)'", "Euler's \\(e^{\\pi i}\\)"],
+                ["\"say \\\"x\\\"\"", "say \"x\""],
+                ["'say \"x\"'", "say \"x\""],
+                ["\"it's\"", "it's"],
+                ["'two\nlines'", "two\nlines"]
+            ];
+
+        texts.forEach(function (t) {
+            board.jc.parse("s = " + t[0] + "; f = function() { return " + t[0] + "; };");
+            expect(board.jc.scope.locals.s).toEqual(t[1]);
+            expect(board.jc.scope.locals.f()).toEqual(t[1]);
+
+            // The source code of the function is JessieCode again
+            board.jc.parse("g = " + board.jc.scope.locals.f.toString() + ";");
+            expect(board.jc.scope.locals.g()).toEqual(t[1]);
+        });
+    });
+
+    it("Jessiecode texts can not leave their quotes", function() {
+        var bad = ["a' + (window.jcBroken = 1) + 'b", "a\\\\\" + (window.jcBroken = 1) + \"b", "\\"];
+
+        bad.forEach(function (t) {
+            // As in names and ids, which are not checked by the parser
+            var f = board.jc.compile(board.jc.createNode('node_str', t), true);
+            expect(typeof (new Function("return " + f + ";"))()).toEqual("string");
+        });
+        expect(window.jcBroken).not.toBeDefined();
+    });
+
 });

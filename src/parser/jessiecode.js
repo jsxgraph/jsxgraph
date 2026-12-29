@@ -2290,8 +2290,14 @@ JXG.extend(JXG.JessieCode.prototype, /** @lends JXG.JessieCode.prototype */ {
                     break;
 
                 case 'node_str':
-                    // ret = '\'' + node.value + '\'';
-                    ret = JSON.stringify(node.value); // Security patch
+                    // Security: node.value is the source text between the quotes. Its escape sequences
+                    // are kept, everything else that could end the string is escaped.
+                    ret = '"' + node.value.replace(/\\[\s\S]|["\\]/g, function (c) {
+                        return c.length > 1 ? c : '\\' + c;
+                    }) + '"';
+                    if (js) {
+                        ret = ret.replace(/\n/g, '\\n').replace(/\r/g, '\\r');
+                    }
                     break;
             }
 
