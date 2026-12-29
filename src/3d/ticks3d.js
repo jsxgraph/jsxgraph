@@ -57,7 +57,8 @@ import Mat from "../math/math.js";
  * determining the starting point of the grid. `direction1` and `direction2` are arrays of length 3. Here, `direction1` is the direction
  * of the 3D line, `direction2` is the direction of the ticks. `length` is the length of the line.
  *
- * All parameters can be supplied as functions returning an appropriate data type.
+ * All parameters can be supplied as functions returning an appropriate data type. The ticks follow these functions,
+ * but their labels are placed only once, when the element is created.
  *
  * The step width of the ticks is determined by the attribute `ticksDistance`.
  * @param {Point3DLike} point
@@ -83,9 +84,26 @@ JXG.createTicks3D = function (board, parents, attributes) {
     el.len = length;
     el.direction2 = dir2;
 
+    // Evaluate a point or a direction and return its coordinates [x, y, z].
+    function evalCoords(val) {
+        var i, offset,
+            coords = [];
+
+        val = Type.evaluate(val) || [];
+        if (Type.isPoint3D(val)) {
+            val = val.coords;
+        }
+        offset = (val.length === 4) ? 1 : 0;    // Homogeneous coordinates
+        for (i = 0; i < 3; i++) {
+            coords[i] = val[i + offset];
+        }
+
+        return coords;
+    }
+
     el.drawLabels = function(attr) {
         var s1 = 0,
-            e1 = this.len,
+            e1 = Type.evaluate(this.len),
             step = this.evalVisProp('ticksdistance'),
             range2 = this.evalVisProp('tickendings'),
             mh =  this.evalVisProp('majorheight'),
@@ -93,9 +111,9 @@ JXG.createTicks3D = function (board, parents, attributes) {
             l1, l2,
             i,
             u, val, p,
-            v1 = [0, 0, 0],
-            v2 = [0, 0, 0],
-            q = [0, 0, 0],
+            v1 = evalCoords(this.direction1),
+            v2 = evalCoords(this.direction2),
+            q = evalCoords(this.point),
             labels = [];
 
         mh /= Math.sqrt(board.unitX * board.unitY); // Very crude estimation of tick length
@@ -103,18 +121,6 @@ JXG.createTicks3D = function (board, parents, attributes) {
 
         this.dataX = [];
         this.dataY = [];
-
-        if (Type.isFunction(this.point)) {
-            q = this.point().slice(1);
-        } else {
-            for (i = 0; i < 3; i++) {
-                q[i] = Type.evaluate(this.point[i]);
-            }
-        }
-        for (i = 0; i < 3; i++) {
-            v1[i] = Type.evaluate(this.direction1[i]);
-            v2[i] = Type.evaluate(this.direction2[i]);
-        }
 
         l1 = JXG.Math.norm(v1, 3);
         l2 = JXG.Math.norm(v2, 3);
@@ -126,7 +132,8 @@ JXG.createTicks3D = function (board, parents, attributes) {
         if (Math.abs(step) < Mat.eps) {
             return;
         }
-        for (u = s1; u <= e1; u += step) {
+        // The last tick must not get lost by rounding errors
+        for (u = s1; u - step * Mat.eps <= e1; u += step) {
             // Label
             p = [
                 q[0] + u * v1[0] + e2 * v2[0],
@@ -156,7 +163,7 @@ JXG.createTicks3D = function (board, parents, attributes) {
      */
     el.updateDataArray = function () {
         var s1 = 0,
-            e1 = this.len,
+            e1 = Type.evaluate(this.len),
             step = this.evalVisProp('ticksdistance'),
             range2 = this.evalVisProp('tickendings'),
             mh =  this.evalVisProp('majorheight'),
@@ -164,9 +171,9 @@ JXG.createTicks3D = function (board, parents, attributes) {
             l1, l2,
             i,
             u, c2d, p,
-            v1 = [0, 0, 0],
-            v2 = [0, 0, 0],
-            q = [0, 0, 0];
+            v1 = evalCoords(this.direction1),
+            v2 = evalCoords(this.direction2),
+            q = evalCoords(this.point);
 
         mh /= Math.sqrt(board.unitX * board.unitY); // Very crude estimation of tick length
         s2 = mh * (-range2[0]);
@@ -174,18 +181,6 @@ JXG.createTicks3D = function (board, parents, attributes) {
 
         this.dataX = [];
         this.dataY = [];
-
-        if (Type.isFunction(this.point)) {
-            q = this.point().slice(1);
-        } else {
-            for (i = 0; i < 3; i++) {
-                q[i] = Type.evaluate(this.point[i]);
-            }
-        }
-        for (i = 0; i < 3; i++) {
-            v1[i] = Type.evaluate(this.direction1[i]);
-            v2[i] = Type.evaluate(this.direction2[i]);
-        }
 
         l1 = JXG.Math.norm(v1, 3);
         l2 = JXG.Math.norm(v2, 3);
@@ -197,7 +192,8 @@ JXG.createTicks3D = function (board, parents, attributes) {
         if (Math.abs(step) < Mat.eps) {
             return;
         }
-        for (u = s1; u <= e1; u += step) {
+        // The last tick must not get lost by rounding errors
+        for (u = s1; u - step * Mat.eps <= e1; u += step) {
             p = [
                 q[0] + u * v1[0] + s2 * v2[0],
                 q[1] + u * v1[1] + s2 * v2[1],

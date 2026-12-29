@@ -93,9 +93,10 @@ JXG.Line3D = function (view, point, direction, range, attributes) {
 
     /**
      * Range [r1, r2] of the line. r1, r2 can be numbers or functions.
+     * The range can also be a function returning an array of length 2.
      * The 3D line goes from (point + r1 * direction) to (point + r2 * direction)
      * @name Line3D#range
-     * @type Array
+     * @type Array|Function
      * @default [-Infinity, Infinity]
      */
     this.range = range || [-Infinity, Infinity];
@@ -282,7 +283,8 @@ JXG.extend(
                 dir = this.vec.slice(1),
                 diff = [p[1] - p0[1], p[2] - p0[2], p[3] - p0[3]],
                 t = Mat.innerProduct(diff, dir) / Mat.innerProduct(dir, dir),
-                t_clamped = Math.min(Math.max(t, Type.evaluate(this.range[0])), Type.evaluate(this.range[1])),
+                range = Type.evaluate(this.range) || [],
+                t_clamped = Math.min(Math.max(t, range[0]), range[1]),
                 c3d;
 
             c3d = this.getPointCoords(t_clamped).slice();
@@ -293,8 +295,9 @@ JXG.extend(
 
         // Already documented in element3d.js
         projectScreenCoords: function (pScr) {
-            var end0 = this.getPointCoords(this.range[0]),
-                end1 = this.getPointCoords(this.range[1]);
+            var range = Type.evaluate(this.range) || [],
+                end0 = this.getPointCoords(range[0]),
+                end1 = this.getPointCoords(range[1]);
 
             return this.view.projectScreenToSegment(pScr, end0, end1);
         },
@@ -332,7 +335,7 @@ JXG.extend(
  * the form `[x, y, z]`.
  * - The 3D line is defined by a point (or coordinate array `[x, y, z]`)
  * a direction given as array `[x, y, z]` and an optional range
- * given as array `[s, e]`. The default value for the range is `[-Infinity, Infinity]`.
+ * given as array `[s, e]` or as function returning such an array. The default value for the range is `[-Infinity, Infinity]`.
  *
  * All numbers can also be provided as functions returning a number.
  * The case `[point, array]` is ambiguous, it is not clear if `array` contains the coordinates of a point
@@ -445,7 +448,8 @@ JXG.extend(
  * @jsxgraphsignature Line3D
  * @param {Point3DLike} point
  * @param {Line3D|Array} direction
- * @param {Array|Function} range Array of length 2, elements can also be functions. Use `[-Infinity, Infinity]` for infinite lines.
+ * @param {Array|Function} range Array of length 2, elements can also be functions, or function returning an array of length 2.
+ * Use `[-Infinity, Infinity]` for infinite lines.
  *
  * @example
  *  var bound = [-5, 5];
@@ -688,7 +692,7 @@ JXG.createLine3D = function (board, parents, attributes) {
          * @ignore
          */
         points[0].F = function () {
-            return el.getPointCoords(Type.evaluate(el.range[0]));
+            return el.getPointCoords((Type.evaluate(el.range) || [])[0]);
         };
         points[0].prepareUpdate().update();
         point1 = points[0];
@@ -697,7 +701,7 @@ JXG.createLine3D = function (board, parents, attributes) {
          * @ignore
          */
         points[1].F = function () {
-            return el.getPointCoords(Type.evaluate(el.range[1]));
+            return el.getPointCoords((Type.evaluate(el.range) || [])[1]);
         };
         points[1].prepareUpdate().update();
         point2 = points[1];

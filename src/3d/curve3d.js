@@ -595,10 +595,10 @@ JXG.createVectorfield3D = function (board, parents, attributes) {
         el, attr;
 
     if (!(parents.length >= 5 &&
-        (Type.isArray(parents[1]) || Type.isFunction(parents[1]) || Type.isString(parents[1])) &&
-        (Type.isArray(parents[2]) && parents[1].length === 3) &&
-        (Type.isArray(parents[3]) && parents[2].length === 3) &&
-        (Type.isArray(parents[4]) && parents[3].length === 3)
+        ((Type.isArray(parents[1]) && parents[1].length === 3) || Type.isFunction(parents[1]) || Type.isString(parents[1])) &&
+        (Type.isArray(parents[2]) && parents[2].length === 3) &&
+        (Type.isArray(parents[3]) && parents[3].length === 3) &&
+        Type.isArray(parents[4])    // [z, 0] is accepted for a field in one plane
     )) {
         throw new Error(
             "JSXGraph: Can't create vector field 3D with parent types " +
@@ -724,9 +724,9 @@ JXG.createVectorfield3D = function (board, parents, attributes) {
                             y + v[1] - leg_y * Math.sin(phi) * Math.cos(theta2),
                             NaN]);
                         Type.concat(this.dataZ, [
-                            z + v[2] - leg_z * Math.sin(theta2),
-                            z + v[2],
                             z + v[2] - leg_z * Math.sin(theta1),
+                            z + v[2],
+                            z + v[2] - leg_z * Math.sin(theta2),
                             NaN]);
                     }
                 }

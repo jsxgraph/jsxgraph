@@ -1517,7 +1517,7 @@ JXG.extend(
      *
      * @param {Plane3D} plane1
      * @param {Plane3D} plane2
-     * @param {Number} d Right hand side of Hesse normal for plane2 (it can be adjusted)
+     * @param {Number} [d=plane2.d] Right hand side of Hesse normal for plane2 (it can be adjusted)
      * @returns {Array} of length 2 containing the coordinates of the defining points of
      * of the intersection segment, or false if there is no intersection
      */
@@ -1526,7 +1526,7 @@ JXG.extend(
             p, q, r, w,
             dir;
 
-        d = d || plane2.d;
+        d = Type.exists(d) ? d : plane2.d;
 
         // Get one point of the intersection of the two planes
         w = Mat.crossProduct(plane1.normal.slice(1), plane2.normal.slice(1));
