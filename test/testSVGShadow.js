@@ -123,4 +123,101 @@ describe("SVG shadows", function () {
         board.update();
         expect(point.rendNode.hasAttribute("filter")).toBeFalse();
     });
+
+    describe("with functions as options", function () {
+        var val, point;
+
+        // The options as written to the filter: color, opacity, blend, blur, offset
+        function written() {
+            var filter = point.rendNode._jxgShadowFilter,
+                get = function (name, attr) { return filter.querySelector(name).getAttribute(attr); },
+                mat = get("feColorMatrix", "values").trim().split(/\s+/).map(Number);
+
+            return [
+                [mat[4], mat[9], mat[14]], mat[18], mat[0], get("feGaussianBlur", "stdDeviation"),
+                [get("feOffset", "dx"), get("feOffset", "dy")]
+            ];
+        }
+
+        beforeEach(function () {
+            val = {enabled: true, color: "#ff0000", opacity: 1, blend: 0.2, blur: 4, offset: [6, 7]};
+            point = board.create("point", [0, 0], {
+                withLabel: false,
+                shadow: {
+                    enabled: function () { return val.enabled; },
+                    color: function () { return val.color; },
+                    opacity: function () { return val.opacity; },
+                    blend: function () { return val.blend; },
+                    blur: function () { return val.blur; },
+                    offset: function () { return val.offset; }
+                }
+            });
+        });
+
+        it("follows each function and keeps the filter if no result changed", function () {
+            var filter = point.rendNode._jxgShadowFilter;
+
+            expect(written()).toEqual([[1, 0, 0], 1, 0.2, "4", ["6", "7"]]);
+            board.update();
+            expect(point.rendNode._jxgShadowFilter).toBe(filter);
+
+            val.color = "#0000ff";
+            board.update();
+            expect(written()[0]).toEqual([0, 0, 1]);
+            val.opacity = 0.5;
+            board.update();
+            expect(written()[1]).toBe(0.5);
+            val.blend = 0.7;
+            board.update();
+            expect(written()[2]).toBe(0.7);
+            val.blur = 9;
+            board.update();
+            expect(written()[3]).toBe("9");
+            val.offset[1] = -8;
+            board.update();
+            expect(written()[4]).toEqual(["6", "-8"]);
+
+            val.enabled = undefined;
+            board.update();
+            expect(point.rendNode.hasAttribute("filter")).toBeFalse();
+            val.enabled = true;
+            board.update();
+            expect(written()).toEqual([[0, 0, 1], 0.5, 0.7, "9", ["6", "-8"]]);
+        });
+
+        it("uses the last value if a function has no usable result", function () {
+            val.blur = 9;
+            board.update();
+            val.offset[0] = NaN;
+            val.color = [255, null, 0];
+            val.opacity = null;
+            val.blend = undefined;
+            val.blur = NaN;
+            board.update();
+            expect(written()).toEqual([[1, 0, 0], 1, 0.2, "9", ["6", "7"]]);
+        });
+
+        it("uses the default value if there was no usable result before", function () {
+            var none = function () {};
+
+            point = board.create("point", [0, 0], {
+                withLabel: false,
+                shadow: {enabled: true, color: none, opacity: none, blend: none, blur: none, offset: none}
+            });
+            expect(written()).toEqual([[0, 0, 0], 1, 0.1, "3", ["5", "5"]]);
+        });
+
+        it("does not change an array with a color", function () {
+            val.color = [255, 51, 0];
+            board.update();
+            board.update();
+            expect(val.color).toEqual([255, 51, 0]);
+            expect(written()[0]).toEqual([1, 0.2, 0]);
+
+            point.setAttribute({shadow: {color: [0, 255, 0]}});
+            board.update();
+            board.update();
+            expect(written()[0]).toEqual([0, 1, 0]);
+        });
+    });
 });

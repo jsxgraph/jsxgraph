@@ -169,12 +169,10 @@ JXG.SVGRenderer = function (container, dim) {
         if (rgb === 'none' || !Type.isArray(rgb) || rgb.length < 3) {
             feColor.setAttributeNS(null, 'values', '0.1 0 0 0 0  0 0.1 0 0 0  0 0 0.1 0 0  0 0 0 ' + opacity + ' 0');
         } else {
-            rgb[0] /= 255;
-            rgb[1] /= 255;
-            rgb[2] /= 255;
-            mat = blend + ' 0 0 0 ' + rgb[0] +
-                '  0 ' + blend + ' 0 0 ' + rgb[1] +
-                '  0 0 ' + blend + ' 0 ' + rgb[2] +
+            // Do not change rgb, it may be the array of the attribute
+            mat = blend + ' 0 0 0 ' + rgb[0] / 255 +
+                '  0 ' + blend + ' 0 0 ' + rgb[1] / 255 +
+                '  0 0 ' + blend + ' 0 ' + rgb[2] / 255 +
                 '  0 0 0 ' + opacity + ' 0';
             feColor.setAttributeNS(null, 'values', mat);
         }
@@ -1021,6 +1019,20 @@ JXG.extend(
                 }
                 shape._jxgShadowFilter = null;
             }
+        },
+
+        // Evaluate an option of the shadow. If a function returns undefined, null or NaN, or an
+        // array with such an entry, use the last value of the element or else the default value.
+        _evalShadow: function (el, key) {
+            var val = el.evalVisProp('shadow.' + key),
+                last = el.visPropCalc.shadow = el.visPropCalc.shadow || {};
+
+            if (Type.isFunction(el.visProp.shadow[key]) &&
+                [].concat(val).some(function (v) { return !Type.exists(v) || v !== v; })) {
+                return Type.exists(last[key]) ? last[key] : el.board.options.elements.shadow[key];
+            }
+            last[key] = Type.isArray(val) ? val.slice() : val;
+            return val;
         },
 
         // Already documented in JXG.AbstractRenderer
@@ -1957,13 +1969,6 @@ JXG.extend(
                 use_board_filter = true,
                 show = false;
 
-            // The default shadow is an object. Its other options only matter
-            // once enabled. Use the same cache key as a boolean false shadow.
-            ev_s_json = ev_s && ev_s.enabled === false ? 'false' : JSON.stringify(ev_s);
-            if (ev_s_json === el.visPropOld.shadow) {
-                return;
-            }
-
             if (typeof ev_s === 'boolean') {
                 use_board_filter = true;
                 show = ev_s;
@@ -1976,14 +1981,20 @@ JXG.extend(
                 if (el.evalVisProp('shadow.enabled')) {
                     use_board_filter = false;
                     show = true;
-                    c = JXG.rgbParser(el.evalVisProp('shadow.color'));
-                    b = el.evalVisProp('shadow.blur');
-                    bl = el.evalVisProp('shadow.blend');
-                    o = el.evalVisProp('shadow.offset');
-                    op = el.evalVisProp('shadow.opacity');
+                    c = JXG.rgbParser(this._evalShadow(el, 'color'));
+                    b = this._evalShadow(el, 'blur');
+                    bl = this._evalShadow(el, 'blend');
+                    o = this._evalShadow(el, 'offset');
+                    op = this._evalShadow(el, 'opacity');
                 } else {
                     show = false;
                 }
+            }
+
+            // Compare the evaluated options
+            ev_s_json = JSON.stringify(use_board_filter ? show : [c, b, bl, o, op]);
+            if (ev_s_json === el.visPropOld.shadow) {
+                return;
             }
 
             if (Type.exists(el.rendNode)) {
