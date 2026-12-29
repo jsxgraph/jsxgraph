@@ -3475,19 +3475,23 @@ JXG.extend(
          * @returns {Boolean}
          */
         pointerLeaveListener: function (evt) {
-            var board = this;
+            var board = this,
+                i, arr, el;
 
             this.displayInfobox(false);
             this.dehighlightAll();
             if (this.mode === this.BOARD_MODE_DRAG) {
                 this._leftDuringDrag = true;
             } else {
-                this.objectsList.slice().forEach(function (el) {
+                arr = this.objectsList.slice();
+                for (i = 0; i < arr.length; i++) {
+                    el = arr[i];
                     if (el.mouseover && board.objects[el.id] === el) {
                         el.mouseover = false;
                         el.triggerEventHandlers(['mouseout', 'out'], [evt]);
                     }
-                });
+                }
+
             }
 
             return true;
