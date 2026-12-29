@@ -1133,8 +1133,6 @@ JXG.extend(
          */
         updateClipPath: function(el, val) {
             var x, y, x2, y2,
-                w = el.rendNode.offsetWidth,
-                h = el.rendNode.offsetHeight,
                 is = el.rendNode.style.inset.split(' '),
                 cw = el.board.canvasWidth,
                 ch = el.board.canvasHeight;
@@ -1151,7 +1149,8 @@ JXG.extend(
                 x = parseFloat(is[3]);
                 x2 = cw - x;
             } else {
-                x2 = parseFloat(is[1]) + w;
+                // Reading the size of the text forces the browser to update its layout. So, do it only if necessary.
+                x2 = parseFloat(is[1]) + el.rendNode.offsetWidth;
                 x = cw - x2;
             }
 
@@ -1159,7 +1158,7 @@ JXG.extend(
                 y = parseFloat(is[0]);
                 y2 = ch - y;
             } else {
-                y2 = parseFloat(is[2]) + h;
+                y2 = parseFloat(is[2]) + el.rendNode.offsetHeight;
                 y = ch - y2;
             }
 

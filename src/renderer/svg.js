@@ -637,10 +637,10 @@ JXG.extend(
                 // } else {
                 s = width;
                 d = s * size;
-                node.setAttributeNS(null, "viewBox", 0 + " " + 0 + " " + s * 10 + " " + s * 10);
-                node.setAttributeNS(null, "markerHeight", d);
-                node.setAttributeNS(null, "markerWidth", d);
-                node.setAttributeNS(null, "display", 'inherit');
+                this.setAttributeIfChanged(node, "viewBox", 0 + " " + 0 + " " + s * 10 + " " + s * 10);
+                this.setAttributeIfChanged(node, "markerHeight", d);
+                this.setAttributeIfChanged(node, "markerWidth", d);
+                this.setAttributeIfChanged(node, "display", 'inherit');
                 // }
 
                 // if (this.isIE) {
@@ -696,12 +696,12 @@ JXG.extend(
                 ticks.rendNode = node;
             }
 
-            node.setAttributeNS(null, "stroke", ticks.evalVisProp('strokecolor'));
-            node.setAttributeNS(null, "fill", 'none');
+            this.setAttributeIfChanged(node, "stroke", ticks.evalVisProp('strokecolor'));
+            this.setAttributeIfChanged(node, "fill", 'none');
             // node.setAttributeNS(null, 'fill', ticks.evalVisProp('fillcolor'));
             // node.setAttributeNS(null, 'fill-opacity', ticks.evalVisProp('fillopacity'));
-            node.setAttributeNS(null, 'stroke-opacity', ticks.evalVisProp('strokeopacity'));
-            node.setAttributeNS(null, "stroke-width", ticks.evalVisProp('strokewidth'));
+            this.setAttributeIfChanged(node, 'stroke-opacity', ticks.evalVisProp('strokeopacity'));
+            this.setAttributeIfChanged(node, "stroke-width", ticks.evalVisProp('strokewidth'));
 
             this.setClipPath(ticks, ticks.evalVisProp('clip'));
             this.updatePathPrim(node, tickStr, ticks.board);
@@ -1176,10 +1176,10 @@ JXG.extend(
                 p2x = Math.abs(p2x) < huge ? p2x : (huge * p2x) / Math.abs(p2x);
                 p2y = Math.abs(p2y) < huge ? p2y : (huge * p2y) / Math.abs(p2y);
 
-                node.setAttributeNS(null, "x1", p1x);
-                node.setAttributeNS(null, "y1", p1y);
-                node.setAttributeNS(null, "x2", p2x);
-                node.setAttributeNS(null, "y2", p2y);
+                this.setAttributeIfChanged(node, "x1", p1x);
+                this.setAttributeIfChanged(node, "y1", p1y);
+                this.setAttributeIfChanged(node, "x2", p2x);
+                this.setAttributeIfChanged(node, "y2", p2y);
             }
         },
 
@@ -1496,8 +1496,8 @@ JXG.extend(
                 scrCoords,
                 len = el.vertices.length;
 
-            node.setAttributeNS(null, "stroke", 'none');
-            node.setAttributeNS(null, "fill-rule", 'evenodd');
+            this.setAttributeIfChanged(node, "stroke", 'none');
+            this.setAttributeIfChanged(node, "fill-rule", 'evenodd');
             if (el.elType === 'polygonalchain') {
                 len++;
             }
@@ -1516,7 +1516,7 @@ JXG.extend(
                 }
             }
             if (pStr.indexOf('NaN') === -1) {
-                node.setAttributeNS(null, "points", pStr);
+                this.setAttributeIfChanged(node, "points", pStr);
             }
         },
 
@@ -1649,7 +1649,7 @@ JXG.extend(
                 node = el.rendNode;
 
             if (dashStyle > 0) {
-                node.setAttributeNS(null, "stroke-dasharray",
+                this.setAttributeIfChanged(node, "stroke-dasharray",
                     // sw could distinguish highlighting or not.
                     // But it seems to preferable to ignore this.
                     this.dashArray[dashStyle - 1].map(function (x) { return x * sw; }).join(',')

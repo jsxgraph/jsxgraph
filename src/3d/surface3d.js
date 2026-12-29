@@ -300,7 +300,8 @@ JXG.extend(
             var i, j, len_u, len_v,
                 dataX = [],
                 dataY = [],
-                c2d,
+                c2d, points2D,
+                view = this.view,
                 steps_u = this.evalVisProp('stepsu'),
                 steps_v = this.evalVisProp('stepsv');
 
@@ -308,10 +309,17 @@ JXG.extend(
             if (len_u !== 0) {
                 len_v = this.points[0].length;
 
+                // Every vertex is on a line in both directions, but has to be projected only once.
+                points2D = this.points.map(function (row) {
+                    return row.map(function (p) {
+                        return view.project3DTo2D(p);
+                    });
+                });
+
                 for (i = 0; i < len_u; i++) {
                     if (steps_u > 0) { // If steps_u == 0: create 1 dimensional wireframe
                         for (j = 0; j < len_v; j++) {
-                            c2d = this.view.project3DTo2D(this.points[i][j]);
+                            c2d = points2D[i][j];
                             dataX.push(c2d[1]);
                             dataY.push(c2d[2]);
                         }
@@ -323,7 +331,7 @@ JXG.extend(
                 for (j = 0; j < len_v; j++) {
                     if (steps_v > 0) { // If steps_v == 0: create 1 dimensional wireframe
                         for (i = 0; i < len_u; i++) {
-                            c2d = this.view.project3DTo2D(this.points[i][j]);
+                            c2d = points2D[i][j];
                             dataX.push(c2d[1]);
                             dataY.push(c2d[2]);
                         }
