@@ -44,6 +44,17 @@ describe("SVG keyboard focus", function () {
         container.remove();
     });
 
+    it("keeps keyboard focus available on draft points", function () {
+        var point = board.create("point", [0, 0], {
+            draft: {draft: true},
+            tabindex: 0
+        });
+
+        expect(point.rendNode.getAttribute("tabindex")).toBe("0");
+        point.rendNode.focus();
+        expect(document.activeElement).toBe(point.rendNode);
+    });
+
     it("omits tabindex on decorative lines without changing named points", function () {
         var line = board.create("line", [[0, 1], [1, 0]], {
                 tabindex: null,

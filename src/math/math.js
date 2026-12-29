@@ -124,6 +124,9 @@ JXG.Math = {
      * Clamp `x` within the interval `[a, b]`. If
      * `x` is below `a`, increase it to `a`. If
      * it's above `b`, decrease it to `b`.
+     * @param {Number} x
+     * @param {Number} a
+     * @param {Number} b
      */
     clamp: function (x, a, b) {
         return Math.min(Math.max(x, a), b);
@@ -699,14 +702,19 @@ JXG.Math = {
      * is given, the fraction will be ignored.
      * @function
      * @param {Number} n
-     * @returns {Number} n! = n*(n-1)*...*2*1
+     * @returns {Number} n! = n*(n-1)*...*2*1, NaN if n is negative or NaN, Infinity if n > 170.
      */
     factorial: memoizer(function (n) {
-        if (n < 0) {
+        if (isNaN(n) || n < 0) {
             return NaN;
         }
 
         n = Math.floor(n);
+
+        if (n > 170) {
+            // 171! is larger than Number.MAX_VALUE
+            return Infinity;
+        }
 
         if (n === 0 || n === 1) {
             return 1;
@@ -725,7 +733,7 @@ JXG.Math = {
     binomial: memoizer(function (n, k) {
         var b, i;
 
-        if (k > n || k < 0) {
+        if (isNaN(n) || isNaN(k) || k > n || k < 0) {
             return NaN;
         }
 
@@ -1272,7 +1280,7 @@ JXG.Math = {
      * @returns Number
      */
     gamma: function (z) {
-        var x, y, t, i, le,
+        var x, y, t, i, le, half,
             g = 7,
             // n = 9,
             p = [
@@ -1297,7 +1305,9 @@ JXG.Math = {
                 x += p[i] / (z + i);
             }
             t = z + g + 0.5;
-            y = Math.sqrt(2 * Math.PI) * Math.pow(t, z + 0.5) * Math.exp(-t) * x;
+            // Split the power so it does not overflow before exponential scaling.
+            half = Math.pow(t, (z + 0.5) / 2) * Math.exp(-t / 2);
+            y = Math.sqrt(2 * Math.PI) * half * half * x;
         }
         return y;
     },

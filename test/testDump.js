@@ -111,6 +111,93 @@ describe("Transformed points in board exports", function () {
     });
 });
 
+describe("Transformed curves in board exports", function () {
+    ["toJessie", "toJavaScript"].forEach(function (method) {
+        it("preserves the base curve and the numeric transformations in " + method, function () {
+            var container = document.createElement("div"),
+                board, data, graph, shift, turn, copy, copyOfCopy, graphCopy, script,
+                ends = function (curve) {
+                    return curve.points.slice(0, curve.numberPoints).filter(function (_p, i, a) {
+                        return i === 0 || i === a.length - 1;
+                    }).map(function (p) {
+                        return p.usrCoords.slice(1);
+                    });
+                },
+                expectEnds = function (curve, expected) {
+                    ends(curve).forEach(function (p, i) {
+                        expect(p[0]).toBeCloseTo(expected[i][0], 10);
+                        expect(p[1]).toBeCloseTo(expected[i][1], 10);
+                    });
+                };
+
+            container.style.cssText = "width: 200px; height: 200px;";
+            document.body.appendChild(container);
+            board = JXG.JSXGraph.initBoard(container, {renderer: "no", resize: {enabled: false}});
+            try {
+                data = board.create("curve", [[0, 1, 2], [0, 1, 4]]);
+                graph = board.create("functiongraph", ["2 * x", -1, 1]);
+                shift = board.create("transform", [2, 3], {type: "translate"});
+                turn = board.create("transform", [Math.PI / 2, [0, 0]], {type: "rotate"});
+                copy = board.create("curve", [data, shift]);
+                copyOfCopy = board.create("curve", [copy, [turn, shift]]);
+                graphCopy = board.create("curve", [graph, shift]);
+                board.update();
+                script = JXG.Dump[method](board);
+                board.removeObject([graphCopy, copyOfCopy, copy, graph, data]);
+                if (method === "toJessie") {
+                    board.jc.parse(script);
+                } else {
+                    new Function("board", script)(board);
+                }
+                board.update();
+
+                expectEnds(board.objects[copy.id], [[2, 3], [4, 7]]);
+                expectEnds(board.objects[copyOfCopy.id], [[-1, 5], [-5, 7]]);
+                expectEnds(board.objects[graphCopy.id], [[1, 1], [3, 5]]);
+            } finally {
+                JXG.JSXGraph.freeBoard(board);
+                container.remove();
+            }
+        });
+    });
+});
+
+describe("3D views in board exports", function () {
+    it("warns that a 3D view can not be restored from the exported code", function () {
+        var container = document.createElement("div"),
+            board, view, warnings;
+
+        container.style.cssText = "width: 200px; height: 200px;";
+        document.body.appendChild(container);
+        board = JXG.JSXGraph.initBoard(container, {renderer: "no", resize: {enabled: false}});
+        spyOn(console, "warn");
+        try {
+            board.create("point", [1, 2]);
+            JXG.Dump.toJavaScript(board);
+            JXG.Dump.toJessie(board);
+            expect(console.warn).not.toHaveBeenCalled();
+
+            view = board.create("view3d", [[-4, -4], [8, 8], [[-1, 1], [-1, 1], [-1, 1]]], {});
+            JXG.Dump.toJSON(board);
+            expect(console.warn).not.toHaveBeenCalled();
+
+            JXG.Dump.toJavaScript(board);
+            JXG.Dump.toJessie(board);
+            warnings = console.warn.calls.allArgs().map(function (args) {
+                return args.join(" ");
+            });
+            expect(warnings.length).toBe(2);
+            warnings.forEach(function (warning) {
+                expect(warning).toContain("3D views can not be restored");
+                expect(warning).toContain(view.id);
+            });
+        } finally {
+            JXG.JSXGraph.freeBoard(board);
+            container.remove();
+        }
+    });
+});
+
 describe("Test JXG.Dump", function () {
     var board;
 

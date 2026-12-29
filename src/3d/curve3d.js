@@ -141,7 +141,11 @@ JXG.extend(
 
             this.points = [];
 
-            if (Type.exists(this.dataX)) {
+            if (this._sourceCurve && this.transformations.length === 0 && !(this.dataX && this.dataX.length)) {
+                this.points = this._sourceCurve.points.map(function (p) {
+                    return p.slice();
+                });
+            } else if (Type.exists(this.dataX)) {
                 steps = this.dataX.length;
                 for (u = 0; u < steps; u++) {
                     this.points.push([1, this.dataX[u], this.dataY[u], this.dataZ[u]]);
@@ -188,6 +192,9 @@ JXG.extend(
                 c3d = [0, 0, 0, 0];
 
             if (this.transformations.length === 0 || !Type.exists(this.baseElement)) {
+                if (this._sourceCurve) {
+                    return this._sourceCurve.evalF(u);
+                }
                 if (Type.exists(this._F)) {
                     c3d = this._F(u);
                 } else {
@@ -428,6 +435,7 @@ JXG.createCurve3D = function (board, parents, attributes) {
             // [curve, transformation(s)]
             // This might be adopted to the type of the base element (data plot or function)
             base = parents[1];
+            range = base.range;
             transform = parents[2];
             F = null;
             X = [];
@@ -465,6 +473,9 @@ JXG.createCurve3D = function (board, parents, attributes) {
     el.element2D.view = view;
     el.element2D.dump = false;
     if (base !== null) {
+        // The generic transform API clears baseElement with the last transform.
+        // A copy still needs its source for both sampling and evaluation.
+        el._sourceCurve = base;
         el.addTransform(base, transform);
         el.addParents(base);
     }
@@ -584,10 +595,10 @@ JXG.createVectorfield3D = function (board, parents, attributes) {
         el, attr;
 
     if (!(parents.length >= 5 &&
-        (Type.isArray(parents[1]) || Type.isFunction(parents[1]) || Type.isString(parents[1])) &&
-        (Type.isArray(parents[2]) && parents[1].length === 3) &&
-        (Type.isArray(parents[3]) && parents[2].length === 3) &&
-        (Type.isArray(parents[4]) && parents[3].length === 3)
+        ((Type.isArray(parents[1]) && parents[1].length === 3) || Type.isFunction(parents[1]) || Type.isString(parents[1])) &&
+        (Type.isArray(parents[2]) && parents[2].length === 3) &&
+        (Type.isArray(parents[3]) && parents[3].length === 3) &&
+        Type.isArray(parents[4])    // [z, 0] is accepted for a field in one plane
     )) {
         throw new Error(
             "JSXGraph: Can't create vector field 3D with parent types " +
@@ -682,8 +693,17 @@ JXG.createVectorfield3D = function (board, parents, attributes) {
         this.dataY = [];
         this.dataZ = [];
         for (i = 0, x = start[0]; i <= steps[0]; x += delta[0], i++) {
+            if (i > 0 && i === steps[0]) {
+                x = end[0];
+            }
             for (j = 0, y = start[1]; j <= steps[1]; y += delta[1], j++) {
+                if (j > 0 && j === steps[1]) {
+                    y = end[1];
+                }
                 for (k = 0, z = start[2]; k <= steps[2]; z += delta[2], k++) {
+                    if (k > 0 && k === steps[2]) {
+                        z = end[2];
+                    }
                     v = this.F(x, y, z);
                     nrm = Mat.norm(v);
                     if (nrm < Number.EPSILON) {
@@ -713,9 +733,9 @@ JXG.createVectorfield3D = function (board, parents, attributes) {
                             y + v[1] - leg_y * Math.sin(phi) * Math.cos(theta2),
                             NaN]);
                         Type.concat(this.dataZ, [
-                            z + v[2] - leg_z * Math.sin(theta2),
-                            z + v[2],
                             z + v[2] - leg_z * Math.sin(theta1),
+                            z + v[2],
+                            z + v[2] - leg_z * Math.sin(theta2),
                             NaN]);
                     }
                 }

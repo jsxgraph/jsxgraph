@@ -38,7 +38,11 @@ describe("View3D methods", function () {
             renderer: "svg",
             boundingbox: [-8, 8, 8, -8],
             showCopyright: false,
-            showNavigation: false
+            showNavigation: false,
+            intl: {
+                enabled: false,
+                locale: 'en-EN' // 'de-DE'
+            }
         });
     });
 

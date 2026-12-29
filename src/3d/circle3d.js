@@ -140,6 +140,23 @@ JXG.extend(
     JXG.Circle3D.prototype,
     /** @lends JXG.Circle3D.prototype */ {
 
+        // Already documented in element.js
+        setAttribute: function () {
+            JXG.GeometryElement3D.prototype.setAttribute.apply(this, arguments);
+            // The circle is drawn by its curve.
+            this.curve.setAttribute.apply(this.curve, arguments);
+        },
+
+        // Already documented in element.js
+        getAttribute: function (key) {
+            return this.curve.getAttribute(key);
+        },
+
+        // Already documented in element.js
+        getAttributes: function () {
+            return this.curve.getAttributes();
+        },
+
         // Already documented in element3d.js
         update: function () {
             if (this.needsUpdate) {

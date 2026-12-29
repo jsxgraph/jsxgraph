@@ -267,6 +267,7 @@ JXG.extend(
                 d = (this.maxX() - this.minX()) / steps,
                 prec, type,
                 dist = Infinity,
+                last, dot, pX, pY, isNear = false,
                 ux2, uy2,
                 ev_ct,
                 mi, ma,
@@ -323,19 +324,33 @@ JXG.extend(
                 }
 
                 // Brute force search for a point on the curve close to the mouse pointer
-                for (i = 0, t = mi; i < steps; i++) {
+                for (i = 0, t = mi; i <= steps; i++) {
                     tX = this.X(t, suspendUpdate);
                     tY = this.Y(t, suspendUpdate);
 
+                    last = dist;
                     dist = (x - tX) * (x - tX) * ux2 + (y - tY) * (y - tY) * uy2;
 
-                    if (dist <= prec) {
+                    if (dist <= prec && i < steps) {
                         return true;
                     }
 
-                    t += d;
+                    // Is (x,y) close to the segment between the last two samples?
+                    // dot is the scalar product of the vectors from (x,y) to them.
+                    dot = (x - tX) * (x - pX) * ux2 + (y - tY) * (y - pY) * uy2;
+                    isNear = isNear ||
+                        (dot <= prec && dist * last - dot * dot <= prec * (dist + last - 2 * dot));
+
+                    pX = tX;
+                    pY = tY;
+                    t = i < steps - 1 ? t + d : ma;
                 }
-            } else if (ev_ct === "plot" || ev_ct === 'functiongraph') {
+                x = checkPoint.usrCoords[1];
+                y = checkPoint.usrCoords[2];
+            }
+
+            // Between two samples the curve may jump. There, the plotted points decide.
+            if (isNear || ev_ct === "plot" || ev_ct === 'functiongraph') {
                 // Here, we can ignore transformations of the curve,
                 // since we are working directly with the points.
 
@@ -344,6 +359,7 @@ JXG.extend(
                 }
 
                 if (
+                    !isNear &&
                     Type.exists(this.qdt) &&
                     this.evalVisProp('useqdt') &&
                     this.bezierDegree !== 3
@@ -399,9 +415,8 @@ JXG.extend(
                         return true;
                     }
                 }
-                return false;
             }
-            return dist < prec;
+            return false;
         },
 
         /**
@@ -1913,7 +1928,7 @@ JXG.createSpline = function (board, parents, attributes) {
         return [
             function (t, suspended) {
                 // Function term
-                var i, j, c;
+                var i, c;
 
                 if (!suspended) {
                     x = [];
@@ -1946,19 +1961,8 @@ JXG.createSpline = function (board, parents, attributes) {
                                 y.push(parents[i].Y());
                                 // given as [[x1,y1], [x2, y2], ...]
                             } else if (Type.isArray(parents[i]) && parents[i].length === 2) {
-                                for (j = 0; j < parents.length; j++) {
-                                    if (Type.isFunction(parents[j][0])) {
-                                        x.push(parents[j][0]());
-                                    } else {
-                                        x.push(parents[j][0]);
-                                    }
-
-                                    if (Type.isFunction(parents[j][1])) {
-                                        y.push(parents[j][1]());
-                                    } else {
-                                        y.push(parents[j][1]);
-                                    }
-                                }
+                                x.push(Type.evaluate(parents[i][0]));
+                                y.push(Type.evaluate(parents[i][1]));
                             } else if (
                                 Type.isFunction(parents[i]) &&
                                 parents[i]().length === 2

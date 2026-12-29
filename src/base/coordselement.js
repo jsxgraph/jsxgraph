@@ -409,6 +409,8 @@ JXG.extend(
                         // Don't snap past the end of the slider if snapWidth does not divide its range
                         if (this._smax > this._smin) {
                             v = Math.min(v, Math.floor((this._smax - this._smin) / ev_sw + Mat.eps));
+                        } else {
+                            v = Math.max(v, Math.ceil((this._smax - this._smin) / ev_sw - Mat.eps));
                         }
                         v = v * ev_sw + this._smin;
                         newPos = (v - this._smin) / (this._smax - this._smin);
@@ -2111,6 +2113,10 @@ JXG.extend(
                 time === 0 ||
                 Math.abs(where.usrCoords[0] - this.coords.usrCoords[0]) > Mat.eps
             ) {
+                // End a running move, unless a handler only corrects the position during an update.
+                if (!this.board.inUpdate && Type.isArray(this.animationPath)) {
+                    delete this.animationPath;
+                }
                 this.setPosition(Const.COORDS_BY_USER, where.usrCoords);
                 return this.board.update(this);
             }

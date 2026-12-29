@@ -797,7 +797,7 @@ JXG.extend(
     update: function () {
         var r, stretch,
             mat2D, objectToClip, size,
-            dx, dy;
+            dx, dy, hidden;
             // objectsList;
 
         if (
@@ -809,6 +809,13 @@ JXG.extend(
             this.needsUpdate = false;
             return this;
         }
+
+        // The sliders are elements of the board. Whatever their own attribute
+        // 'visible' says, they are hidden together with the view.
+        hidden = this.evalVisProp('visible') === false;
+        this.az_slide.hiddenByParent = hidden;
+        this.el_slide.hiddenByParent = hidden;
+        this.bank_slide.hiddenByParent = hidden;
 
         mat2D = [
             [1, 0, 0],
@@ -1106,7 +1113,16 @@ JXG.extend(
             return this;
         }
 
-        object = this.select(object);
+        // Meshes and ticks are board curves owned by this view.
+        o = this.board.objects[Type.isString(object) ? object : object && object.id];
+        if (o && o.view === this && !o.is3D) {
+            if (o.visProp.element3d && o.visProp.element3d.is3D) {
+                return this;
+            }
+            object = o;
+        } else {
+            object = this.select(object);
+        }
 
         // If the object which is about to be removed unknown or a string, do nothing.
         // it is a string if a string was given and could not be resolved to an element.
@@ -1299,9 +1315,9 @@ JXG.extend(
             v2d, w0, res;
 
         le = Mat.norm(n, 3);
-        n = [n[0] / le, n[1] / le, n[2] / le];
-        d = Mat.innerProduct(f, n, 3);
+        d = Mat.innerProduct(f, n, 3) / le;
 
+        n = [n[0] / le, n[1] / le, n[2] / le];
         if (this.projectionType === 'parallel') {
             mat = this.matrix3D.slice(0, 3);     // Copy each row by reference
             mat.push([0, n[0], n[1], n[2]]);
@@ -1538,7 +1554,7 @@ JXG.extend(
      *
      * @param {Plane3D} plane1
      * @param {Plane3D} plane2
-     * @param {Number} d Right hand side of Hesse normal for plane2 (it can be adjusted)
+     * @param {Number} [d=plane2.d] Right hand side of Hesse normal for plane2 (it can be adjusted)
      * @returns {Array} of length 2 containing the coordinates of the defining points of
      * of the intersection segment, or false if there is no intersection
      */
@@ -1547,7 +1563,7 @@ JXG.extend(
             p, q, r, w,
             dir;
 
-        d = d || plane2.d;
+        d = Type.exists(d) ? d : plane2.d;
 
         // Get one point of the intersection of the two planes
         w = Mat.crossProduct(plane1.normal.slice(1), plane2.normal.slice(1));
@@ -2965,6 +2981,7 @@ JXG.createView3D = function (board, parents, attributes) {
     var view, attr, attr_az, attr_el, attr_bank,
         x, y, w, h,
         p1, p2, v,
+        arr, i, slider,
         coords = parents[0], // llft corner
         size = parents[1]; // [w, h]
 
@@ -2985,6 +3002,20 @@ JXG.createView3D = function (board, parents, attributes) {
 
     attr_bank = Type.copyAttributes(attr, board.options, 'view3d', 'bank', 'slider');
     attr_bank.name = 'bank';
+
+    // An omitted view visibility starts with hidden controls. Showing the
+    // view later should restore that choice, not turn the controls on.
+    arr = [attr_az, attr_el, attr_bank];
+    for (i = 0; i < 3; i++) {
+        slider = arr[i];
+        if (!Type.exists(attr.visible) && slider.visible === 'inherit') {
+            slider.visible = false;
+        } else if (slider.visible === true) {
+            slider.visible = function () {
+                return view.evalVisProp('visible') !== false;
+            };
+        }
+    }
 
     v = Type.evaluate(attr_az.point1.pos);
     if (!Type.isArray(v)) {
@@ -3019,6 +3050,7 @@ JXG.createView3D = function (board, parents, attributes) {
         attr_az
     );
     view.inherits.push(view.az_slide);
+    view.addChild(view.az_slide);
     view.az_slide.elType = 'view3d_slider'; // Used in board.prepareUpdate()
 
     v = Type.evaluate(attr_el.point1.pos);
@@ -3054,6 +3086,7 @@ JXG.createView3D = function (board, parents, attributes) {
         attr_el
     );
     view.inherits.push(view.el_slide);
+    view.addChild(view.el_slide);
     view.el_slide.elType = 'view3d_slider'; // Used in board.prepareUpdate()
 
     v = Type.evaluate(attr_bank.point1.pos);
@@ -3090,6 +3123,7 @@ JXG.createView3D = function (board, parents, attributes) {
         attr_bank
     );
     view.inherits.push(view.bank_slide);
+    view.addChild(view.bank_slide);
     view.bank_slide.elType = 'view3d_slider'; // Used in board.prepareUpdate()
 
     // Set special infobox attributes of view3d.infobox
@@ -3103,14 +3137,13 @@ JXG.createView3D = function (board, parents, attributes) {
         var d, i, foot,
             // c3d,
             pre = '',
-            brd = el.board,
             arr, infobox,
             view,
             p = null;
 
         // Search 3D parent
         for (i = 0; i < el.parents.length; i++) {
-            p = brd.objects[el.parents[i]];
+            p = el.board.objects[el.parents[i]];
             if (p.is3D) {
                 break;
             }
@@ -3156,7 +3189,7 @@ JXG.createView3D = function (board, parents, attributes) {
             }
             view.board.highlightCustomInfobox(arr.join(''), p);
         } else {
-            brd.highlightCustomInfobox('(' + x + ', ' + y + ')', el);
+            el.board.highlightCustomInfobox('(' + x + ', ' + y + ')', el);
         }
     };
 
