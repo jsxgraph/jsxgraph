@@ -265,27 +265,50 @@ JXG.extend(
          * for this projection, too. The two focii now coincide with the center of
          * the sphere. The 2D radius point is defined by the projection of the center
          * and the projected radius.
+         *
+         * If the scales of the view in x- and y-direction differ, the ellipse is stretched and the images
+         * p and q of the front and back points are not its foci. Multiplying y by the ratio k of the scales
+         * undoes this. Let a and b be the semi-axes there and m = (p + q) / 2. Then, the foci are m - f and
+         * m + f, where f^2 = (q - m)^2 + b^2 * (1 - 1 / k^2) if the vectors are read as complex numbers.
          * @param {Number} sgn Expecst -1 or 1 for the two focus points
          * @returns {Array} 2D coordinates of the projected focus point
          *
          */
         focusFn: function (sgn) {
-            var that = this;
+            var that = this,
+                vertex = this.innerVertexFn(),
+                // Image of the center, shifted by s along the axis of the camera
+                image = function (s) {
+                    return that.view.project3DTo2D(
+                        Mat.axpy(s, that.view.matrix3DRot[3], [1, that.center.X(), that.center.Y(), that.center.Z()])
+                    );
+                };
 
             return function () {
-                var camDir,
-                    v = (that.view.projectionType === 'central') ? 1 : 0,
-                    r = that.Radius();
+                var view = that.view,
+                    box = view.bbox3D,
+                    isCentral = view.projectionType === 'central',
+                    // Parallel projection: r === 0, both images coincide with the image of the center
+                    r = isCentral ? that.Radius() : 0,
+                    p = image(-r),
+                    q = image(r),
+                    v = vertex(),
+                    x = (q[1] - p[1]) * 0.5,
+                    y = (q[2] - p[2]) * 0.5,
+                    k = view.size[0] / view.size[1] *
+                        (isCentral ? 1 : (box[1][1] - box[1][0]) / (box[0][1] - box[0][0])),
+                    a = (Mat.hypot(v[1] - p[1], k * (v[2] - p[2])) + Mat.hypot(v[1] - q[1], k * (v[2] - q[2]))) * 0.5,
+                    e = (a * a - x * x - k * k * y * y) * (1 - 1 / (k * k)),
+                    re = x * x - y * y + e,
+                    im = 2 * x * y,
+                    phi = Math.atan2(im, re) * 0.5,
+                    // f is one of two square roots. It points from m to q in round views and if p and q are far apart.
+                    // Otherwise, that would swap the foci while the view is turned. So, f points to the right (k > 1)
+                    // or upwards (k < 1), along the long axis.
+                    swap = x * x + y * y > Math.abs(e) ? x < 0 : k < 1 && phi < 0,
+                    f = (swap ? -sgn : sgn) * Math.sqrt(Mat.hypot(re, im));
 
-                // Parallel projection: v === 0, the two focii coincide with the center
-                // Central projection: v === 1
-                camDir = (v === 0) ? [0, 0, 0, 0] : that.view.boxToCam[3];
-
-                return that.view.project3DTo2D([
-                    that.center.X() + v * sgn * r * camDir[1],
-                    that.center.Y() + v * sgn * r * camDir[2],
-                    that.center.Z() + v * sgn * r * camDir[3]
-                ]).slice(1, 3);
+                return [p[1] + x + f * Math.cos(phi), p[2] + y + f * Math.sin(phi)];
             };
         },
 
