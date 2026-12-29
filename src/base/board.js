@@ -5654,6 +5654,7 @@ JXG.extend(
                 border,
                 borderX,
                 borderY,
+                dx, dy, scale,
                 pEl,
                 minX = 0,
                 maxX = 0,
@@ -5678,9 +5679,25 @@ JXG.extend(
                 }
             }
 
+            // Order the limits in screen direction before adding the margin.
+            if (this.unitX < 0) {
+                [minX, maxX] = [maxX, minX];
+            }
+            if (this.unitY < 0) {
+                [minY, maxY] = [maxY, minY];
+            }
+
             border = 50;
             borderX = border / this.unitX;
             borderY = border / this.unitY;
+            if (this.keepaspectratio && this.canvasWidth > 0 && this.canvasHeight > 0) {
+                // Fit both spans in pixels, preserving the ratio of the two units.
+                dx = (maxX - minX) * this.unitX;
+                dy = (maxY - minY) * this.unitY;
+                scale = Math.max((dx + 2 * border) / this.canvasWidth, (dy + 2 * border) / this.canvasHeight);
+                borderX = (scale * this.canvasWidth - dx) / (2 * this.unitX);
+                borderY = (scale * this.canvasHeight - dy) / (2 * this.unitY);
+            }
 
             this.setBoundingBox(
                 [minX - borderX, maxY + borderY, maxX + borderX, minY - borderY],
