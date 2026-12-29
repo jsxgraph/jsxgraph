@@ -1216,7 +1216,7 @@ JXG.Math = {
      * @returns Number
      */
     gamma: function (z) {
-        var x, y, t, i, le,
+        var x, y, t, i, le, half,
             g = 7,
             // n = 9,
             p = [
@@ -1241,7 +1241,9 @@ JXG.Math = {
                 x += p[i] / (z + i);
             }
             t = z + g + 0.5;
-            y = Math.sqrt(2 * Math.PI) * Math.pow(t, z + 0.5) * Math.exp(-t) * x;
+            // Split the power so it does not overflow before exponential scaling.
+            half = Math.pow(t, (z + 0.5) / 2) * Math.exp(-t / 2);
+            y = Math.sqrt(2 * Math.PI) * half * half * x;
         }
         return y;
     },

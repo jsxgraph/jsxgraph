@@ -119,6 +119,12 @@ describe("Test JXG.Math", function () {
         expect(JXG.Math.crossProduct(b, c)).toEqual([-1, -1, 3]);
     });
 
+    it("keeps gamma finite up to the largest representable integer factorial", function () {
+        expect(JXG.Math.gamma(150) / JXG.Math.factorial(149)).toBeCloseTo(1, 11);
+        expect(JXG.Math.gamma(171) / JXG.Math.factorial(170)).toBeCloseTo(1, 11);
+        expect(JXG.Math.gamma(172)).toBe(Infinity);
+    });
+
     it("Factorial", function () {
         expect(JXG.Math.factorial(4)).toEqual(24);
         expect(JXG.Math.factorial(4.312)).toEqual(24);
