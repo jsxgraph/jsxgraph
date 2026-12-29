@@ -262,12 +262,12 @@ JXG.extend(
                     //     // this.setGradient(el);
                     //     this.setShadow(el);
                     // }
-
-                    if (!not.tabindex) {
-                        this.setTabindex(el);
-                    }
                 } else {
                     this.setDraft(el);
+                }
+
+                if (!not.tabindex) {
+                    this.setTabindex(el);
                 }
 
                 if (el.highlighted) {
