@@ -710,6 +710,27 @@ JXG.extend(
         },
 
         /**
+         * Evaluate a 3D point or a direction and return its coordinates `[x, y, z]`.
+         * @param {Array|Function|Point3D} val
+         * @returns {Array} Array [x, y, z] of length 3
+         */
+        evalCoords3D: function (val) {
+            var i, offset,
+                coords = [];
+
+            val = this.evaluate(val) || [];
+            if (this.isPoint3D(val)) {
+                val = val.coords;
+            }
+            offset = (val.length === 4) ? 1 : 0;    // Homogeneous coordinates
+            for (i = 0; i < 3; i++) {
+                coords[i] = val[i + offset];
+            }
+
+            return coords;
+        },
+
+        /**
          * Search an array for a given value.
          * @param {Array} array
          * @param value

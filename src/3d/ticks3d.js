@@ -84,23 +84,6 @@ JXG.createTicks3D = function (board, parents, attributes) {
     el.len = length;
     el.direction2 = dir2;
 
-    // Evaluate a point or a direction and return its coordinates [x, y, z].
-    function evalCoords(val) {
-        var i, offset,
-            coords = [];
-
-        val = Type.evaluate(val) || [];
-        if (Type.isPoint3D(val)) {
-            val = val.coords;
-        }
-        offset = (val.length === 4) ? 1 : 0;    // Homogeneous coordinates
-        for (i = 0; i < 3; i++) {
-            coords[i] = val[i + offset];
-        }
-
-        return coords;
-    }
-
     el.drawLabels = function(attr) {
         var s1 = 0,
             e1 = Type.evaluate(this.len),
@@ -111,9 +94,9 @@ JXG.createTicks3D = function (board, parents, attributes) {
             l1, l2,
             i,
             u, val, p,
-            v1 = evalCoords(this.direction1),
-            v2 = evalCoords(this.direction2),
-            q = evalCoords(this.point),
+            v1 = Type.evalCoords3D(this.direction1),
+            v2 = Type.evalCoords3D(this.direction2),
+            q = Type.evalCoords3D(this.point),
             labels = [];
 
         mh /= Math.sqrt(board.unitX * board.unitY); // Very crude estimation of tick length
@@ -171,9 +154,9 @@ JXG.createTicks3D = function (board, parents, attributes) {
             l1, l2,
             i,
             u, c2d, p,
-            v1 = evalCoords(this.direction1),
-            v2 = evalCoords(this.direction2),
-            q = evalCoords(this.point);
+            v1 = Type.evalCoords3D(this.direction1),
+            v2 = Type.evalCoords3D(this.direction2),
+            q = Type.evalCoords3D(this.point);
 
         mh /= Math.sqrt(board.unitX * board.unitY); // Very crude estimation of tick length
         s2 = mh * (-range2[0]);
