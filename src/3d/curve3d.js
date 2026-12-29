@@ -693,8 +693,17 @@ JXG.createVectorfield3D = function (board, parents, attributes) {
         this.dataY = [];
         this.dataZ = [];
         for (i = 0, x = start[0]; i <= steps[0]; x += delta[0], i++) {
+            if (i > 0 && i === steps[0]) {
+                x = end[0];
+            }
             for (j = 0, y = start[1]; j <= steps[1]; y += delta[1], j++) {
+                if (j > 0 && j === steps[1]) {
+                    y = end[1];
+                }
                 for (k = 0, z = start[2]; k <= steps[2]; z += delta[2], k++) {
+                    if (k > 0 && k === steps[2]) {
+                        z = end[2];
+                    }
                     v = this.F(x, y, z);
                     nrm = Mat.norm(v);
                     if (nrm < Number.EPSILON) {
