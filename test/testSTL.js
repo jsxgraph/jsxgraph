@@ -1,6 +1,6 @@
 /* global describe, it, expect */
 describe("Parse3D.STL", function () {
-    var parse = JXG.Parse3D.STL,
+    var parse = JXG.Parse3D.STL.bind(JXG.Parse3D),
         facet = "facet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\n",
         solid = "solid STL Solid 1\n" + facet + "endsolid STL Solid 1\n",
         expected = [[[0, 0, 0], [1, 0, 0], [0, 1, 0]], [[0, 1, 2]]];
