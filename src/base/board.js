@@ -1398,11 +1398,18 @@ JXG.extend(
             //for (el in this.objects) {
             for (el = 0; el < len; el++) {
                 pEl = this.objectsList[el];
+                // Handlers may have removed elements
+                if (!pEl) {
+                    break;
+                }
                 haspoint = pEl.hasPoint && pEl.hasPoint(x, y);
 
                 if (pEl.visPropCalc.visible && haspoint) {
                     pEl.triggerEventHandlers([type + 'down', 'down'], [evt]);
                     this.downObjects.push(pEl);
+                    if (pEl._pos === -1) {
+                        continue;
+                    }
                 }
 
                 if (haspoint &&
@@ -1462,7 +1469,7 @@ JXG.extend(
 
             // A one-element array is returned.
             if (this.attr.takefirst) {
-                collect.length = 1;
+                collect = collect.slice(0, 1);
                 this._drag_offset = offset[0];
             } else {
                 collect = collect.slice(-1);
@@ -1837,6 +1844,10 @@ JXG.extend(
             // Elements  below the mouse pointer which are not highlighted yet will be highlighted.
             for (el = 0; el < len; el++) {
                 pEl = this.objectsList[el];
+                // Handlers may have removed elements
+                if (!pEl) {
+                    break;
+                }
                 pId = pEl.id;
                 if (
                     Type.exists(pEl.hasPoint) &&
@@ -1865,6 +1876,10 @@ JXG.extend(
 
             for (el = 0; el < len; el++) {
                 pEl = this.objectsList[el];
+                // Handlers may have removed elements
+                if (!pEl) {
+                    break;
+                }
                 pId = pEl.id;
                 if (pEl.mouseover) {
                     if (!overObjects[pId]) {
@@ -2856,6 +2871,12 @@ JXG.extend(
                 // this._pointerClearTouches();
             }
 
+            // A missing click (e.g. after a touch drag) must not leave a
+            // previous target on the list for the next press.
+            if (!Type.evaluate(this.attr.dblclicksuppressclick)) {
+                this.clickObjects = {};
+            }
+
             if (evt.pointerType === 'mouse') {
                 this._pressedMouse = evt.buttons > 0 ? evt : null;
             }
@@ -3048,7 +3069,7 @@ JXG.extend(
          */
         _handleClicks: function(evt, evtArray) {
             var that = this,
-                el, delay, suppress;
+                el, delay, suppress, clicked;
 
             if (this.selectingMode) {
                 evt.stopPropagation();
@@ -3087,12 +3108,11 @@ JXG.extend(
                     }
                 }
 
-                // Clear list of clicked elements with a delay
-                setTimeout(function() {
-                    for (el in that.clickObjects) {
-                        if (that.clickObjects.hasOwnProperty(el)) {
-                            delete that.clickObjects[el];
-                        }
+                // A timer from an earlier press must not clear a newer list.
+                clicked = this.clickObjects;
+                setTimeout(function () {
+                    if (that.clickObjects === clicked) {
+                        that.clickObjects = {};
                     }
                 }, delay);
             }
@@ -3183,6 +3203,8 @@ JXG.extend(
          * @returns {Boolean}
          */
         pointerMoveListener: function (evt) {
+            var pos;
+
             if (
                 this._getPointerInputDevice(evt) === 'touch' &&
                 !this._isPointerRegistered(evt)
@@ -3201,6 +3223,14 @@ JXG.extend(
                     return this.pointerUpListener(this._pressedMouse);
                 }
                 this._pressedMouse = evt;
+            }
+
+            // A queued move replayed on release may predate the leave event.
+            if (this._leftDuringDrag) {
+                pos = this.getMousePosition(evt);
+                if (pos[0] >= 0 && pos[0] <= this.canvasWidth && pos[1] >= 0 && pos[1] <= this.canvasHeight) {
+                    this._leftDuringDrag = false;
+                }
             }
 
             if (!this.checkFrameRate(evt)) {
@@ -3419,6 +3449,10 @@ JXG.extend(
 
             // After one finger leaves the screen the gesture is stopped.
             this._pointerClearTouches(evt.pointerId);
+            if (this._leftDuringDrag) {
+                this._leftDuringDrag = false;
+                this.pointerLeaveListener(evt);
+            }
             if (this._getPointerInputDevice(evt) !== 'touch') {
                 this.dehighlightAll();
             }
@@ -3441,8 +3475,20 @@ JXG.extend(
          * @returns {Boolean}
          */
         pointerLeaveListener: function (evt) {
+            var board = this;
+
             this.displayInfobox(false);
             this.dehighlightAll();
+            if (this.mode === this.BOARD_MODE_DRAG) {
+                this._leftDuringDrag = true;
+            } else {
+                this.objectsList.slice().forEach(function (el) {
+                    if (el.mouseover && board.objects[el.id] === el) {
+                        el.mouseover = false;
+                        el.triggerEventHandlers(['mouseout', 'out'], [evt]);
+                    }
+                });
+            }
 
             return true;
         },
@@ -4248,6 +4294,7 @@ JXG.extend(
                 dx = Type.evaluate(this.attr.keyboard.dx) / this.unitX,
                 dy = Type.evaluate(this.attr.keyboard.dy) / this.unitY,
                 // u = 100,
+                values, value, range, step, sign, distance, i,
                 doZoom = false,
                 done = true,
                 dir,
@@ -4298,10 +4345,10 @@ JXG.extend(
                     this.clickRightArrow();
 
                     // Zoom keys
-                } else if (doZoom && evt.keyCode === 171) {
+                } else if (doZoom && [61, 107, 171, 187].indexOf(evt.keyCode) !== -1) {
                     // +
                     this.zoomIn();
-                } else if (doZoom && evt.keyCode === 173) {
+                } else if (doZoom && [109, 173, 189].indexOf(evt.keyCode) !== -1) {
                     // -
                     this.zoomOut();
                 } else if (doZoom && evt.keyCode === 79) {
@@ -4372,6 +4419,37 @@ JXG.extend(
                     !el.evalVisProp('fixed')
                 ) {
                     this.mode = this.BOARD_MODE_DRAG;
+                    if (el.elType === 'slider' && el._smax !== el._smin) {
+                        // Take exactly one step along the slider, even for a
+                        // step smaller than the keyboard's pixel increment.
+                        sX = el.point2.X() - el.point1.X();
+                        sY = el.point2.Y() - el.point1.Y();
+                        range = el._smax - el._smin;
+                        sign = Math.sign((dir[0] * sX + dir[1] * sY) * range);
+                        value = el.Value();
+                        step = el.evalVisProp('snapwidth');
+                        if (!(step > 0) && sign !== 0) {
+                            // Without snapWidth the step is keyboard.dx or dy, measured along the slider.
+                            step = Math.abs((dir[0] * sX + dir[1] * sY) * range) / (sX * sX + sY * sY);
+                        }
+                        // A snap value holds the slider within snapValueDistance. Leave it in one step:
+                        // to the edge of that range or to the next snap value, whichever is nearer.
+                        values = el.evalVisProp('snapvalues');
+                        distance = el.evalVisProp('snapvaluedistance');
+                        if (sign !== 0 && Type.isArray(values) && distance > 0) {
+                            i = el.findClosestSnapValue((value + sign * step - el._smin) / range);
+                            if (i !== null && Math.abs(values[i] - value) < Mat.eps) {
+                                step = distance;
+                                for (i = 0; i < values.length; i++) {
+                                    distance = sign * (values[i] - value);
+                                    if (distance > Mat.eps && distance < step) {
+                                        step = distance;
+                                    }
+                                }
+                            }
+                        }
+                        dir = [sX * sign * step / range, sY * sign * step / range];
+                    }
                     if (Type.exists(el.coords)) {
                         dir[0] += actPos[0];
                         dir[1] += actPos[1];
