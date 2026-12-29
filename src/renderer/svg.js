@@ -578,8 +578,8 @@ JXG.extend(
 
             node2.appendChild(node3);
 
-            // Set color and opacity
-            this._setArrowColor(node2, el.evalVisProp('strokecolor'), el.evalVisProp('strokeopacity'), el, type);
+            // Set color and opacity of the line, also if it is a draft
+            this._setArrowColor(node2, el.visPropOld.strokecolor, el.visPropOld.strokeopacity, el, type);
 
             return node2;
         },

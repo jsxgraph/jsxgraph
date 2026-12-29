@@ -1976,20 +1976,25 @@ JXG.extend(
             if (!el.evalVisProp('draft')) {
                 return;
             }
-            var draftColor = el.board.options.elements.draft.color,
-                draftOpacity = el.board.options.elements.draft.opacity;
+            var draft = el.board.options.elements.draft,
+                // The short names color and opacity are for stroke and fill
+                fillColor = Type.def(draft.color, draft.fillColor),
+                fillOpacity = Type.def(draft.opacity, draft.fillOpacity);
 
                 this.setObjectTransition(el);
-            if (el.type === Const.OBJECT_TYPE_POLYGON) {
-                this.setObjectFillColor(el, draftColor, draftOpacity);
+            if (el.type === Const.OBJECT_TYPE_IMAGE || el.type === Const.OBJECT_TYPE_FOREIGNOBJECT) {
+                // Look as usual, since the usual painting would not remove a stroke
+                this.setObjectFillColor(el, el.evalVisProp('fillcolor'), el.evalVisProp('fillopacity'));
+            } else if (el.type === Const.OBJECT_TYPE_POLYGON) {
+                this.setObjectFillColor(el, fillColor, fillOpacity);
             } else {
                 if (el.elementClass === Const.OBJECT_CLASS_POINT) {
-                    this.setObjectFillColor(el, draftColor, draftOpacity);
+                    this.setObjectFillColor(el, fillColor, fillOpacity);
                 } else {
                     this.setObjectFillColor(el, "none", 0);
                 }
-                this.setObjectStrokeColor(el, draftColor, draftOpacity);
-                this.setObjectStrokeWidth(el, el.board.options.elements.draft.strokeWidth);
+                this.setObjectStrokeColor(el, Type.def(draft.color, draft.strokeColor), Type.def(draft.opacity, draft.strokeOpacity));
+                this.setObjectStrokeWidth(el, draft.strokeWidth);
             }
         },
 
