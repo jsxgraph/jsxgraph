@@ -47,6 +47,44 @@ describe("SVG curve updates", function () {
         box.remove();
     });
 
+    it("draws nothing for a single sample that is far away, until it comes back", function () {
+        var curve = board.create("curve", [[1e6], [0]]),
+            node = curve.rendNode;
+
+        expect(node.getAttribute("d")).toBe("M 0 0");
+        curve.dataX = [1];
+        board.update();
+        expect(node.getAttribute("d")).toBe(" M 400 200");
+        curve.dataX = [-1e6];
+        board.update();
+        expect(node.getAttribute("d")).toBe("M 0 0");
+    });
+
+    it("creates arcs and sectors on boards that are far away from the origin", function () {
+        function paths(center, unit) {
+            board.setBoundingBox([center - 3 * unit, center + 2 * unit, center + 3 * unit, center - 2 * unit]);
+            return ["arc", "sector", "angle", "semicircle"].map(function (type) {
+                var points = [[0, 0], [1, 0], [0, 1]].map(function (c) {
+                        return [center + c[0] * unit, center + c[1] * unit];
+                    }),
+                    el = board.create(type, type === "semicircle" ? points.slice(1) : points);
+
+                return el.rendNode.getAttribute("d").match(/-?[0-9.]+(e-?[0-9]+)?/g).map(Number);
+            });
+        }
+
+        var expected = paths(0, 1);
+
+        [[1e6, 1], [1, 1e-6]].forEach(function (b) {
+            paths(b[0], b[1]).forEach(function (path, k) {
+                expect(path.length).toBe(expected[k].length);
+                path.forEach(function (x, i) {
+                    expect(x).toBeCloseTo(expected[k][i], 2);
+                });
+            });
+        });
+    });
+
     it("leaves a sampled path alone while another point moves but still runs its data callback", function () {
         var x = 0,
             calls = 0,
