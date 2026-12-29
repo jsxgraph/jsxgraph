@@ -1070,7 +1070,7 @@ JXG.setClassicColors = function () {
 
 /**
  * Merge color and opacity for a valid color of the second gradient color in canvas renderer.
- * @param {String} color 
+ * @param {String} color
  * @param {Number} opacity Number between 0 and 1.
  * @param {Object} context Canvas context
  * @returns `color` if opacity is 1 or rgba value

@@ -44,19 +44,6 @@ import JXG from "../jxg.js";
 import Const from "../base/constants.js";
 import Mat from "../math/math.js";
 
-/**
- * Split a function returning a list of coordinate arrays into functions returning one coordinate array each.
- * A point that is missing in the list is undefined, i.e. its coordinates are NaN.
- *
- * @param {Function} f
- * @param {Number} len Number of points
- * @returns {Array} Array of functions
- * @private
- */
-function splitPointList(f, len) {
-    return Array.from({ length: len }, (v, i) => () => f()[i] || [NaN, NaN, NaN]);
-}
-
 JXG.extend(
     JXG,
     /** @lends JXG */ {
@@ -589,7 +576,7 @@ JXG.extend(
                 } else if (this.isFunction(parents[i])) {
                     val = parents[i]();
                     if (this.isArray(val) && val.length > 1) {
-                        val = val.every((x) => this.isArray(x) && x.length > 1) ? splitPointList(parents[i], val.length) : [parents[i]];
+                        val = val.every((x) => this.isArray(x) && x.length > 1) ? this.splitCoordsFunctionToList(parents[i], val.length) : [parents[i]];
                         for (j = 0; j < val.length; j++) {
                             points.push(board.create("point", [val[j]], attr));
                             points[points.length - 1]._is_new = true;
@@ -677,7 +664,7 @@ JXG.extend(
                 } else if (this.isFunction(parents[i])) {
                     val = parents[i]();
                     if (this.isArray(val) && val.length > 1) {
-                        val = val.every((x) => this.isArray(x) && x.length > 1) ? splitPointList(parents[i], val.length) : [parents[i]];
+                        val = val.every((x) => this.isArray(x) && x.length > 1) ? this.splitCoordsFunctionToList(parents[i], val.length) : [parents[i]];
                         for (j = 0; j < val.length; j++) {
                             points.push(view.create("point3d", [val[j]], attr));
                             points[points.length - 1]._is_new = true;
@@ -945,6 +932,19 @@ JXG.extend(
             }
 
             return m;
+        },
+
+        /**
+         * Split a function returning a list of coordinate arrays into functions returning one coordinate array each.
+         * A point that is missing in the list is undefined, i.e. its coordinates are `[NaN, NaN, NaN]`.
+         *
+         * @param {Function} f
+         * @param {Number} len Number of points
+         * @returns {Array} Array of functions
+         * @private
+         */
+        splitCoordsFunctionToList: function (f, len) {
+            return Array.from({ length: len }, (v, i) => () => f()[i] || [NaN, NaN, NaN]);
         },
 
         /**

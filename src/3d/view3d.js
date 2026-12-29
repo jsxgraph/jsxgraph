@@ -1284,9 +1284,9 @@ JXG.extend(
             v2d, w0, res;
 
         le = Mat.norm(n, 3);
-        n = [n[0] / le, n[1] / le, n[2] / le];
-        d = Mat.innerProduct(f, n, 3);
+        d = Mat.innerProduct(f, n, 3) / le;
 
+        n = [n[0] / le, n[1] / le, n[2] / le];
         if (this.projectionType === 'parallel') {
             mat = this.matrix3D.slice(0, 3);     // Copy each row by reference
             mat.push([0, n[0], n[1], n[2]]);
@@ -3156,7 +3156,7 @@ JXG.createView3D = function (board, parents, attributes) {
             }
             view.board.highlightCustomInfobox(arr.join(''), p);
         } else {
-            brd.highlightCustomInfobox('(' + x + ', ' + y + ')', el);
+            el.board.highlightCustomInfobox('(' + x + ', ' + y + ')', el);
         }
     };
 
