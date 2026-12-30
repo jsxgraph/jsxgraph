@@ -152,6 +152,18 @@ describe("Test JXG.Mat.Statistics", function () {
         ]);
     });
 
+    it("histogram counts bin edges the same way far from zero", function () {
+        [1000000, -1000000, 123456.789].forEach(function (mi) {
+            var i, data = [];
+            for (i = 0; i <= 10; i++) {
+                data.push(mi + i * 0.1);
+            }
+            expect(JXG.Math.Statistics.histogram(data, { bins: 10 })[0]).toEqual([
+                1, 1, 1, 1, 1, 1, 1, 1, 1, 2
+            ]);
+        });
+    });
+
     it("divide returns the result of div", function () {
         expect(JXG.Math.Statistics.divide([4, 6], 2)).toEqual([2, 3]);
         expect(JXG.Math.Statistics.divide(6, 3)).toEqual(2);
