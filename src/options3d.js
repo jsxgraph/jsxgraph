@@ -658,6 +658,11 @@ JXG.extend(Options, {
          * face determines the lightness value of the HSL color. Otherwise, the
          * zIndex of the face determines the lightness value of the HSL color.
          *
+         * With `type:'angle'` and `light.dir` equal to -1 or 1, faces which are turned away from the light
+         * are darker than `minLightness`. Which side of a face this is depends on the order of its vertices.
+         * With `light.dir:0` both sides are treated equally, and the lightness of
+         * all faces is between `minLightness` and `maxLightness`.
+         *
          * Note that shading needs a lot of computing resources, in particular for
          * SVG rendering. Setting `renderer:'canvas'` will allow to rotate the viewport
          * much faster.
@@ -1809,8 +1814,7 @@ JXG.extend(Options, {
          *         min: [-3.5, 240],
          *         max: [3.5, 0],
          *         s: 0.5,
-         *         v: 0.9,
-         *         map: function(x, y, z) { return x + z; }
+         *         v: 0.9
          *     },
          *     polyhedron: {
          *         strokeWidth: 0.3,
@@ -1848,8 +1852,7 @@ JXG.extend(Options, {
          *           min: [-3.5, 240],
          *           max: [3.5, 0],
          *           s: 0.5,
-         *           v: 0.9,
-         *           map: function(x, y, z) { return x + z; }
+         *           v: 0.9
          *       },
          *       polyhedron: {
          *           strokeWidth: 0.3,
@@ -2165,7 +2168,7 @@ JXG.extend(Options, {
          * @attribute
          * @type Object
          * @default {
-         *   enabled: false,
+         *   enabled: true,
          *   layers: [12, 13]
          * }
          */

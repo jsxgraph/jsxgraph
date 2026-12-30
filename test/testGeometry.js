@@ -772,4 +772,9 @@ describe("Test geometry functions", function () {
         expect(Math.abs(res[1])).toBeGreaterThan(0);
     });
 
+    it("project3DTo3DPlane with normals of any length", function () {
+        expect(JXG.Math.Geometry.project3DTo3DPlane([1, 2, 3], [0, 0, 1], [0, 0, 1])).toEqual([1, 2, 1]);
+        expect(JXG.Math.Geometry.project3DTo3DPlane([1, 2, 3], [0, 0, 2], [0, 0, 1])).toEqual([1, 2, 1]);
+        expect(JXG.Math.Geometry.project3DTo3DPlane([1, 2, 3], [0, 0, 2])).toEqual([1, 2, 0]);
+    });
 });

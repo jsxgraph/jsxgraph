@@ -93,9 +93,10 @@ JXG.Line3D = function (view, point, direction, range, attributes) {
 
     /**
      * Range [r1, r2] of the line. r1, r2 can be numbers or functions.
+     * The range can also be a function returning an array of length 2.
      * The 3D line goes from (point + r1 * direction) to (point + r2 * direction)
      * @name Line3D#range
-     * @type Array
+     * @type Array|Function
      * @default [-Infinity, Infinity]
      */
     this.range = range || [-Infinity, Infinity];
@@ -147,7 +148,7 @@ JXG.extend(
             } else if (Type.isFunction(this.direction)) {
                 this.vec = Type.evaluate(this.direction);
                 if (this.vec.length === 3) {
-                    this.vec.unshift(0);
+                    this.vec = [0].concat(this.vec);
                 }
             } else {
                 if (this.direction.length === 3) {
@@ -282,7 +283,8 @@ JXG.extend(
                 dir = this.vec.slice(1),
                 diff = [p[1] - p0[1], p[2] - p0[2], p[3] - p0[3]],
                 t = Mat.innerProduct(diff, dir) / Mat.innerProduct(dir, dir),
-                t_clamped = Math.min(Math.max(t, Type.evaluate(this.range[0])), Type.evaluate(this.range[1])),
+                range = Type.evaluate(this.range) || [],
+                t_clamped = Math.min(Math.max(t, range[0]), range[1]),
                 c3d;
 
             c3d = this.getPointCoords(t_clamped).slice();
@@ -293,8 +295,9 @@ JXG.extend(
 
         // Already documented in element3d.js
         projectScreenCoords: function (pScr) {
-            var end0 = this.getPointCoords(this.range[0]),
-                end1 = this.getPointCoords(this.range[1]);
+            var range = Type.evaluate(this.range) || [],
+                end0 = this.getPointCoords(range[0]),
+                end1 = this.getPointCoords(range[1]);
 
             return this.view.projectScreenToSegment(pScr, end0, end1);
         },
@@ -332,7 +335,7 @@ JXG.extend(
  * the form `[x, y, z]`.
  * - The 3D line is defined by a point (or coordinate array `[x, y, z]`)
  * a direction given as array `[x, y, z]` and an optional range
- * given as array `[s, e]`. The default value for the range is `[-Infinity, Infinity]`.
+ * given as array `[s, e]` or as function returning such an array. The default value for the range is `[-Infinity, Infinity]`.
  *
  * All numbers can also be provided as functions returning a number.
  * The case `[point, array]` is ambiguous, it is not clear if `array` contains the coordinates of a point
@@ -445,7 +448,8 @@ JXG.extend(
  * @jsxgraphsignature Line3D
  * @param {Point3DLike} point
  * @param {Line3D|Array} direction
- * @param {Array|Function} range Array of length 2, elements can also be functions. Use `[-Infinity, Infinity]` for infinite lines.
+ * @param {Array|Function} range Array of length 2, elements can also be functions, or function returning an array of length 2.
+ * Use `[-Infinity, Infinity]` for infinite lines.
  *
  * @example
  *  var bound = [-5, 5];
@@ -650,7 +654,8 @@ JXG.createLine3D = function (board, parents, attributes) {
         if (base !== null) {
             point = Type.providePoints3D(view, [[0, 0, 0]], attributes, 'line3d', ['point'])[0];
             direction = [0, 0, 0, 0.0001];
-            range = parents[3] || [-Infinity, Infinity];
+            range = parents[3] || (attr.straightfirst || attr.straightlast ? [-Infinity, Infinity] :
+                Type.isArray(base.range) ? base.range.slice() : base.range);
         } else if (
             (Type.exists(parents[2].view) && parents[2].type === Const.OBJECT_TYPE_LINE3D) || // direction given by another line
             Type.isFunction(parents[2]) || (parents[2].length === 3) || (parents[2].length === 4) // direction given as function or array
@@ -687,7 +692,7 @@ JXG.createLine3D = function (board, parents, attributes) {
          * @ignore
          */
         points[0].F = function () {
-            return el.getPointCoords(Type.evaluate(el.range[0]));
+            return el.getPointCoords((Type.evaluate(el.range) || [])[0]);
         };
         points[0].prepareUpdate().update();
         point1 = points[0];
@@ -696,7 +701,7 @@ JXG.createLine3D = function (board, parents, attributes) {
          * @ignore
          */
         points[1].F = function () {
-            return el.getPointCoords(Type.evaluate(el.range[1]));
+            return el.getPointCoords((Type.evaluate(el.range) || [])[1]);
         };
         points[1].prepareUpdate().update();
         point2 = points[1];
@@ -1680,6 +1685,7 @@ JXG.createPlane3D = function (board, parents, attributes) {
         su, sv, type, tiling, finite,
         m, ma, mi, ma_a, mi_a, s, v,
         e,
+        arr, i, p,
         staticColorMap = true,
         // bb, size,
         base = null,
@@ -1713,8 +1719,8 @@ JXG.createPlane3D = function (board, parents, attributes) {
             point = Type.providePoints3D(view, [[0, 0, 0, 0]],  attributes,  'plane3d', ['point'])[0];
             dir1 = [0, 0.0001, 0, 0];
             dir2 = [0, 0, 0.0001, 0];
-            range_u = parents[3] || [-Infinity, Infinity];
-            range_v = parents[4] || [-Infinity, Infinity];
+            range_u = parents[3] || (Type.isArray(base.range_u) ? base.range_u.slice() : base.range_u);
+            range_v = parents[4] || (Type.isArray(base.range_v) ? base.range_v.slice() : base.range_v);
         } else {
             // Point, direction and ranges
             point = Type.providePoints3D(view, [parents[1]], attributes, 'plane3d', ['point'])[0];
@@ -1743,7 +1749,16 @@ JXG.createPlane3D = function (board, parents, attributes) {
     }
 
     el = new JXG.Plane3D(view, point, dir1, range_u, dir2, range_v, attr);
-    point.addChild(el);
+    arr = [point, point2, point3];
+    for (i = 0; i < 3; i++) {
+        p = arr[i];
+        if (p && p._is_new) {
+            el.addChild(p);
+            delete p._is_new;
+        } else if (p) {
+            p.addChild(el);
+        }
+    }
 
     type = el.evalVisProp('type');
     tiling = el.evalVisProp('tiling');
@@ -1865,6 +1880,11 @@ JXG.createPlane3D = function (board, parents, attributes) {
                     }
                 }
 
+                // setAttribute() may change the colormap later.
+                el.element2D.on('attribute:colormap', function () {
+                    staticColorMap = false;
+                });
+
                 attr.polyhedron.fillcolorarray = [];
                 attr.polyhedron.fillcolor = (self) => {
                     var j, hsl,
@@ -1906,10 +1926,7 @@ JXG.createPlane3D = function (board, parents, attributes) {
                 attr.polyhedron.shader.enabled = false;
             }
 
-            el.polyhedron = view.create('polyhedron3d', surface, attr.polyhedron);
-            el.addChild(el.polyhedron);
-            el.inherits.push(el.polyhedron);
-            el.polyhedron.setParents(el);
+            view._createSurfacePolyhedron(el, surface, attr.polyhedron);
         }
     }
 

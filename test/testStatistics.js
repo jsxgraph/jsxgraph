@@ -98,6 +98,30 @@ describe("Test JXG.Mat.Statistics", function () {
         expect(JXG.Math.Statistics.randomBinomial(5, 0.5)).toEqual(2);
     });
 
+    it("randomGeometric handles p = 1 and p = 0", function () {
+        // With p = 1 the first trial always succeeds
+        expect(JXG.Math.Statistics.randomGeometric(1)).toBe(1);
+        expect(Object.is(JXG.Math.Statistics.randomGeometric(1), -0)).toBe(false);
+        // With p = 0 no trial ever succeeds
+        expect(JXG.Math.Statistics.randomGeometric(0)).toBe(Infinity);
+        // Math.random() = 0 must not give Infinity for 0 < p < 1
+        var calls = 0;
+        spyOn(Math, "random").and.callFake(function () {
+            calls += 1;
+            return calls === 1 ? 0 : 0.5;
+        });
+        expect(JXG.Math.Statistics.randomGeometric(0.5)).toEqual(1);
+    });
+
+    it("randomHypergeometric accepts urns without good or bad items", function () {
+        expect(JXG.Math.Statistics.randomHypergeometric(0, 5, 3)).toEqual(0);
+        expect(JXG.Math.Statistics.randomHypergeometric(5, 0, 3)).toEqual(3);
+        expect(JXG.Math.Statistics.randomHypergeometric(0, 5, 0)).toEqual(0);
+        expect(JXG.Math.Statistics.randomHypergeometric(5, 5, 11)).toBeNaN();
+        expect(JXG.Math.Statistics.randomHypergeometric(5, 5, -1)).toBeNaN();
+        expect(JXG.Math.Statistics.randomHypergeometric(-1, 5, 2)).toBeNaN();
+    });
+
     it("histogram splits the range into bins of equal width", function () {
         var data = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
@@ -113,6 +137,18 @@ describe("Test JXG.Mat.Statistics", function () {
         // Densities integrate to 1
         expect(JXG.Math.Statistics.histogram(data, { bins: 5, density: true })[0]).toEqual([
             1 / 11, 1 / 11, 1 / 11, 1 / 11, 1.5 / 11
+        ]);
+    });
+
+    it("histogram counts a value on a bin edge in the bin it starts", function () {
+        var data = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
+
+        // 0.3 / 0.1 is 2.9999999999999996, which used to put 0.3 in bin 2
+        expect(JXG.Math.Statistics.histogram(data, { bins: 10, range: [0, 1] })[0]).toEqual([
+            1, 1, 1, 1, 1, 1, 1, 1, 1, 2
+        ]);
+        expect(JXG.Math.Statistics.histogram([1.1, 2.2, 3.3, 4.4], { bins: 3 })[0]).toEqual([
+            1, 1, 2
         ]);
     });
 

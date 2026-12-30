@@ -66,12 +66,11 @@ JXG.Polygon3D = function (view, vertices, attributes) {
     for (i = 0; i < vertices.length; i++) {
         this.vertices[i] = this.board.select(vertices[i]);
 
-        // The _is_new flag is replaced by _is_new_pol.
-        // Otherwise, the polygon would disappear if the last border element
-        // is removed (and the point has been provided by coordinates)
         if (this.vertices[i]._is_new) {
             delete this.vertices[i]._is_new;
-            this.vertices[i]._is_new_pol = true;
+            this.addChild(this.vertices[i]);
+        } else {
+            this.vertices[i].addChild(this);
         }
     }
 };
@@ -121,7 +120,8 @@ JXG.extend(
  *
  * - a list of {@link Point3D} objects,
  * - a list of coordinate arrays, or
- * - a function returning a list of coordinate arrays.
+ * - a function returning a list of coordinate arrays. The number of points is fixed
+ *   when the element is created.
  *
  * Each two consecutive points of the list define a line.
  *
@@ -141,12 +141,10 @@ JXG.extend(
  */
 JXG.createPolygon3D = function (board, parents, attributes) {
     var view = parents[0],
-        el, i, le, obj,
+        el, i, obj,
         points = [],
         points2d = [],
-        attr,
-        attr_points,
-        is_transform = false;
+        attr;
 
     attr = Type.copyAttributes(attributes, board.options, 'polygon3d');
     obj = board.select(parents[1]);
@@ -160,16 +158,7 @@ JXG.createPolygon3D = function (board, parents, attributes) {
         obj.type === Const.OBJECT_TYPE_POLYGON3D &&
         Type.isTransformationOrArray(parents[2])
     ) {
-        is_transform = true;
-        le = obj.vertices.length - 1;
-        attr_points = Type.copyAttributes(attributes, board.options, 'polygon3d', 'vertices');
-        for (i = 0; i < le; i++) {
-            if (attr_points.withlabel) {
-                attr_points.name =
-                    obj.vertices[i].name === '' ? '' : obj.vertices[i].name + "'";
-            }
-            points.push(board.create('point3d', [obj.vertices[i], parents[2]], attr_points));
-        }
+        throw new Error("JSXGraph: Transformed polygon3d copies are not supported.");
     } else if (Type.isArray(parents[1]) && parents[1].every((x) => Type.isPoint3D(x))) {
         // array of points [A, B, C]
         // TODO mixing points and coords arrays
@@ -178,7 +167,7 @@ JXG.createPolygon3D = function (board, parents, attributes) {
         points = Type.providePoints3D(view, parents.slice(1), attributes, 'polygon3d', ['vertices']);
         if (points === false) {
             throw new Error(
-                "JSXGraph: Can't create polygon3d with parent types other than 'point' and 'coordinate arrays' or a function returning an array of coordinates. Alternatively, a polygon3d and a transformation can be supplied"
+                "JSXGraph: Can't create polygon3d with parent types other than 'point' and 'coordinate arrays' or a function returning an array of coordinates."
             );
         }
     }
@@ -196,15 +185,6 @@ JXG.createPolygon3D = function (board, parents, attributes) {
     el.addChild(el.element2D);
     el.inherits.push(el.element2D);
     el.element2D.setParents(el);
-
-    // Put the points in their positions
-    if (is_transform) {
-        el.prepareUpdate().update().updateVisibility().updateRenderer();
-        le = obj.vertices.length - 1;
-        for (i = 0; i < le; i++) {
-            points[i].prepareUpdate().update().updateVisibility().updateRenderer();
-        }
-    }
 
     return el;
 };

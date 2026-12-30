@@ -85,4 +85,23 @@ describe("Test 3D points", function () {
         expect(p.coords[2]).toEqual(5);
         expect(p.coords[3]).toEqual(6);
     });
+
+    it("moveTo with homogeneous coordinates", function () {
+        var p = view.create('point3d', [0, 0, 0]);
+
+        p.moveTo([1, 1, 2, 3]);
+        expect(p.coords).toEqual([1, 1, 2, 3]);
+        p.moveTo([2, 6, 4, 2]);
+        expect(p.coords).toEqual([1, 3, 2, 1]);
+        p.moveTo([1, 2, 3]);
+        expect(p.coords).toEqual([1, 1, 2, 3]);
+    });
+
+    it("moveTo with time, homogeneous coordinates and constant speed", function () {
+        var p = view.create('point3d', [0, 0, 0]),
+            path = spyOn(p, 'moveAlong');
+
+        p.moveTo([2, 2, 4, 6], 2 * board.attr.animationdelay, { effect: '--' });
+        expect(path.calls.mostRecent().args[0]).toEqual([[0, 0, 0], [0.5, 1, 1.5], [1, 2, 3]]);
+    });
 });

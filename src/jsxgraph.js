@@ -179,11 +179,12 @@ JXG.JSXGraph = {
      * Merge the user supplied attributes with the attributes in options.js
      *
      * @param {Object} attributes User supplied attributes
+     * @param {Object} [options] Board options, including any theme supplied by initBoard
      * @returns {Object} Merged attributes for the board
      *
      * @private
      */
-    _setAttributes: function (attributes, options) {
+    _setAttributes: function (attributes, options = Type.deepCopy(Options, {}, true)) {
         // merge attributes
         var attr = Type.copyAttributes(attributes, options, 'board'),
 
@@ -222,11 +223,17 @@ JXG.JSXGraph = {
      * @private
      */
     _fillBoard: function (board, attr, dimensions) {
-        board.initInfobox(attr.infobox);
-        board.maxboundingbox = attr.maxboundingbox;
-        board.resizeContainer(dimensions.width, dimensions.height, true, true);
-        board._createSelectionPolygon(attr);
-        board.renderer.drawNavigationBar(board, attr.navbar);
+        try {
+            board.initInfobox(attr.infobox);
+            board.maxboundingbox = attr.maxboundingbox;
+            board.resizeContainer(dimensions.width, dimensions.height, true, true);
+            board._createSelectionPolygon(attr);
+            board.renderer.drawNavigationBar(board, attr.navbar);
+        } catch (error) {
+            // The caller has no board to free when setup fails here.
+            board.removeEventHandlers();
+            throw error;
+        }
 
         JXG.boards[board.id] = board;
     },
@@ -240,7 +247,7 @@ JXG.JSXGraph = {
      */
     _setARIA: function (container, attr) {
         var doc = attr.document,
-            node_jsx;
+            node_jsx, label;
             // Unused variables, made obsolete in db3e50f4dfa8b86b1ff619b578e243a97b41151c
             // doc_glob,
             // newNode,
@@ -256,39 +263,19 @@ JXG.JSXGraph = {
             }
 
         node_jsx = (Type.isString(container)) ? doc.getElementById(container) : container;
-        node_jsx.setAttribute("role", attr.role || 'region');
-        node_jsx.setAttribute("aria-label", attr.title);              // set by initBoard( {title:})
+        // 'region' is the default value. In this case keep the role and, if there is no title, the label which the author gave to the container.
+        if ((attr.role && attr.role !== 'region') || !node_jsx.getAttribute("role")) {
+            node_jsx.setAttribute("role", attr.role || 'region');
+        }
+        label = node_jsx.getAttribute("aria-label");
+        if (attr.title || !label || (node_jsx._jxgAttr && label === node_jsx._jxgAttr.title)) {
+            node_jsx.setAttribute("aria-label", attr.title);              // set by initBoard( {title:})
+        }
+        node_jsx._jxgAttr = attr; // Contains the title of this board, also if it is changed later
 
         // doc_glob = node_jsx.ownerDocument; // This is the window.document element, needed below.
         // parent = node_jsx.parentNode;
 
-    },
-
-    /**
-     * Remove the two corresponding ARIA divs when freeing a board
-     *
-     * @param {JXG.Board} board
-     *
-     * @private
-     */
-    _removeARIANodes: function (board) {
-        var node, id, doc;
-
-        doc = board.document || document;
-        if (typeof doc !== 'object') {
-            return;
-        }
-
-        id = board.containerObj.getAttribute("aria-labelledby");
-        node = doc.getElementById(id);
-        if (node && node.parentNode) {
-            node.parentNode.removeChild(node);
-        }
-        id = board.containerObj.getAttribute("aria-describedby");
-        node = doc.getElementById(id);
-        if (node && node.parentNode) {
-            node.parentNode.removeChild(node);
-        }
     },
 
     /**
@@ -607,44 +594,51 @@ JXG.JSXGraph = {
 
         this._fillBoard(board, attr, dimensions);
 
-        // Create elements like axes, grid, navigation, ...
-        board.suspendUpdate();
-        attr = board.attr;
-        if (attr.axis) {
-            axattr = typeof attr.axis === "object" ? attr.axis : {};
+        try {
+            // Create elements like axes, grid, navigation, ...
+            board.suspendUpdate();
+            attr = board.attr;
+            if (attr.axis) {
+                axattr = typeof attr.axis === "object" ? attr.axis : {};
 
-            // The defaultAxes attributes are overwritten by user supplied axis object.
-            axattr_x = Type.deepCopy(options.board.defaultaxes.x, axattr);
-            axattr_y = Type.deepCopy(options.board.defaultaxes.y, axattr);
+                // The defaultAxes attributes are overwritten by user supplied axis object.
+                axattr_x = Type.deepCopy(options.board.defaultaxes.x, axattr);
+                axattr_y = Type.deepCopy(options.board.defaultaxes.y, axattr);
 
-            // The user supplied defaultAxes attributes are merged in.
-            if (attr.defaultaxes.x) {
-                axattr_x = Type.deepCopy(axattr_x, attr.defaultaxes.x);
+                // The user supplied defaultAxes attributes are merged in.
+                if (attr.defaultaxes.x) {
+                    axattr_x = Type.deepCopy(axattr_x, attr.defaultaxes.x);
+                }
+                if (attr.defaultaxes.y) {
+                    axattr_y = Type.deepCopy(axattr_y, attr.defaultaxes.y);
+                }
+
+                board.defaultAxes = {};
+                board.defaultAxes.x = board.create("axis", [[0, 0], [1, 0]], axattr_x);
+                board.defaultAxes.y = board.create("axis", [[0, 0], [0, 1]], axattr_y);
             }
-            if (attr.defaultaxes.y) {
-                axattr_y = Type.deepCopy(axattr_y, attr.defaultaxes.y);
+            if (attr.grid) {
+                board.create("grid", [], typeof attr.grid === "object" ? attr.grid : {});
             }
 
-            board.defaultAxes = {};
-            board.defaultAxes.x = board.create("axis", [[0, 0], [1, 0]], axattr_x);
-            board.defaultAxes.y = board.create("axis", [[0, 0], [0, 1]], axattr_y);
+            board.sketches = [
+                board.create('sketchcurve', [], board.attr.sketches[0]),
+                board.create('sketchcurve', [], board.attr.sketches[1])
+            ];
+            board.sketches[0].dump = false;
+            board.sketches[1].dump = false;
+            board.sketch = board.sketches[0];
+
+            board.unsuspendUpdate();
+
+            // Set CSS styles of JSXGraph div
+            board.setAttribute({cssStyle: attr.cssstyle}, true);
+        } catch (error) {
+            // The caller gets no board to free, so remove what still acts on the page.
+            board.removeEventHandlers();
+            delete JXG.boards[board.id];
+            throw error;
         }
-        if (attr.grid) {
-            board.create("grid", [], typeof attr.grid === "object" ? attr.grid : {});
-        }
-
-        board.sketches = [
-            board.create('sketchcurve', [], board.attr.sketches[0]),
-            board.create('sketchcurve', [], board.attr.sketches[1])
-        ];
-        board.sketches[0].dump = false;
-        board.sketches[1].dump = false;
-        board.sketch = board.sketches[0];
-
-        board.unsuspendUpdate();
-
-        // Set CSS styles of JSXGraph div
-        board.setAttribute({cssStyle: attr.cssstyle}, true);
 
         return board;
     },
@@ -757,7 +751,7 @@ JXG.JSXGraph = {
             attr
         );
         this._fillBoard(board, attr, dimensions);
-        FileReader.parseString(string, board, format, true, callback);
+        FileReader.parseString(string, board, format, callback);
 
         return board;
     },
@@ -768,18 +762,29 @@ JXG.JSXGraph = {
      *
      */
     freeBoard: function (board) {
-        var el;
+        var el,
+            isReused = false,
+            isShown = function (b) {
+                var root = b.renderer && (b.renderer.svgRoot || b.renderer.canvasRoot);
+                return root && root.parentNode === b.containerObj;
+            };
 
         if (typeof board === 'string') {
             board = JXG.boards[board];
         }
 
-        this._removeARIANodes(board);
         board.removeEventHandlers();
         if (Type.exists(board.animationIntervalCode)) {
             board.stopAllAnimation();
         }
         board.suspendUpdate();
+
+        // Stop parent boards from updating the freed renderer.
+        for (el in JXG.boards) {
+            if (JXG.boards[el] !== board && JXG.boards[el] && JXG.boards[el].removeChild) {
+                JXG.boards[el].removeChild(board);
+            }
+        }
 
         // Each registered object gets its own remove call, including parts of composite elements.
         board._isFreeing = true;
@@ -793,8 +798,19 @@ JXG.JSXGraph = {
             board._isFreeing = false;
         }
 
+        // If the container shows another board instead of this one, it belongs to the other board.
+        if (!isShown(board)) {
+            for (el in JXG.boards) {
+                if (JXG.boards[el] !== board &&
+                    JXG.boards[el].containerObj === board.containerObj && isShown(JXG.boards[el])
+                ) {
+                    isReused = true;
+                }
+            }
+        }
+
         // Remove all the other things, left on the board, XHTML save
-        while (board.containerObj.firstChild) {
+        while (!isReused && board.containerObj.firstChild) {
             board.containerObj.removeChild(board.containerObj.firstChild);
         }
 
