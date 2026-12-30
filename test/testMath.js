@@ -142,17 +142,49 @@ describe("Test JXG.Math", function () {
         expect(JXG.Math.crossProduct(b, c)).toEqual([-1, -1, 3]);
     });
 
+    it("keeps gamma finite up to the largest representable integer factorial", function () {
+        expect(JXG.Math.gamma(150) / JXG.Math.factorial(149)).toBeCloseTo(1, 11);
+        expect(JXG.Math.gamma(171) / JXG.Math.factorial(170)).toBeCloseTo(1, 11);
+        expect(JXG.Math.gamma(172)).toBe(Infinity);
+    });
+
     it("Factorial", function () {
         expect(JXG.Math.factorial(4)).toEqual(24);
         expect(JXG.Math.factorial(4.312)).toEqual(24);
         expect(JXG.Math.factorial(5)).toEqual(120);
         expect(JXG.Math.factorial(-2)).toBeNaN();
+        expect(JXG.Math.factorial(NaN)).toBeNaN();
+        expect(JXG.Math.factorial(170)).toEqual(7.257415615307994e306);
+        expect(JXG.Math.factorial(171)).toBe(Infinity);
+        expect(JXG.Math.factorial(1e6)).toBe(Infinity);
+        expect(JXG.Math.factorial(Infinity)).toBe(Infinity);
+    });
+
+    it("Plots factorials and binomials of undefined values", function () {
+        var container = document.createElement("div"),
+            board, f, g;
+
+        container.style.width = container.style.height = "100px";
+        document.body.appendChild(container);
+        board = JXG.JSXGraph.initBoard(container, {boundingbox: [-5, 5, 5, -5]});
+        f = board.create("functiongraph", ["factorial(sqrt(x))"]);
+        g = board.create("functiongraph", ["binomial(5, sqrt(x))"]);
+
+        expect(f.Y(4)).toBe(2);
+        expect(f.Y(-1)).toBeNaN();
+        expect(g.Y(4)).toBe(10);
+        expect(g.Y(-1)).toBeNaN();
+
+        JXG.JSXGraph.freeBoard(board);
+        container.remove();
     });
 
     it("Binomial", function () {
         expect(JXG.Math.binomial(5, 3)).toEqual(10);
         expect(JXG.Math.binomial(5.1, 3.14152)).toEqual(10);
         expect(JXG.Math.binomial(2, -2)).toBeNaN();
+        expect(JXG.Math.binomial(5, NaN)).toBeNaN();
+        expect(JXG.Math.binomial(NaN, 2)).toBeNaN();
     });
 
     it("Pow", function () {
@@ -376,5 +408,100 @@ describe("Interval evaluation of error functions", function () {
         expect(ia.erfi(ia.Interval(0, 1)).hi).toBe(Infinity);
         expect(ia.isEmpty(ia.erfi(ia.Interval(1.1, 1.2)))).toBeTrue();
         expect(ia.isEmpty(ia.erfi(ia.Interval(-2, -1.1)))).toBeTrue();
+    });
+});
+
+describe("Test JXG.Math.Nlp", function () {
+    it("Finds a minimum next to an undefined part of the objective function", function () {
+        var nlp = JXG.Math.Nlp,
+            dot = nlp.DOT_PRODUCT_ROW_COL,
+            calls = 0,
+            x = [0.402],
+            // Minimum at 0.1. The first trial step leads to -0.198.
+            f = function (n, m, v) {
+                return v[0] < 0 ? NaN : (v[0] - 0.1) * (v[0] - 0.1);
+            };
+
+        // Fail instead of hanging the test suite if the trust region step does not end.
+        spyOn(nlp, "DOT_PRODUCT_ROW_COL").and.callFake(function () {
+            if (++calls > 1000) {
+                throw new Error("The trust region step does not end");
+            }
+            return dot.apply(nlp, arguments);
+        });
+
+        expect(nlp.FindMinimum(f, 1, 0, x, 0.6, 1e-7, 0, 200)).toBe(nlp.Normal);
+        expect(x[0]).toBeCloseTo(0.1, 6);
+    });
+});
+
+describe("Interval evaluation of functions in JessieCode terms", function () {
+    var ia = JXG.Math.IntervalArithmetic,
+        intervals = [[-2.7, -1.2], [-0.8, -0.3], [-0.4, 0.6], [0.2, 0.7], [0, 1], [1.4, 1.8], [1.2, 3.6], [-3, 4]],
+        functions = {
+            tanh: Math.tanh,
+            atanh: Math.atanh,
+            floor: Math.floor,
+            ceil: Math.ceil,
+            round: Math.round
+        };
+
+    ["cot", "acot", "asinh", "acosh", "cbrt", "ndtr", "ndtri", "sign", "factorial"].forEach(function (name) {
+        functions[name] = function (x) {
+            return JXG.Math[name](x);
+        };
+    });
+
+    Object.keys(functions).forEach(function (name) {
+        it("Encloses all values of " + name, function () {
+            intervals.forEach(function (bounds) {
+                var range = ia[name](ia.Interval(bounds[0], bounds[1])),
+                    i, x, y;
+
+                for (i = 0; i <= 50; i++) {
+                    x = bounds[0] + ((bounds[1] - bounds[0]) * i) / 50;
+                    y = functions[name](x);
+                    if (isFinite(y)) {
+                        expect(range.lo).withContext(name + "(" + x + ")").toBeLessThanOrEqual(y + 1e-12);
+                        expect(range.hi).withContext(name + "(" + x + ")").toBeGreaterThanOrEqual(y - 1e-12);
+                    }
+                }
+            });
+        });
+    });
+
+    it("Returns tight bounds", function () {
+        expect(ia.tanh(ia.Interval(-1, 2)).lo).toBeCloseTo(Math.tanh(-1), 12);
+        expect(ia.tanh(ia.Interval(-1, 2)).hi).toBeCloseTo(Math.tanh(2), 12);
+        expect(ia.acot(ia.Interval(1, 2)).lo).toBeCloseTo(Math.atan(0.5), 12);
+        expect(ia.acot(ia.Interval(1, 2)).hi).toBeCloseTo(Math.PI / 4, 12);
+        expect(ia.cot(ia.Interval(1, 2)).lo).toBeCloseTo(1 / Math.tan(2), 12);
+        expect(ia.cot(ia.Interval(1, 2)).hi).toBeCloseTo(1 / Math.tan(1), 12);
+        expect(ia.nthroot(ia.Interval(-8, 27), 3).lo).toBeCloseTo(-2, 12);
+        expect(ia.nthroot(ia.Interval(-8, 27), 3).hi).toBeCloseTo(3, 12);
+        expect(ia.isEmpty(ia.acosh(ia.Interval(-1, 0.5)))).toBeTrue();
+        expect(ia.isEmpty(ia.atanh(ia.Interval(2, 3)))).toBeTrue();
+    });
+
+    it("Plots terms with these functions with plotVersion 4", function () {
+        var container = document.createElement("div"),
+            board;
+
+        container.style.width = container.style.height = "100px";
+        document.body.appendChild(container);
+        board = JXG.JSXGraph.initBoard(container, {boundingbox: [-5, 5, 5, -5]});
+
+        spyOn(console, "log");
+        Object.keys(functions).forEach(function (name) {
+            // JXG.Math.factorial(NaN) exceeds the call stack
+            var term = name + (name === "factorial" ? "(x)" : "(sqrt(x))");
+
+            expect(function () {
+                board.create("functiongraph", [term], {plotVersion: 4});
+            }).withContext(term).not.toThrow();
+        });
+
+        JXG.JSXGraph.freeBoard(board);
+        container.remove();
     });
 });

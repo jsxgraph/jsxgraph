@@ -192,7 +192,8 @@ JXG.extend(
             for (i_u = 0, u = s_u; i_u <= steps_u; i_u++, u += delta_u) {
                 this.points.push([]);
                 for (i_v = 0, v = s_v; i_v <= steps_v; i_v++, v += delta_v) {
-                    c3d = this.F(u, v);
+                    // Accumulating the step can take the last sample outside the domain.
+                    c3d = this.F(i_u === steps_u ? e_u : u, i_v === steps_v ? e_v : v);
                     // c3d.unshift(1);
                     this.points[i_u].push(c3d);
                 }
@@ -228,9 +229,7 @@ JXG.extend(
                 c3d = [0, 0, 0, 0];
 
             if (this.transformations.length === 0 || !Type.exists(this.baseElement)) {
-                c3d = this._F(u, v); // Affine coordinates
-                c3d.unshift(1);      // Homogeneous coordinates
-                return c3d;
+                return [1].concat(this._F(u, v));
             }
 
             t = this.transformations;
@@ -239,8 +238,7 @@ JXG.extend(
             }
 
             if (this === this.baseElement) {
-                c3d = this._F(u, v);   // Affine coordinates
-                c3d.unshift(1);
+                c3d = [1].concat(this._F(u, v));
             } else {
                 c3d = this.baseElement.evalF(u, v); // Homogeneous coordinates
             }
@@ -303,7 +301,8 @@ JXG.extend(
             var i, j, len_u, len_v,
                 dataX = [],
                 dataY = [],
-                c2d,
+                c2d, points2D,
+                view = this.view,
                 steps_u = this.evalVisProp('stepsu'),
                 steps_v = this.evalVisProp('stepsv');
 
@@ -311,10 +310,17 @@ JXG.extend(
             if (len_u !== 0) {
                 len_v = this.points[0].length;
 
+                // Every vertex is on a line in both directions, but has to be projected only once.
+                points2D = this.points.map(function (row) {
+                    return row.map(function (p) {
+                        return view.project3DTo2D(p);
+                    });
+                });
+
                 for (i = 0; i < len_u; i++) {
                     if (steps_u > 0) { // If steps_u == 0: create 1 dimensional wireframe
                         for (j = 0; j < len_v; j++) {
-                            c2d = this.view.project3DTo2D(this.points[i][j]);
+                            c2d = points2D[i][j];
                             dataX.push(c2d[1]);
                             dataY.push(c2d[2]);
                         }
@@ -326,7 +332,7 @@ JXG.extend(
                 for (j = 0; j < len_v; j++) {
                     if (steps_v > 0) { // If steps_v == 0: create 1 dimensional wireframe
                         for (i = 0; i < len_u; i++) {
-                            c2d = this.view.project3DTo2D(this.points[i][j]);
+                            c2d = points2D[i][j];
                             dataX.push(c2d[1]);
                             dataY.push(c2d[2]);
                         }
@@ -620,6 +626,11 @@ JXG.createParametricSurface3D = function (board, parents, attributes) {
                 }
             }
 
+            // setAttribute() may change the colormap later.
+            el.element2D.on('attribute:colormap', function () {
+                staticColorMap = false;
+            });
+
             attr.polyhedron.fillcolorarray = [];
             attr.polyhedron.fillcolor = (self) => {
                 var j, hsl,
@@ -664,12 +675,10 @@ JXG.createParametricSurface3D = function (board, parents, attributes) {
         }
 
         // Create the polyhedron representing the parametricsurface3d
-        el.polyhedron = view.create('polyhedron3d', surface, attr.polyhedron);
-        el.addChild(el.polyhedron);
-        el.inherits.push(el.polyhedron);
-        el.polyhedron.setParents(el);
+        view._createSurfacePolyhedron(el, surface, attr.polyhedron);
+    } else if (!board.isSuspendedUpdate) {
+        el.prepareUpdate().update();
     }
-    // Wireframe
     el.element2D.prepareUpdate().update();
     if (!board.isSuspendedUpdate) {
         el.element2D.updateVisibility().updateRenderer();

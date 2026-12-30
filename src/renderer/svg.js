@@ -116,6 +116,14 @@ JXG.SVGRenderer = function (container, dim) {
     this.svgRoot.appendChild(this.defs);
 
     /**
+     * Functions which set changed colors, see {@link JXG.SVGRenderer#_setAttribute}. They are waiting
+     * for the timer or for an export.
+     * @type Array
+     * @private
+     */
+    this._delayedWrites = [];
+
+    /**
      * Filters are used to apply shadows.
      * @type Node
      * @see https://www.w3.org/TR/SVG2/struct.html#DefsElement
@@ -161,12 +169,10 @@ JXG.SVGRenderer = function (container, dim) {
         if (rgb === 'none' || !Type.isArray(rgb) || rgb.length < 3) {
             feColor.setAttributeNS(null, 'values', '0.1 0 0 0 0  0 0.1 0 0 0  0 0 0.1 0 0  0 0 0 ' + opacity + ' 0');
         } else {
-            rgb[0] /= 255;
-            rgb[1] /= 255;
-            rgb[2] /= 255;
-            mat = blend + ' 0 0 0 ' + rgb[0] +
-                '  0 ' + blend + ' 0 0 ' + rgb[1] +
-                '  0 0 ' + blend + ' 0 ' + rgb[2] +
+            // Do not change rgb, it may be the array of the attribute
+            mat = blend + ' 0 0 0 ' + rgb[0] / 255 +
+                '  0 ' + blend + ' 0 0 ' + rgb[1] / 255 +
+                '  0 0 ' + blend + ' 0 ' + rgb[2] / 255 +
                 '  0 0 0 ' + opacity + ' 0';
             feColor.setAttributeNS(null, 'values', mat);
         }
@@ -228,7 +234,7 @@ JXG.SVGRenderer = function (container, dim) {
     };
 
     /**
-     * Combine arguments to an URL string of the form url(#...)
+     * Combine arguments to an URL string of the form url("#..."))
      * Masks the container id. Calls {@link JXG.SVGRenderer#toStr}.
      *
      * @param {String} str variable number of strings
@@ -238,12 +244,10 @@ JXG.SVGRenderer = function (container, dim) {
      * @example
      * this.toURL('aaa', '_', 'bbb', 'TriangleEnd')
      * // Output:
-     * // url(#xxx_bbbTriangleEnd)
+     * // url("#xxx_bbbTriangleEnd")
      */
     this.toURL = function () {
-        return 'url(#' +
-            this.toStr.apply(this, arguments) + // Pass the arguments to toStr
-            ')';
+        return 'url("#' + this.toStr.apply(this, arguments).replace(/(%[89A-F][0-9A-F])+/g, decodeURIComponent) + '")';
     };
 
     /* Default shadow filter */
@@ -576,8 +580,8 @@ JXG.extend(
 
             node2.appendChild(node3);
 
-            // Set color and opacity
-            this._setArrowColor(node2, el.evalVisProp('strokecolor'), el.evalVisProp('strokeopacity'), el, type);
+            // Set color and opacity of the line, also if it is a draft
+            this._setArrowColor(node2, el.visPropOld.strokecolor, el.visPropOld.strokeopacity, el, type);
 
             return node2;
         },
@@ -616,10 +620,10 @@ JXG.extend(
                     }
                 }
 
-                // if (this.isIE) {
-                    // Necessary, since Safari is the new IE (11.2024)
+                // Reinsertion refreshes markers in Safari and IE but can clear focus.
+                if (this.isIE || JXG.isWebkitApple()) {
                     el.rendNode.parentNode.insertBefore(el.rendNode, el.rendNode);
-                // }
+                }
             }
         },
 
@@ -634,16 +638,16 @@ JXG.extend(
                 // } else {
                 s = width;
                 d = s * size;
-                node.setAttributeNS(null, "viewBox", 0 + " " + 0 + " " + s * 10 + " " + s * 10);
-                node.setAttributeNS(null, "markerHeight", d);
-                node.setAttributeNS(null, "markerWidth", d);
-                node.setAttributeNS(null, "display", 'inherit');
+                this.setAttributeIfChanged(node, "viewBox", 0 + " " + 0 + " " + s * 10 + " " + s * 10);
+                this.setAttributeIfChanged(node, "markerHeight", d);
+                this.setAttributeIfChanged(node, "markerWidth", d);
+                this.setAttributeIfChanged(node, "display", 'inherit');
                 // }
 
-                // if (this.isIE) {
-                    // Necessary, since Safari is the new IE (11.2024)
+                // Reinsertion refreshes markers in Safari and IE but can clear focus.
+                if (this.isIE || JXG.isWebkitApple()) {
                     parentNode.parentNode.insertBefore(parentNode, parentNode);
-                // }
+                }
             }
         },
 
@@ -693,12 +697,12 @@ JXG.extend(
                 ticks.rendNode = node;
             }
 
-            node.setAttributeNS(null, "stroke", ticks.evalVisProp('strokecolor'));
-            node.setAttributeNS(null, "fill", 'none');
+            this.setAttributeIfChanged(node, "stroke", ticks.evalVisProp('strokecolor'));
+            this.setAttributeIfChanged(node, "fill", 'none');
             // node.setAttributeNS(null, 'fill', ticks.evalVisProp('fillcolor'));
             // node.setAttributeNS(null, 'fill-opacity', ticks.evalVisProp('fillopacity'));
-            node.setAttributeNS(null, 'stroke-opacity', ticks.evalVisProp('strokeopacity'));
-            node.setAttributeNS(null, "stroke-width", ticks.evalVisProp('strokewidth'));
+            this.setAttributeIfChanged(node, 'stroke-opacity', ticks.evalVisProp('strokeopacity'));
+            this.setAttributeIfChanged(node, "stroke-width", ticks.evalVisProp('strokewidth'));
 
             this.setClipPath(ticks, ticks.evalVisProp('clip'));
             this.updatePathPrim(node, tickStr, ticks.board);
@@ -878,6 +882,10 @@ JXG.extend(
                 cx, cy,
                 len = t.length;
 
+            if (len === 0 && el.visPropOld.transformed) {
+                el.rendNode.removeAttributeNS(null, "transform");
+            }
+            el.visPropOld.transformed = len > 0;
             if (len > 0) {
                 node = el.rendNode;
                 m = this.joinTransforms(el, t);
@@ -980,8 +988,12 @@ JXG.extend(
         },
 
         // A point face change replaces the shape, but its gradient remains in defs.
+        // The copy of a traced element needs a gradient of its own, since the element may change or be removed.
         appendNodesToElement: function (el) {
-            if (el.gradNode) {
+            if (el.isTrace) {
+                this.setGradient(el);
+                el.rendNode._jxgTraceGradient = el.gradNode;
+            } else if (el.gradNode) {
                 el.rendNode.style.fill = this.toURL(el.gradNode.id);
             }
         },
@@ -1012,10 +1024,38 @@ JXG.extend(
             }
         },
 
+        // Evaluate an option of the shadow. If a function returns undefined, null or NaN, or an
+        // array with such an entry, use the last value of the element or else the default value.
+        _evalShadow: function (el, key) {
+            var val = el.evalVisProp('shadow.' + key),
+                last = el.visPropCalc.shadow = el.visPropCalc.shadow || {};
+
+            if (Type.isFunction(el.visProp.shadow[key]) &&
+                [].concat(val).some(function (v) { return !Type.exists(v) || v !== v; })) {
+                return Type.exists(last[key]) ? last[key] : el.board.options.elements.shadow[key];
+            }
+            last[key] = Type.isArray(val) ? val.slice() : val;
+            return val;
+        },
+
         // Already documented in JXG.AbstractRenderer
         remove: function (shape) {
+            // Only the shape of a trace copy is stored, see appendNodesToElement.
+            if (shape && shape._jxgTraceGradient) {
+                this.remove(shape._jxgTraceGradient);
+                shape._jxgTraceGradient = null;
+            }
             this._removeShadowFilter(shape);
             if (Type.exists(shape) && Type.exists(shape.parentNode)) {
+                // A trace retains only its SVG node. Its markers live in defs.
+                if (shape._markerStart) {
+                    this.remove(shape._markerStart);
+                    shape._markerStart = null;
+                }
+                if (shape._markerEnd) {
+                    this.remove(shape._markerEnd);
+                    shape._markerEnd = null;
+                }
                 shape.parentNode.removeChild(shape);
             }
         },
@@ -1027,6 +1067,12 @@ JXG.extend(
                 level = 0;
             } else if (level >= Options.layer.numlayers) {
                 level = Options.layer.numlayers - 1;
+            }
+
+            if (el.elementClass === Const.OBJECT_CLASS_TEXT && el.evalVisProp('display') === 'html') {
+                // HTML controls are siblings of the SVG root and use CSS stacking.
+                el.rendNode.style.zIndex = (parseInt(this.container.style.zIndex, 10) || 0) + level;
+                return;
             }
 
             node = this.layer[level];
@@ -1057,10 +1103,13 @@ JXG.extend(
             //
             node2 = el.rendNodeTriangleStart;
             if (ev_fa) {
-                str = this.toStr(this.container.id, '_', el.id, 'TriangleStart', a.typeFirst);
+                str = this.uniqName(el.id + 'TriangleStart' + a.typeFirst);
 
                 // If we try to set the same arrow head as is already set, we can bail out now
                 if (!Type.exists(node2) || node2.id !== str) {
+                    if (node2) {
+                        this.remove(node2);
+                    }
                     node2 = this.container.ownerDocument.getElementById(str);
                     // Check if the marker already exists.
                     // If not, create a new marker
@@ -1068,13 +1117,13 @@ JXG.extend(
                         node2 = this._createArrowHead(el, "Start", a.typeFirst);
                         this.defs.appendChild(node2);
                     }
-                    el.rendNodeTriangleStart = node2;
+                    el.rendNodeTriangleStart = el.rendNode._markerStart = node2;
                     el.rendNode.setAttributeNS(null, 'marker-start', this.toURL(str));
                 }
             } else {
                 if (Type.exists(node2)) {
                     this.remove(node2);
-                    el.rendNodeTriangleStart = null;
+                    el.rendNodeTriangleStart = el.rendNode._markerStart = null;
                 }
                 // el.rendNode.setAttributeNS(null, "marker-start", null);
                 el.rendNode.removeAttributeNS(null, 'marker-start');
@@ -1082,10 +1131,13 @@ JXG.extend(
 
             node2 = el.rendNodeTriangleEnd;
             if (ev_la) {
-                str = this.toStr(this.container.id, '_', el.id, 'TriangleEnd', a.typeLast);
+                str = this.uniqName(el.id + 'TriangleEnd' + a.typeLast);
 
                 // If we try to set the same arrow head as is already set, we can bail out now
                 if (!Type.exists(node2) || node2.id !== str) {
+                    if (node2) {
+                        this.remove(node2);
+                    }
                     node2 = this.container.ownerDocument.getElementById(str);
                     // Check if the marker already exists.
                     // If not, create a new marker
@@ -1093,13 +1145,13 @@ JXG.extend(
                         node2 = this._createArrowHead(el, "End", a.typeLast);
                         this.defs.appendChild(node2);
                     }
-                    el.rendNodeTriangleEnd = node2;
+                    el.rendNodeTriangleEnd = el.rendNode._markerEnd = node2;
                     el.rendNode.setAttributeNS(null, "marker-end", this.toURL(str));
                 }
             } else {
                 if (Type.exists(node2)) {
                     this.remove(node2);
-                    el.rendNodeTriangleEnd = null;
+                    el.rendNodeTriangleEnd = el.rendNode._markerEnd = null;
                 }
                 // el.rendNode.setAttributeNS(null, "marker-end", null);
                 el.rendNode.removeAttributeNS(null, "marker-end");
@@ -1139,10 +1191,10 @@ JXG.extend(
                 p2x = Math.abs(p2x) < huge ? p2x : (huge * p2x) / Math.abs(p2x);
                 p2y = Math.abs(p2y) < huge ? p2y : (huge * p2y) / Math.abs(p2y);
 
-                node.setAttributeNS(null, "x1", p1x);
-                node.setAttributeNS(null, "y1", p1y);
-                node.setAttributeNS(null, "x2", p2x);
-                node.setAttributeNS(null, "y2", p2y);
+                this.setAttributeIfChanged(node, "x1", p1x);
+                this.setAttributeIfChanged(node, "y1", p1y);
+                this.setAttributeIfChanged(node, "x2", p2x);
+                this.setAttributeIfChanged(node, "y2", p2y);
             }
         },
 
@@ -1297,7 +1349,7 @@ JXG.extend(
                             // Search for point inside of virtual canvas
                             if (i > 0) {
                                 scr2 = points[i - 1].scrCoords;
-                            } else if (i <  len) {
+                            } else if (i < len - 1) {
                                 scr2 = points[i + 1].scrCoords;
                             } else {
                                 continue;
@@ -1320,6 +1372,10 @@ JXG.extend(
                                 scx = Math.max(Math.min(scx, M), -M);
                                 scy = scr2[2] + (scy - scr2[2]) * (scx - scr2[1]) / d;
                             }
+                        }
+                        if (isNaN(scx) || isNaN(scy)) {
+                            // The point is at infinity. Browsers stop drawing at a NaN in the path.
+                            continue;
                         }
                         // scx = (Math.abs(scx) < M) ? scx : Math.max(Math.min(scx, M), -M);
                         // scy = (Math.abs(scy) < M) ? scy : Math.max(Math.min(scy, M), -M);
@@ -1459,8 +1515,8 @@ JXG.extend(
                 scrCoords,
                 len = el.vertices.length;
 
-            node.setAttributeNS(null, "stroke", 'none');
-            node.setAttributeNS(null, "fill-rule", 'evenodd');
+            this.setAttributeIfChanged(node, "stroke", 'none');
+            this.setAttributeIfChanged(node, "fill-rule", 'evenodd');
             if (el.elType === 'polygonalchain') {
                 len++;
             }
@@ -1479,7 +1535,7 @@ JXG.extend(
                 }
             }
             if (pStr.indexOf('NaN') === -1) {
-                node.setAttributeNS(null, "points", pStr);
+                this.setAttributeIfChanged(node, "points", pStr);
             }
         },
 
@@ -1506,7 +1562,9 @@ JXG.extend(
          *
          * @param {Function} setFunc       Some function which usually sets some attributes
          * @param {String} testAttribute If this string is the empty string  the function is called immediately,
-         *                               otherwise it is called in a setImeout.
+         *                               otherwise it is called in a setTimeout, together with all functions
+         *                               which are waiting at that time.
+         * @see JXG.SVGRenderer#_doDelayedWrites
          * @see JXG.SVGRenderer#setObjectFillColor
          * @see JXG.SVGRenderer#setObjectStrokeColor
          * @see JXG.SVGRenderer#_setArrowColor
@@ -1516,7 +1574,26 @@ JXG.extend(
             if (testAttribute === "") {
                 setFunc();
             } else {
-                window.setTimeout(setFunc, 1);
+                this._delayedWrites.push(setFunc);
+                if (this._delayedWrites.length === 1) {
+                    window.setTimeout(this._doDelayedWrites.bind(this), 1);
+                }
+            }
+        },
+
+        /**
+         * Call all functions which have been delayed by {@link JXG.SVGRenderer#_setAttribute} in their order.
+         *
+         * @see JXG.SVGRenderer#dumpToDataURI
+         * @private
+         */
+        _doDelayedWrites: function () {
+            var i,
+                writes = this._delayedWrites;
+
+            this._delayedWrites = [];
+            for (i = 0; i < writes.length; i++) {
+                writes[i]();
             }
         },
 
@@ -1599,7 +1676,7 @@ JXG.extend(
                 node = el.rendNode;
 
             if (dashStyle > 0) {
-                node.setAttributeNS(null, "stroke-dasharray",
+                this.setAttributeIfChanged(node, "stroke-dasharray",
                     // sw could distinguish highlighting or not.
                     // But it seems to preferable to ignore this.
                     this.dashArray[dashStyle - 1].map(function (x) { return x * sw; }).join(',')
@@ -1907,13 +1984,6 @@ JXG.extend(
                 use_board_filter = true,
                 show = false;
 
-            // The default shadow is an object. Its other options only matter
-            // once enabled. Use the same cache key as a boolean false shadow.
-            ev_s_json = ev_s && ev_s.enabled === false ? 'false' : JSON.stringify(ev_s);
-            if (ev_s_json === el.visPropOld.shadow) {
-                return;
-            }
-
             if (typeof ev_s === 'boolean') {
                 use_board_filter = true;
                 show = ev_s;
@@ -1926,14 +1996,20 @@ JXG.extend(
                 if (el.evalVisProp('shadow.enabled')) {
                     use_board_filter = false;
                     show = true;
-                    c = JXG.rgbParser(el.evalVisProp('shadow.color'));
-                    b = el.evalVisProp('shadow.blur');
-                    bl = el.evalVisProp('shadow.blend');
-                    o = el.evalVisProp('shadow.offset');
-                    op = el.evalVisProp('shadow.opacity');
+                    c = JXG.rgbParser(this._evalShadow(el, 'color'));
+                    b = this._evalShadow(el, 'blur');
+                    bl = this._evalShadow(el, 'blend');
+                    o = this._evalShadow(el, 'offset');
+                    op = this._evalShadow(el, 'opacity');
                 } else {
                     show = false;
                 }
+            }
+
+            // Compare the evaluated options
+            ev_s_json = JSON.stringify(use_board_filter ? show : [c, b, bl, o, op]);
+            if (ev_s_json === el.visPropOld.shadow) {
+                return;
             }
 
             if (Type.exists(el.rendNode)) {
@@ -2220,29 +2296,6 @@ JXG.extend(
 
         /* ********* Dump related stuff *********** */
 
-        /**
-         * Walk recursively through the DOM subtree of a node and collect all
-         * value attributes together with the id of that node.
-         * <b>Attention:</b> Only values of nodes having a valid id are taken.
-         * @param  {Node} node   root node of DOM subtree that will be searched recursively.
-         * @return {Array}      Array with entries of the form [id, value]
-         * @private
-         */
-        _getValuesOfDOMElements: function (node) {
-            var values = [];
-            if (node.nodeType === 1) {
-                node = node.firstChild;
-                while (node) {
-                    if (node.id !== undefined && node.value !== undefined) {
-                        values.push([node.id, node.value]);
-                    }
-                    Type.concat(values, this._getValuesOfDOMElements(node));
-                    node = node.nextSibling;
-                }
-            }
-            return values;
-        },
-
         // _getDataUri: function (url, callback) {
         //     var image = new Image();
         //     image.onload = function () {
@@ -2278,11 +2331,15 @@ JXG.extend(
                         continue;
                     }
 
-                    images[i].setAttribute("crossorigin", 'anonymous');
                     ctx = canvas.getContext('2d');
                     canvas.width = images[i].getAttribute('width');
                     canvas.height = images[i].getAttribute('height');
                     try {
+                        // This attribute loads the image again, and an image that is still
+                        // loading is drawn empty. Set it only for images of other sites.
+                        if (new URL(str, document.baseURI).origin !== window.location.origin) {
+                            images[i].setAttribute("crossorigin", 'anonymous');
+                        }
                         ctx.drawImage(images[i], 0, 0, canvas.width, canvas.height);
 
                         // If the image is not png, the format must be specified here
@@ -2344,45 +2401,61 @@ JXG.extend(
          *
          */
         dumpToDataURI: function (ignoreTexts) {
+            // The export has to show the colors of the last update, too.
+            this._doDelayedWrites();
+
             var svgRoot = this.svgRoot,
                 btoa = window.btoa || Base64.encode,
-                svg, i, len, str,
-                values = [];
+                svg, str, node, copy, copies, inert, fields, options, input, i;
 
-            // Move all HTML tags (beside the SVG root) of the container
-            // to the foreignObject element inside of the svgRoot node
-            // Problem:
-            // input values are not copied. This can be verified by looking at an innerHTML output
-            // of an input element. Therefore, we do it "by hand".
-            if (this.container.hasChildNodes() && Type.exists(this.foreignObjLayer)) {
-                if (!ignoreTexts) {
-                    this.foreignObjLayer.setAttribute("display", 'inline');
-                }
-                while (svgRoot.nextSibling) {
-                    // Copy all value attributes
-                    Type.concat(values, this._getValuesOfDOMElements(svgRoot.nextSibling));
-                    this.foreignObjLayer.appendChild(svgRoot.nextSibling);
-                }
-            }
-
-            // Dump all image tags
+            // Only convert board images, before adding inline icons from HTML text.
             this._getImgDataURL(svgRoot);
 
-            // Convert the SVG graphic into a string containing SVG code
+            // Serialize a copy in a separate document. The live nodes stay as they
+            // are, and copied web components, images or radio buttons stay inactive.
+            inert = this.container.ownerDocument.implementation.createHTMLDocument("");
             svgRoot.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-            svg = new XMLSerializer().serializeToString(svgRoot);
-
-            if (ignoreTexts !== true) {
-                // Handle SVG texts
-                // Insert all value attributes back into the svg string
-                len = values.length;
-                for (i = 0; i < len; i++) {
-                    svg = svg.replace(
-                        'id="' + values[i][0] + '"',
-                        'id="' + values[i][0] + '" value="' + values[i][1] + '"'
-                    );
+            copy = inert.importNode(svgRoot, true);
+            if (!ignoreTexts && Type.exists(this.foreignObjLayer)) {
+                copies = copy.childNodes[Array.prototype.indexOf.call(svgRoot.childNodes, this.foreignObjLayer)];
+                copies.setAttribute("display", 'inline');
+                options = [].slice.call(this.foreignObjLayer.getElementsByTagName("option"));
+                for (node = svgRoot.nextSibling; node; node = node.nextSibling) {
+                    copies.appendChild(inert.importNode(node, true));
+                    if (node.getElementsByTagName) {
+                        options = options.concat([].slice.call(node.getElementsByTagName("option")));
+                    }
+                }
+                fields = copies.getElementsByTagName("input");
+                for (i = 0; i < fields.length; i++) {
+                    input = fields[i];
+                    // Buttons without a value show a text of the browser. Keep it.
+                    if (input.value || input.hasAttribute("value")) {
+                        input.setAttribute("value", input.value);
+                    }
+                    if (input.checked) {
+                        input.setAttribute("checked", "checked");
+                    } else {
+                        input.removeAttribute("checked");
+                    }
+                }
+                // A copied text area keeps its value, a copied menu falls back to its default.
+                fields = copies.getElementsByTagName("textarea");
+                for (i = 0; i < fields.length; i++) {
+                    fields[i].textContent = fields[i].value;
+                }
+                fields = copies.getElementsByTagName("option");
+                for (i = 0; i < fields.length; i++) {
+                    if (options[i].selected) {
+                        fields[i].setAttribute("selected", "selected");
+                    } else {
+                        fields[i].removeAttribute("selected");
+                    }
                 }
             }
+
+            // Convert the SVG graphic into a string containing SVG code
+            svg = new XMLSerializer().serializeToString(copy);
 
             // if (false) {
             //     // Debug: use example svg image
@@ -2404,16 +2477,6 @@ JXG.extend(
             // Replacing &quot;s might be necessary for older Safari versions
             // svg = svg.replace(/url\(&quot;(.*)&quot;\)/g, "url($1)"); // Bug: does not replace matching &quot;s
             // svg = svg.replace(/&quot;/g, "");
-
-            // Move all HTML tags back from
-            // the foreignObject element to the container
-            if (Type.exists(this.foreignObjLayer) && this.foreignObjLayer.hasChildNodes()) {
-                // Restore all HTML elements
-                while (this.foreignObjLayer.firstChild) {
-                    this.container.appendChild(this.foreignObjLayer.firstChild);
-                }
-                this.foreignObjLayer.setAttribute("display", 'none');
-            }
 
             // Parameter for btoa(): Replace utf-16 chars by their numerical entity
             // In particular, this is necessary for the coyright sign
@@ -2483,7 +2546,6 @@ JXG.extend(
              */
             tmpImg = new Image();
             svg = this.dumpToDataURI(ignoreTexts);
-            tmpImg.src = svg;
 
             // Finally, draw the HTML img in the canvas.
             if (!("Promise" in window)) {
@@ -2502,18 +2564,23 @@ JXG.extend(
                         }
                     }, 200);
                 };
+                tmpImg.src = svg;
                 return this;
             }
 
             return new Promise(function (resolve, reject) {
-                try {
-                    tmpImg.onload = function () {
+                tmpImg.onerror = function () {
+                    reject(new Error("JSXGraph: could not load SVG for canvas export"));
+                };
+                tmpImg.onload = function () {
+                    try {
                         ctx.drawImage(tmpImg, 0, 0, w, h);
                         resolve();
-                    };
-                } catch (e) {
-                    reject(e);
-                }
+                    } catch (e) {
+                        reject(e);
+                    }
+                };
+                tmpImg.src = svg;
             });
         },
 
@@ -2548,7 +2615,7 @@ JXG.extend(
                 bas = board.attr.screenshot,
                 navbar, navbarDisplay, insert,
                 newImg = false,
-                _copyCanvasToImg,
+                _copyCanvasToImg, discard,
                 isDebug = false;
 
             if (this.type === 'no') {
@@ -2635,19 +2702,33 @@ JXG.extend(
                 }
             };
 
-            // Create screenshot in image element
-            if ("Promise" in window) {
-                this.dumpToCanvas(id, w, h, ignoreTexts).then(_copyCanvasToImg);
-            } else {
-                // IE
-                this.dumpToCanvas(id, w, h, ignoreTexts);
-                window.setTimeout(_copyCanvasToImg, 200);
-            }
-
-            // Reinsert navigation bar in board
-            if (Type.exists(navbar)) {
-                navbar.style.display = navbarDisplay;
-                insert();
+            // Serialization is synchronous, decoding and reading pixels can also fail later.
+            discard = function () {
+                if (!isDebug && canvas.parentNode) {
+                    canvas.parentNode.removeChild(canvas);
+                }
+                if (node && node.parentNode) {
+                    node.parentNode.removeChild(node);
+                }
+            };
+            try {
+                if ("Promise" in window) {
+                    this.dumpToCanvas(id, w, h, ignoreTexts).then(_copyCanvasToImg).catch(function (error) {
+                        discard();
+                        JXG.warn("Screenshot failed: " + error);
+                    });
+                } else {
+                    this.dumpToCanvas(id, w, h, ignoreTexts);
+                    window.setTimeout(_copyCanvasToImg, 200);
+                }
+            } catch (error) {
+                discard();
+                throw error;
+            } finally {
+                if (Type.exists(navbar)) {
+                    navbar.style.display = navbarDisplay;
+                    insert();
+                }
             }
 
             return this;

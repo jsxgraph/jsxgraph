@@ -681,7 +681,7 @@ JXG.extend(
                             p = this.evalParam(2);
                         }
                         if (p.length === 3) {
-                            p.unshift(1);
+                            p = [1].concat(p);
                         }
                         m1[1][0] = -p[1];
                         m1[2][0] = -p[2];
@@ -737,7 +737,7 @@ JXG.extend(
                     throw new Error("JSXGraph: 3D transformation of type 'generic' needs 16 parameters.");
                 }
 
-                this.evalParam = Type.createEvalFunction(board, params, 6);
+                this.evalParam = Type.createEvalFunction(board, params, 16);
                 this.update = function () {
                     this.matrix[0][0] = this.evalParam(0);
                     this.matrix[0][1] = this.evalParam(1);

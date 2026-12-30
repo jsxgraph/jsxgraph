@@ -262,12 +262,12 @@ JXG.extend(
                     //     // this.setGradient(el);
                     //     this.setShadow(el);
                     // }
-
-                    if (!not.tabindex) {
-                        this.setTabindex(el);
-                    }
                 } else {
                     this.setDraft(el);
+                }
+
+                if (!not.tabindex) {
+                    this.setTabindex(el);
                 }
 
                 if (el.highlighted) {
@@ -1133,8 +1133,6 @@ JXG.extend(
          */
         updateClipPath: function(el, val) {
             var x, y, x2, y2,
-                w = el.rendNode.offsetWidth,
-                h = el.rendNode.offsetHeight,
                 is = el.rendNode.style.inset.split(' '),
                 cw = el.board.canvasWidth,
                 ch = el.board.canvasHeight;
@@ -1151,7 +1149,8 @@ JXG.extend(
                 x = parseFloat(is[3]);
                 x2 = cw - x;
             } else {
-                x2 = parseFloat(is[1]) + w;
+                // Reading the size of the text forces the browser to update its layout. So, do it only if necessary.
+                x2 = parseFloat(is[1]) + el.rendNode.offsetWidth;
                 x = cw - x2;
             }
 
@@ -1159,7 +1158,7 @@ JXG.extend(
                 y = parseFloat(is[0]);
                 y2 = ch - y;
             } else {
-                y2 = parseFloat(is[2]) + h;
+                y2 = parseFloat(is[2]) + el.rendNode.offsetHeight;
                 y = ch - y2;
             }
 
@@ -1374,7 +1373,11 @@ JXG.extend(
                                 [co, -1 * si, si, co, 0, 0].join(',') +
                             ')';
                         el.rendNode.style['transform-origin'] = to_h + ' ' + to_v;
+                    } else if (el.visPropOld.rotate) {
+                        el.rendNode.style.transform = '';
+                        el.rendNode.style.transformOrigin = '';
                     }
+                    el.visPropOld.rotate = angle;
                     this.transformRect(el, el.transformations);
 
                     if (el.visProp.islabel && Type.exists(el.visProp.anchor) &&
@@ -2050,20 +2053,25 @@ JXG.extend(
             if (!el.evalVisProp('draft')) {
                 return;
             }
-            var draftColor = el.board.options.elements.draft.color,
-                draftOpacity = el.board.options.elements.draft.opacity;
+            var draft = el.board.options.elements.draft,
+                // The short names color and opacity are for stroke and fill
+                fillColor = Type.def(draft.color, draft.fillColor),
+                fillOpacity = Type.def(draft.opacity, draft.fillOpacity);
 
                 this.setObjectTransition(el);
-            if (el.type === Const.OBJECT_TYPE_POLYGON) {
-                this.setObjectFillColor(el, draftColor, draftOpacity);
+            if (el.type === Const.OBJECT_TYPE_IMAGE || el.type === Const.OBJECT_TYPE_FOREIGNOBJECT) {
+                // Look as usual, since the usual painting would not remove a stroke
+                this.setObjectFillColor(el, el.evalVisProp('fillcolor'), el.evalVisProp('fillopacity'));
+            } else if (el.type === Const.OBJECT_TYPE_POLYGON) {
+                this.setObjectFillColor(el, fillColor, fillOpacity);
             } else {
                 if (el.elementClass === Const.OBJECT_CLASS_POINT) {
-                    this.setObjectFillColor(el, draftColor, draftOpacity);
+                    this.setObjectFillColor(el, fillColor, fillOpacity);
                 } else {
                     this.setObjectFillColor(el, "none", 0);
                 }
-                this.setObjectStrokeColor(el, draftColor, draftOpacity);
-                this.setObjectStrokeWidth(el, el.board.options.elements.draft.strokeWidth);
+                this.setObjectStrokeColor(el, Type.def(draft.color, draft.strokeColor), Type.def(draft.opacity, draft.strokeOpacity));
+                this.setObjectStrokeWidth(el, draft.strokeWidth);
             }
         },
 
@@ -2176,10 +2184,10 @@ JXG.extend(
 
         /**
          * The tiny zoom bar shown on the bottom of a board (if board attribute "showNavigation" is true).
-         * It is a div element and gets the CSS class "JXG_navigation" and the id {board id}_navigationbar.
+         * It is a div element and gets the CSS class "JXG_navigation" and the id {container_id}_navigationbar.
          *
-         * The buttons get the CSS class "JXG_navigation_button" and the id {board_id}_name where name is
-         * one of [top, down, left, right, out, 100, in, fullscreen, screenshot, reload, cleartraces].
+         * The buttons get the CSS class "JXG_navigation_button" and the id {container_id}_navigation_name where name is
+         * one of [up, down, left, right, out, 100, in, fullscreen, screenshot, reload, cleartraces].
          *
          * The symbols for zoom, navigation and reload are hard-coded.
          *
@@ -2358,18 +2366,25 @@ JXG.extend(
          */
         removeToInsertLater: function (el) {
             var parentNode = el.parentNode,
-                nextSibling = el.nextSibling;
+                isContainer = el === this.container,
+                before, after;
 
             if (parentNode === null) {
                 return;
             }
+            before = Array.prototype.slice.call(parentNode.childNodes);
+            after = before.splice(before.indexOf(el)).slice(1);
             parentNode.removeChild(el);
 
             return function () {
-                if (nextSibling) {
-                    parentNode.insertBefore(el, nextSibling);
-                } else {
-                    parentNode.appendChild(el);
+                // Event handlers may have removed siblings in the meantime.
+                var isThere = function (node) { return node.parentNode === parentNode; },
+                    next = after.filter(isThere)[0];
+
+                // If all siblings of the drawing are gone, its container has been cleared,
+                // e.g. by freeBoard() or by a new board.
+                if (next || isContainer || before.some(isThere) || before.length + after.length === 0) {
+                    parentNode.insertBefore(el, next || null);
                 }
             };
         },
