@@ -260,4 +260,47 @@ describe("Test JessieCode", function () {
         expect(window.jcBroken).not.toBeDefined();
     });
 
+    it("Jessiecode powers of powers keep their sign", function() {
+        var g = board.create('functiongraph', ['(x^2)^0.5']);
+
+        expect(g.Y(3)).toBeCloseTo(3, 12);
+        expect(g.Y(-3)).toBeCloseTo(3, 12);
+        expect(board.jc.snippet('((x - 1)^2)^(1/2)', true, 'x')(-3)).toBeCloseTo(4, 12);
+        expect(board.jc.snippet('(x^2)^1.5', true, 'x')(-2)).toBeCloseTo(8, 12);
+        expect(board.jc.snippet('(x^4)^a', true, 'x, a')(-2, 0.25)).toBeCloseTo(2, 12);
+
+        // Integer exponents can still be multiplied
+        expect(board.jc.manipulate('(x^2)^3;')).toEqual('(x^(2 * 3))');
+        expect(board.jc.snippet('(x^3)^(-1)', true, 'x')(-2)).toBeCloseTo(-0.125, 12);
+    });
+
+    it("Jessiecode derivative of logarithms uses the base", function() {
+        expect(board.jc.snippet('D(log(x, 2), x)', true, 'x')(4)).toBeCloseTo(1 / (4 * Math.log(2)), 12);
+        expect(board.jc.snippet('D(log(x^2, 10), x)', true, 'x')(3)).toBeCloseTo(2 / (3 * Math.log(10)), 12);
+        expect(board.jc.snippet('D(log(x), x)', true, 'x')(4)).toBeCloseTo(0.25, 12);
+
+        // log(2, x) = log(2) / log(x)
+        expect(board.jc.snippet('D(log(2, x), x)', true, 'x')(3)).toBeCloseTo(
+            -Math.log(2) / (3 * Math.log(3) * Math.log(3)), 12);
+    });
+
+    it("Jessiecode derivative of powers exists where the base is zero", function() {
+        expect(board.jc.snippet('D(pow(x, 3), x)', true, 'x')(0)).toEqual(0);
+        expect(board.jc.snippet('D(pow(x, 2), x, 2)', true, 'x')(0)).toEqual(2);
+        expect(board.jc.snippet('D(sin(x)^2, x)', true, 'x')(0)).toEqual(0);
+        expect(board.jc.snippet('D((x^2 - 1)^3, x)', true, 'x')(1)).toEqual(0);
+        expect(board.jc.snippet('D((2 * x - 4)^1, x)', true, 'x')(2)).toEqual(2);
+        expect(board.jc.snippet('D((x - 2)^n, x)', true, 'x, n')(2, 3)).toEqual(0);
+    });
+
+    it("Jessiecode derivative of powers", function() {
+        var x = 1.3;
+
+        expect(board.jc.snippet('D(x^(-2), x)', true, 'x')(x)).toBeCloseTo(-2 / Math.pow(x, 3), 12);
+        expect(board.jc.snippet('D(x^0.5, x)', true, 'x')(x)).toBeCloseTo(0.5 / Math.sqrt(x), 12);
+        expect(board.jc.snippet('D(2^x, x)', true, 'x')(x)).toBeCloseTo(Math.pow(2, x) * Math.log(2), 12);
+        expect(board.jc.snippet('D(x^x, x)', true, 'x')(x)).toBeCloseTo(Math.pow(x, x) * (1 + Math.log(x)), 12);
+        expect(board.jc.snippet('D(pow(x, x), x)', true, 'x')(x)).toBeCloseTo(Math.pow(x, x) * (1 + Math.log(x)), 12);
+    });
+
 });
