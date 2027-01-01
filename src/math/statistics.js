@@ -1427,7 +1427,7 @@ Mat.Statistics = {
      */
     histogram: function (x, opt) {
         var i, le, k,
-            mi, ma, num_bins, delta, tol,
+            mi, ma, num_bins, delta,
             range,
             s,
             counts = [],
@@ -1461,23 +1461,29 @@ Mat.Statistics = {
         }
         // bins.push(ma);
 
-        // The quotient (x[i] - mi) / delta can land a rounding error under a
-        // whole number, e.g. 0.3 / 0.1 is 2.9999999999999996, which put a value
-        // that sits on a bin edge into the bin below. The error grows with the
-        // magnitude of the values (with mi = 1000000, (1000000.1 - mi) / 0.1 is
-        // 0.99999999977), so the tolerance scales with it.
-        tol = 1e-10;
-        if (delta > 0) {
-            tol += (4 * Number.EPSILON * Math.max(Math.abs(mi), Math.abs(ma))) / delta;
-        }
-
         // Determine the counts
         le = x.length;
         for (i = 0; i < le; i++) {
-            k = Math.floor((x[i] - mi) / delta + tol);
-            if (x[i] === ma) {
+            // Keep values outside an explicitly supplied range out of the histogram.
+            if (x[i] < mi || x[i] > ma) {
+                no_bin += 1;
+                continue;
+            }
+
+            // Preserve the small tolerance for decimal division (e.g. 0.3 / 0.1).
+            // When subtracting a large offset rounds a boundary quotient down,
+            // compare directly with the same bin edge used to build the bins.
+            k = Math.floor((x[i] - mi) / delta + 1e-10);
+            if (x[i] === ma || k === num_bins) {
                 // The last bin includes the upper end of the range
                 k = num_bins - 1;
+            } else if (
+                k >= 0 &&
+                k + 1 < num_bins &&
+                bins[k] < bins[k + 1] &&
+                x[i] >= bins[k + 1]
+            ) {
+                k += 1;
             }
             if (k >= 0 && k < num_bins) {
                 counts[k] += 1;
