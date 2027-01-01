@@ -65,6 +65,39 @@ describe("Test JXG.Mat.Statistics", function () {
         expect(JXG.Math.Statistics.boxplot(new Float64Array(data))).toEqual([1, 3, 5.5, 8, 10, []]);
     });
 
+    it("Percentiles and boxplot return NaN quartiles when all entries are NaN", function () {
+        var ranks = [25, 50, 75, 100],
+            data = [NaN, NaN],
+            typedData = new Float64Array(data),
+            typedMixed = new Float64Array([3, NaN, 1, 2, 4, 5]),
+            results = JXG.Math.Statistics.percentile(data, ranks),
+            typedResults = JXG.Math.Statistics.percentile(typedData, ranks),
+            quartiles = JXG.Math.Statistics.boxplot(data).slice(1, 4),
+            typedQuartiles = JXG.Math.Statistics.boxplot(typedData).slice(1, 4);
+
+        expect(JXG.Math.Statistics.percentile(data, 50)).toBeNaN();
+        expect(JXG.Math.Statistics.percentile([NaN], 50)).toBeNaN();
+        expect(results.length).toEqual(ranks.length);
+        expect(typedResults.length).toEqual(ranks.length);
+        results.forEach(function (value) {
+            expect(value).toBeNaN();
+        });
+        typedResults.forEach(function (value) {
+            expect(value).toBeNaN();
+        });
+        expect(quartiles.length).toEqual(3);
+        expect(typedQuartiles.length).toEqual(3);
+        quartiles.forEach(function (value) {
+            expect(value).toBeNaN();
+        });
+        typedQuartiles.forEach(function (value) {
+            expect(value).toBeNaN();
+        });
+        expect(JXG.Math.Statistics.percentile([], 50)).toEqual(0);
+        expect(JXG.Math.Statistics.percentile(data, [])).toEqual([]);
+        expect(JXG.Math.Statistics.percentile(typedMixed, 50)).toEqual(3);
+    });
+
     it("Median ignores NaN entries", function () {
         expect(JXG.Math.Statistics.median([3, 1, NaN, 2, 5])).toEqual(2.5);
         expect(JXG.Math.Statistics.median([5, NaN, 1, 4])).toEqual(4);

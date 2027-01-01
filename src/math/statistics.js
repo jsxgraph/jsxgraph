@@ -149,7 +149,7 @@ Mat.Statistics = {
             } else {
                 // P = 100 gives idx = len and P = 0 gives idx = 0: there is no
                 // neighbor to average with, so take the largest or smallest value
-                res.push(arr[Math.min(idx, len - 1)]);
+                res.push(len === 0 ? NaN : arr[Math.min(idx, len - 1)]);
             }
         }
         return res;
