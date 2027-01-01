@@ -106,6 +106,78 @@ JXG.extend(
             }
         },
 
+        /**
+         * Test if a node is an integer number, e.g. 2 or -2.
+         */
+        isInteger: function (node) {
+            if (node.type == "node_op" && node.value == "op_neg") {
+                node = node.children[0];
+            }
+            return node.type == "node_const" && node.value % 1 === 0;
+        },
+
+        /**
+         * Test if the variable varname appears in a node or - as in the
+         * arguments of a function - in an array of nodes.
+         */
+        dependsOn: function (node, varname) {
+            var i, list;
+
+            if (!node) {
+                return false;
+            }
+            if (node.type == "node_var") {
+                return node.value === varname;
+            }
+
+            list = Type.isArray(node) ? node : node.children || [];
+            for (i = 0; i < list.length; ++i) {
+                if (this.dependsOn(list[i], varname)) {
+                    return true;
+                }
+            }
+            return false;
+        },
+
+        /**
+         * Derivative of a power f^c whose exponent does not depend on varname:
+         * (f^c)' = c * f^(c-1) * f'.
+         * In contrast to the general rule f^g*(f'g/f + g' log(f)) there is no
+         * division by f, i.e. it can be evaluated where f is zero.
+         *
+         * @param {Object} node f^c or pow(f, c)
+         * @param {Object} f    Base
+         * @param {Object} c    Exponent
+         * @param {String} varname
+         */
+        derivePower: function (node, f, c, varname) {
+            var exponent = this.createNode(
+                    "node_op",
+                    "op_sub",
+                    Type.deepCopy(c),
+                    this.createNode("node_const", 1.0)
+                ),
+                power;
+
+            if (node.value == "op_exp") {
+                power = this.createNode("node_op", "op_exp", Type.deepCopy(f), exponent);
+            } else {
+                power = this.createNode(
+                    "node_op",
+                    "op_execfun",
+                    Type.deepCopy(node.children[0]),
+                    [Type.deepCopy(f), exponent]
+                );
+            }
+
+            return this.createNode(
+                "node_op",
+                "op_mul",
+                this.createNode("node_op", "op_mul", Type.deepCopy(c), power),
+                this.derivative(f, varname)
+            );
+        },
+
         deriveElementary: function (node, varname) {
             var fun = node.children[0].value,
                 arg = node.children[1],
@@ -227,6 +299,11 @@ JXG.extend(
                     break;
 
                 case "pow":
+                    if (!this.dependsOn(arg[1], varname)) {
+                        newNode = this.derivePower(node, arg[0], arg[1], varname);
+                        break;
+                    }
+
                     // (f^g)' = f^g*(f'g/f + g' log(f))
                     newNode = this.createNode(
                         "node_op",
@@ -267,6 +344,27 @@ JXG.extend(
                     break;
 
                 case "log":
+                    if (arg.length > 1) {
+                        // log(x, b)' = 1 / (x * log(b)), where b is constant
+                        newNode = this.createNode(
+                            "node_op",
+                            "op_div",
+                            this.createNode("node_const", 1.0),
+                            this.createNode(
+                                "node_op",
+                                "op_mul",
+                                Type.deepCopy(arg[0]),
+                                this.createNode(
+                                    "node_op",
+                                    "op_execfun",
+                                    this.createNode("node_var", 'log'),
+                                    [Type.deepCopy(arg[1])]
+                                )
+                            )
+                        );
+                        break;
+                    }
+                /* falls through */
                 case "ln":
                     newNode = this.createNode(
                         "node_op",
@@ -550,6 +648,30 @@ JXG.extend(
                             // f'(g(x))g'(x)
                             if (node.children[0].value == 'pow') {
                                 newNode = this.deriveElementary(node, varname);
+                            } else if (
+                                node.children[0].value == 'log' &&
+                                this.dependsOn(node.children[1][1], varname)
+                            ) {
+                                // log(f, g) = log(f) / log(g)
+                                newNode = this.derivative(
+                                    this.createNode(
+                                        "node_op",
+                                        "op_div",
+                                        this.createNode(
+                                            "node_op",
+                                            "op_execfun",
+                                            this.createNode("node_var", 'log'),
+                                            [node.children[1][0]]
+                                        ),
+                                        this.createNode(
+                                            "node_op",
+                                            "op_execfun",
+                                            this.createNode("node_var", 'log'),
+                                            [node.children[1][1]]
+                                        )
+                                    ),
+                                    varname
+                                );
                             } else {
                                 if (node.children[1].length === 0) {
                                     newNode = this.createNode("node_const", 0.0);
@@ -634,6 +756,16 @@ JXG.extend(
                             break;
 
                         case "op_exp":
+                            if (!this.dependsOn(node.children[1], varname)) {
+                                newNode = this.derivePower(
+                                    node,
+                                    node.children[0],
+                                    node.children[1],
+                                    varname
+                                );
+                                break;
+                            }
+
                             // (f^g)' = f^g*(f'g/f + g' log(f))
                             newNode = this.createNode(
                                 "node_op",
@@ -1422,8 +1554,14 @@ JXG.extend(
                         return n0;
                     }
 
-                    // (a^b)^c -> a^(b*c)
-                    if (n0.type == "node_op" && n0.value == "op_exp") {
+                    // (a^b)^c -> a^(b*c), b and c integers
+                    // For other exponents this is wrong if a < 0: (a^2)^0.5 = |a|
+                    if (
+                        n0.type == "node_op" &&
+                        n0.value == "op_exp" &&
+                        this.isInteger(n0.children[1]) &&
+                        this.isInteger(n1)
+                    ) {
                         node.children = [
                             n0.children[0],
                             this.createNode("node_op", "op_mul", n0.children[1], n1)
