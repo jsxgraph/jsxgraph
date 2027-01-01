@@ -153,7 +153,7 @@ describe("Test JXG.Mat.Statistics", function () {
     });
 
     it("histogram counts bin edges the same way far from zero", function () {
-        [1000000, -1000000, 123456.789].forEach(function (mi) {
+        [1000000, -1000000, 123456.789, 1e12, -1e12].forEach(function (mi) {
             var i, data = [];
             for (i = 0; i <= 10; i++) {
                 data.push(mi + i * 0.1);
@@ -162,6 +162,48 @@ describe("Test JXG.Mat.Statistics", function () {
                 1, 1, 1, 1, 1, 1, 1, 1, 1, 2
             ]);
         });
+    });
+
+    it("histogram keeps every value in narrow bins at large offsets", function () {
+        [Math.pow(2, 52), 1700000000000000, -1700000000000000].forEach(function (mi) {
+            var data = [mi, mi + 1, mi + 2];
+            expect(JXG.Math.Statistics.histogram(data, { bins: 2 })).toEqual([
+                [1, 2],
+                [mi, mi + 1]
+            ]);
+        });
+    });
+
+    it("histogram does not shift values or count tails at large offsets", function () {
+        var mi = 1000000000000000;
+        var data = [mi, mi + 0.125, mi + 0.25, mi + 0.875, mi + 1, mi + 1.5, mi + 2];
+        expect(JXG.Math.Statistics.histogram(data, { bins: 2 })[0]).toEqual([4, 3]);
+
+        mi = 1700000000000000;
+        expect(
+            JXG.Math.Statistics.histogram([mi - 1], { bins: 2, range: [mi, mi + 2] })[0]
+        ).toEqual([0, 0]);
+    });
+
+    it("histogram keeps values just inside the range and ignores values just outside", function () {
+        expect(
+            JXG.Math.Statistics.histogram([0, 0.99999999999, 1], { bins: 2, range: [0, 1] })[0]
+        ).toEqual([1, 2]);
+        expect(JXG.Math.Statistics.histogram([-1e-12], { bins: 2, range: [0, 1] })[0]).toEqual([
+            0, 0
+        ]);
+    });
+
+    it("histogram retains counts when rounded bin edges coincide", function () {
+        var mi = Math.pow(2, 52);
+        expect(JXG.Math.Statistics.histogram([mi, mi + 1, mi + 2], { bins: 5 })).toEqual([
+            [1, 0, 1, 0, 1],
+            [mi, mi, mi + 1, mi + 1, mi + 2]
+        ]);
+        expect(JXG.Math.Statistics.histogram([6, 6, 6], { bins: 3, range: [6, 6] })).toEqual([
+            [0, 0, 3],
+            [6, 6, 6]
+        ]);
     });
 
     it("divide returns the result of div", function () {
